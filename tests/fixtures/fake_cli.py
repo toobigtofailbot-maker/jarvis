@@ -8,9 +8,13 @@ elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")
 elif args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
-elif args[:1] == ["sandbox"]:       # "leaky" allows everything, "broken" nothing, otherwise only "secret" is denied
-    denied = "broken" in style or "leaky" not in style and args[-1].endswith("secret")
-    sys.exit(1 if denied else 0)
+elif args[:1] == ["sandbox"]:       # reads fail on "*secret", writes fail inside "*control"
+    path = pathlib.Path(args[-1])
+    if "copy" in args or "cp" in args:
+        if "leaky" in style or path.parent.name != "control":
+            path.write_text("probe")
+    elif "broken" in style or "open" not in style and path.name.endswith("secret"):
+        sys.exit(1)
 else:
     prompt = sys.stdin.read()
     sid = next((args[args.index(k) + 1] for k in ("--resume",) if k in args), None) or \

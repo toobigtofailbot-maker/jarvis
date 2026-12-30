@@ -5,7 +5,7 @@ python scripts/verify.py [unit] [native] [isolation] [e2e] [capability]     defa
 import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-E2E = ("13", "2456", "7")
+E2E = ("13", "2456", "7", "89")
 NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
 
 

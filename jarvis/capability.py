@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -14,15 +14,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 IMAGE = "jarvis-sandbox:dev"
 
 
+MAX_OUTPUT = 8_000_000
+
+
 class Denied(RuntimeError):
     pass
+
+
+class SandboxUnavailable(RuntimeError):
+    """Docker could not start the container: says nothing about the code that was to run."""
 
 
 def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
     """Run untrusted code. Raises subprocess.TimeoutExpired; the container never outlives the call."""
     name = "jarvis-box-" + uuid.uuid4().hex[:12]
     cmd = ["docker", "run", "--rm", "--name", name, "--init", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-           "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--user", "12001:12001"]
+           "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--cpus", "4", "--log-driver", "none", "--user", "12001:12001"]
     for host, inside, mode in ((cap, "/cap", "ro"), (src, "/src", "ro"), (out, "/out", "rw")):
         if host:
             cmd += ["-v", f"{pathlib.Path(host).resolve().as_posix()}:{inside}:{mode}"]
@@ -30,12 +37,30 @@ def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
         cmd += ["-e", "PYTHONPATH=/cap"]
     if src:
         cmd += ["-w", "/src"]
-    try:
-        return subprocess.run([*cmd, IMAGE, *argv], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout)
-    except BaseException:       # only the docker client was stopped
-        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
-        raise
+    # The inner limit still applies when the runner itself is killed.
+    cmd += [IMAGE, "timeout", "-k", "5", str(int(timeout) + 15), *argv]
+    with tempfile.TemporaryFile() as out_f, tempfile.TemporaryFile() as err_f:
+        p, deadline, note = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out_f, stderr=err_f), time.monotonic() + timeout, ""
+        try:
+            while p.poll() is None:
+                if time.monotonic() > deadline:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                if os.fstat(out_f.fileno()).st_size + os.fstat(err_f.fileno()).st_size > MAX_OUTPUT:
+                    note = "\nStopped: too much output."
+                    break
+                time.sleep(0.05)
+        finally:
+            if p.poll() is None:    # stopping only the docker client would leave the container
+                subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+                p.kill()
+                p.wait()
+        texts = []
+        for f in (out_f, err_f):
+            f.seek(0)
+            texts.append(f.read(MAX_OUTPUT).decode("utf-8", "replace").replace("\r\n", "\n"))
+    if p.returncode == 125 and subprocess.run([*cmd[:cmd.index(IMAGE)], IMAGE, "true"], capture_output=True).returncode:
+        raise SandboxUnavailable(texts[1].strip()[-400:])
+    return subprocess.CompletedProcess(argv, 1 if note else p.returncode, texts[0], texts[1] + note)
 
 
 def tree_digest(path):
@@ -187,20 +212,24 @@ class Capabilities:
                  **{k: need[k] for k in ("data_class", "egress", "credentials", "cost_units")}}
             entry = {k: c[k] for k in ("id", "version", "license", "source", "sha256")}
             report["candidates"].append(entry)
-            if self.status(c["id"], c["version"]):
-                entry["result"] = "already decided: " + self.status(c["id"], c["version"])
+            known = self.status(c["id"], c["version"])
+            if known in ("active", "disabled", "revoked"):
+                entry["result"] = "already decided: " + known
                 continue
-            self.registry.register(self.scope, c["id"], c["version"], c["source"], c["sha256"] or "none")
+            if not known:           # otherwise continue an interrupted adoption
+                self.registry.register(self.scope, c["id"], c["version"], c["source"], c["sha256"] or "none")
             reasons = screen(c, need, self.scope.project)
             if reasons:
                 entry["result"] = "refused: " + "; ".join(reasons)
                 self._move(c, "revoked", reasons)
                 continue
-            self._move(c, "screened", entry.copy())
+            if known in (None, "cataloged"):
+                self._move(c, "screened", entry.copy())
             c["tree"] = self.install(c)
             entry["score"] = s = self.score(c["argv"], need, self._dir(c) / "tree")
             self.registry.save_manifest(self.scope, c["id"], c["version"], c)
-            self._move(c, "tested", s)
+            if known != "tested":
+                self._move(c, "tested", s)
             entry["result"] = "tested"
             # A tie keeps what is already there.
             if s["false_alarms"] <= best_score["false_alarms"] and s["found"] > best_score["found"]:
@@ -296,8 +325,10 @@ def main():
     a = a.parse_args()
     caps = Capabilities(a.state, a.project)
     if a.action == "adopt":
-        print(json.dumps(caps.adopt(load_need(a.name)), indent=1))
-        LOCK.write_text(json.dumps(caps.export(), indent=1) + "\n", encoding="utf-8", newline="\n")
+        r = caps.adopt(load_need(a.name))
+        print(json.dumps(r, indent=1))
+        if r["decision"] == "ADOPT":
+            LOCK.write_text(json.dumps(caps.export(), indent=1) + "\n", encoding="utf-8", newline="\n")
     elif a.action == "restore":
         for c in json.loads(LOCK.read_text(encoding="utf-8")):
             state = caps.restore(c, load_need(c["need"]))

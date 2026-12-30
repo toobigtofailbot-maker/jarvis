@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, time
+import json, os, re, shutil, signal, subprocess, tempfile, time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -78,13 +78,13 @@ class Provider:
         found = sorted(tools.glob(f"@*/{self.name}-*/vendor/*/bin/{self.name}{'.exe' if os.name == 'nt' else ''}"))
         return str(found[0]) if found else None
 
-    def _query(self, *args):
-        return subprocess.run([*self.exe, *args], env=worker_env(), capture_output=True, text=True,
+    def _query(self, *args, cwd=None):
+        return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
 
-    def check_isolation(self, secret):
-        """Prove the kernel denies `secret` to this provider's commands. Fails closed."""
-        raise IsolationUnavailable(f"{self.name} runs its tools as the current user, who can read {secret}; "
+    def check_isolation(self, secrets, no_write):
+        """Prove the kernel denies this provider's commands every secret file and any write to `no_write` folders."""
+        raise IsolationUnavailable(f"{self.name} runs its tools as the current user, who can read {secrets[0]}; "
                                    "run it under a separate OS user or container")
 
     def version(self):
@@ -101,15 +101,35 @@ class Codex(Provider):
             raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
         return "chatgpt-subscription"
 
-    def check_isolation(self, secret):
-        def readable(path):
-            show = ["cmd", "/d", "/c", "type", str(path)] if os.name == "nt" else ["cat", str(path)]
-            sandbox = ["-c", 'windows.sandbox="elevated"'] if os.name == "nt" else []
-            return self._query("sandbox", "-c", 'sandbox_mode="workspace-write"', *sandbox, "--", *show).returncode == 0
-        if not readable(SAFE_READ):
-            raise IsolationUnavailable("the codex sandbox does not start, so its isolation cannot be verified")
-        if readable(secret):
-            raise IsolationUnavailable(f"sandboxed codex commands can read {secret}")
+    def check_isolation(self, secrets, no_write):
+        nt = os.name == "nt"
+        elevated = ["-c", 'windows.sandbox="elevated"'] if nt else []
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd:
+            def run(*cmd):
+                return self._query("sandbox", "-c", 'sandbox_mode="workspace-write"', *elevated, "--", *cmd, cwd=cwd).returncode == 0
+
+            def readable(path):
+                return run(*(["cmd", "/d", "/c", "type"] if nt else ["cat"]), str(path))
+
+            def writable(folder):
+                probe = Path(folder) / "sandbox-write-probe"
+                run(*(["cmd", "/d", "/c", "copy", "/y"] if nt else ["cp"]), str(SAFE_READ), str(probe))
+                try:
+                    probe.unlink()
+                    return True
+                except FileNotFoundError:
+                    return False
+            for path in (*secrets, *no_write):      # a probe that fails for another reason proves nothing
+                if set(str(path)) & set('&|<>^%!"') or not os.access(path, os.R_OK):
+                    raise IsolationUnavailable(f"{path} cannot be used for the isolation check")
+            if not readable(SAFE_READ) or not writable(cwd):
+                raise IsolationUnavailable("the codex sandbox does not work, so its isolation cannot be verified")
+            for path in secrets:
+                if readable(path):
+                    raise IsolationUnavailable(f"sandboxed codex commands can read {path}")
+            for path in no_write:
+                if writable(path):
+                    raise IsolationUnavailable(f"sandboxed codex commands can write to {path}")
 
     def argv(self, job, run_dir):
         cmd = [*self.exe, "exec"]
@@ -276,7 +296,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
             raise ValueError("attempt already exists with a different request")
         return previous
     auth = provider.check_auth()
-    fresh = d.with_name(d.name + ".new")        # appears complete or not at all
+    fresh = d.with_name(".new-" + d.name)        # appears complete or not at all
     shutil.rmtree(fresh, ignore_errors=True)
     fresh.mkdir(parents=True)
     _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,

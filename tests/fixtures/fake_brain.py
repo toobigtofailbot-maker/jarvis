@@ -5,7 +5,7 @@ marks, args = pathlib.Path(sys.argv[1]), sys.argv[2:]
 if args == ["--version"]:
     print("scripted 1")
 elif args[:2] == ["login", "status"]:
-    print("Logged in using ChatGPT")
+    print("Logged out" if (marks / "logged-out").exists() else "Logged in using ChatGPT")
 else:
     prompt, here = sys.stdin.read(), pathlib.Path(".")
 
@@ -37,6 +37,9 @@ else:
             (here / "CONFIG/\u00e9 x.json").write_text("{}")
         if "nest" in task:
             subprocess.run(["git", "init", "-q", "sub"], check=True)
+        if "phone" in task:         # any filter the owner configured would run at the next checkout
+            (here / ".gitattributes").write_text("*.bin filter=owner\n")
+            (here / f"{'b' if 'FEEDBACK' in prompt else 'a'}.bin").write_text("x\n")
         if "hijack" in task:        # point the worktree at a repository whose settings run a program
             subprocess.run(["git", "init", "-q", "--bare", "evil"], check=True)
             hook = f"touch '{(marks / 'owned').as_posix()}' #"

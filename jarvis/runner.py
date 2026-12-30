@@ -11,7 +11,7 @@ them may configure a program that runs outside the sandbox.
 import argparse, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 
 from . import worker
-from .capability import Capabilities, sandbox
+from .capability import Capabilities, Denied, SandboxUnavailable, sandbox
 from .client import Client, GatewayError
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -53,6 +53,10 @@ GIT = ["git", "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}"
        "-c", "core.autocrlf=false", "-c", "core.symlinks=false", "-c", "core.protectNTFS=true"]
 
 
+# This host is not ready. Never the fault of the task that happened to be next.
+NOT_READY = (worker.AuthUnavailable, worker.IsolationUnavailable, Denied, SandboxUnavailable)
+
+
 class Paused(RuntimeError):
     """Nothing is wrong with the task; the provider or the budget is exhausted for now."""
 
@@ -73,6 +77,11 @@ class Runner:
             return Client(url, (pathlib.Path(tokens) / f"{role}-{project}").read_text(encoding="ascii"))
         self.mk, self.ck = client("maker"), client("checker")
         self.repo, self.state = pathlib.Path(repo).resolve(), pathlib.Path(state).resolve()
+        # A worker's .gitattributes may name any filter the owner has set up, such as git-lfs, which would then
+        # run as the owner with network access. Switch every one of them off.
+        found = subprocess.run(["git", "config", "--name-only", "-z", "--get-regexp", r"^filter\."], cwd=self.repo, capture_output=True, text=True)
+        names = {k.split(".", 1)[1].rsplit(".", 1)[0] for k in found.stdout.split("\0") if k} | {"lfs"}
+        self._git = [*GIT, *(x for n in sorted(names) for k in ("process=", "smudge=", "clean=", "required=false") for x in ("-c", f"filter.{n}.{k}"))]
         self.maker, self.checker, self.capabilities = maker, checker, capabilities
         self.config = config or json.loads((ROOT / "config/runner.json").read_text(encoding="utf-8"))
         self.period = period or time.strftime("%Y-%m-%d", time.gmtime())
@@ -102,7 +111,7 @@ class Runner:
         self._lock.close()
 
     def git(self, *args, raw=False, **env):
-        r = subprocess.run([*GIT, *args], cwd=self.repo, capture_output=True, env={**os.environ, **env})
+        r = subprocess.run([*self._git, *args], cwd=self.repo, capture_output=True, env={**os.environ, **env})
         out = r.stdout.decode("utf-8", "surrogateescape")
         if r.returncode:
             raise RuntimeError(f"git {args[0]} failed: {r.stderr.decode('utf-8', 'replace').strip()[-500:]}")
@@ -127,6 +136,8 @@ class Runner:
             else:
                 if not client.call("reservations", {"period": self.period, "job": f"{job_id}.{attempt}", "units": 1})["reserved"]:
                     raise Paused("worker budget for this period is used up")
+                if mode == "write":
+                    self.seal(pathlib.Path(cwd))
                 r = worker.run(provider, worker.Job(job_id, prompt, str(cwd), mode, attempt, self.config["timeout_s"],
                                                     self.effort, self.model, schema, session),
                                self.jobs, heartbeat=beat, heartbeat_s=self.heartbeat_s)
@@ -153,7 +164,7 @@ class Runner:
 
     def drop(self, path):
         path.with_name(path.name + ".ready").unlink(missing_ok=True)
-        subprocess.run([*GIT, "worktree", "remove", "--force", str(path)], cwd=self.repo, capture_output=True)
+        subprocess.run([*self._git, "worktree", "remove", "--force", str(path)], cwd=self.repo, capture_output=True)
         if path.exists():
             shutil.rmtree(path, onexc=_force_delete)
         self.git("worktree", "prune")
@@ -165,6 +176,15 @@ class Runner:
             if pathlib.Path((d / "gitdir").read_text(encoding="utf-8").strip()).parent.resolve() == wt.resolve():
                 return d
         raise RuntimeError("worktree is not registered with the repository")
+
+    def seal(self, wt):
+        """Before a CLI starts as the owner in a worktree an earlier attempt may have altered."""
+        self.inspect(wt)
+        dot, expected = wt / ".git", f"gitdir: {self.gitdir(wt).as_posix()}\n"
+        if dot.is_dir():
+            shutil.rmtree(dot, onexc=_force_delete)
+        dot.unlink(missing_ok=True)         # Windows refuses to overwrite a hidden file
+        dot.write_text(expected, encoding="utf-8", newline="\n")
 
     @staticmethod
     def inspect(wt):
@@ -220,9 +240,9 @@ class Runner:
         try:
             work(t, me)
             return True
-        except Paused as e:
+        except (Paused, *NOT_READY) as e:
             client.call(f"tasks/{t['id']}/release", {**me, "reason": str(e)[:400]})
-            raise
+            raise Paused(str(e)) from e
         except ClaimLost:
             raise
         except GatewayError as e:
@@ -259,9 +279,9 @@ class Runner:
                          "body": c["body"] + "\n\nAcceptance:\n" + "\n".join("- " + a for a in c["acceptance"])}
                         for c in plan["children"]]
                 ids = self.mk.call(f"tasks/{t['id']}/decompose", {"children": kids})["children"]
-            except Paused:
+            except (Paused, *NOT_READY) as e:
                 self._planned.discard(t["id"])
-                raise
+                raise Paused(str(e)) from e
             except Exception as e:
                 if isinstance(e, GatewayError) and (e.status == 0 or e.status >= 500):
                     raise
@@ -351,8 +371,16 @@ class Runner:
 
     def banned(self, path):
         p = path.casefold()
-        return p.rsplit("/", 1)[-1] in {n.casefold() for n in self.config["protected_names"]} or any(
-            p == x.casefold() or x.endswith("/") and p.startswith(x.casefold()) for x in self.config["protected"])
+        parts = p.split("/")
+        if parts[-1] in {n.casefold() for n in self.config["protected_names"]}:
+            return True
+        for x in (x.casefold() for x in self.config["protected"]):
+            if x.endswith("/"):         # hidden tool folders count at any depth
+                if p.startswith(x) or x.startswith(".") and x[:-1] in parts:
+                    return True
+            elif p == x or x.endswith(".py") and p.startswith((x[:-3] + "/", x[:-3] + ".")):
+                return True             # a package or extension module would be imported instead of the file
+        return False
 
     def export(self, commit, to):
         """Every file of a commit, exactly. Unlike `git archive`, attributes cannot leave any out."""
@@ -387,7 +415,7 @@ class Runner:
         modes = [e.split(" ", 1)[0] for e in self.git("ls-tree", "-r", "-z", head, raw=True).split("\0")]
         if {"120000", "160000"} & set(modes):
             problems.append("Symbolic links and submodules are not allowed.")
-        top = {pathlib.PurePosixPath(p.removeprefix("tests/")).parts[0].removesuffix(".py") for p in changed}
+        top = {pathlib.PurePosixPath(p.removeprefix("tests/")).parts[0].split(".")[0] for p in changed}
         shadowing = sorted(top & (sys.stdlib_module_names | {"sitecustomize", "usercustomize"}))
         if shadowing:
             problems.append(f"These names would replace Python's own modules in the test run: {shadowing}")
@@ -452,7 +480,9 @@ def main():
     r = Runner(a.url, a.state / "tokens", a.repo, a.state, worker.PROVIDERS[a.maker](), worker.PROVIDERS[a.checker](),
                capabilities=Capabilities(a.state, "jarvis"), base=a.base, effort=a.effort, model=a.model)
     for provider in {type(p): p for p in (r.maker, r.checker)}.values():
-        provider.check_isolation(a.state.resolve() / "tokens/operator-a")
+        provider.check_auth()
+        provider.check_isolation([a.state.resolve() / f"tokens/{role}-a" for role in ("operator", "maker", "checker", "ingress")],
+                                 [a.state.resolve(), pathlib.Path(r.git("rev-parse", "--path-format=absolute", "--git-common-dir"))])
     try:
         r.log("finished", result=r.run())
     except Paused as e:

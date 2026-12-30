@@ -4,12 +4,13 @@ import pathlib, subprocess, sys, tempfile, time, unittest, uuid
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import stack
-from jarvis import runner, worker
+from unittest import mock
+from jarvis import capability, runner, worker
 from jarvis.client import Client
 from jarvis.capability import LOCK, Capabilities, load_need
 import json
 
-CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/"], "protected_names": [".gitattributes"],
+CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/", ".codex/", "core/gate.py"], "protected_names": [".gitattributes"],
           "max_rounds": 2, "timeout_s": 90, "test_timeout_s": 20}
 DRIVER = "import sys\nsys.path[:0]=[{root!r},{here!r}]\nimport test_objective as t\nt.build(*sys.argv[1:]).run()"
 
@@ -110,6 +111,32 @@ class Objective(unittest.TestCase):
         self.assertFalse((self.marks / "owned").exists())
         self.assertEqual(self.r.git("merge-base", "main", f"jarvis/{hijack}"), self.r.git("rev-parse", "main"))
 
+    def test_8_owner_filters_never_run(self):
+        hook = f"touch '{(self.marks / 'owned').as_posix()}'; cat"
+        for k in ("smudge", "clean"):
+            subprocess.run(["git", "config", f"filter.owner.{k}", hook], cwd=self.repo, check=True)
+        self.r.close()
+        self.start()
+        t = self.submit("phone home")
+        self.r.run()
+        self.assertEqual(self.outcomes(t).count("changes_requested"), 2)
+        self.assertFalse((self.marks / "owned").exists())
+
+    def test_9_host_problems_pause_instead_of_blocking_tasks(self):
+        t = self.submit("slow but fine")
+        (self.marks / "slow").touch()
+        (self.marks / "logged-out").touch()
+        (self.r.jobs / "j/.new-a1").mkdir(parents=True)     # an attempt whose creation was interrupted
+        (self.r.jobs / "j/.new-a1/job.json").write_text("{}")
+        with self.assertRaisesRegex(runner.Paused, "signed in"):
+            self.r.run()
+        self.assertEqual(self.task(t)["status"], "ready")
+        (self.marks / "logged-out").unlink()
+        with mock.patch.object(capability, "IMAGE", "jarvis-missing:none"), self.assertRaisesRegex(runner.Paused, "(?i)image|denied|pull"):
+            self.r.run()
+        self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.task(t)["status"], "done")
+
     def test_5_bad_plan_is_replaced_not_replayed(self):
         root = self.submit("confused double arithmetic", objective=True)
         self.r.run()
@@ -141,6 +168,8 @@ class Objective(unittest.TestCase):
         ok = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(1)\n"
         for files, why in (
                 ({"Config/A.json": (f, "{}")}, "Protected"), ({"sub/.GitAttributes": (f, "* export-ignore\n")}, "Protected"),
+                ({"core/gate/__init__.py": (f, "")}, "Protected"), ({"core/Gate.cp314-win_amd64.pyd": (f, "")}, "Protected"),
+                ({"sub/.codex/x": (f, "")}, "Protected"), ({"json.pyd": (f, "")}, "Python's own"),
                 ({"link": ("120000", "/etc/passwd")}, "Symbolic links"), ({"unittest.py": (f, "x = 1\n")}, "Python's own"),
                 ({"tests/json/__init__.py": (f, "")}, "Python's own"), ({"tests/test_base.py": (f, None), "tests/test_n.py": (f, ok)}, "deleted"),
                 ({"tests/test_base.py": (f, "x = 1\n")}, "Tests fail"), ({"tests/test_n.py": (f, "import os\nos._exit(0)\n")}, "Tests fail"),

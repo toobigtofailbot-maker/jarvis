@@ -92,10 +92,19 @@ class Lifecycle(unittest.TestCase):
                               capture_output=True, text=True).stdout
         self.assertNotIn("jarvis-timeout-probe", left)
 
+    def test_output_flood_is_stopped_and_missing_docker_is_not_a_result(self):
+        r = cap.sandbox(["python", "-c", "while True: print('x' * 9999)"], timeout=60)
+        self.assertEqual((r.returncode, "too much output" in r.stderr, len(r.stdout) <= cap.MAX_OUTPUT), (1, True, True))
+        self.assertEqual(cap.sandbox(["sh", "-c", "exit 125"]).returncode, 125)
+        with mock.patch.object(cap, "IMAGE", "jarvis-missing:none"), self.assertRaises(cap.SandboxUnavailable):
+            cap.sandbox(["true"])
+
     def test_whole_loop_adopts_the_better_candidate_for_a_new_project(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             caps = cap.Capabilities(tmp, "sandbox")
             with mock.patch.object(caps, "discover", return_value=[]):       # GitHub search is rate limited
+                with mock.patch.object(caps, "install", side_effect=OSError("offline")), self.assertRaises(OSError):
+                    caps.adopt(NEED)        # an interrupted adoption is continued below
                 r = caps.adopt(NEED)
             self.assertEqual((r["decision"], r["active"]["id"]), ("ADOPT", "ruff"))
             self.assertEqual({c["id"]: c["result"] for c in r["candidates"]}, {"pyflakes": "tested", "ruff": "tested"})

@@ -134,12 +134,19 @@ class CodexTest(Shared, unittest.TestCase):
 
 
     def test_isolation_is_proven_or_refused(self):
-        def check(style):
-            w.Codex([sys.executable, FAKE, style]).check_isolation("control-secret")
+        secret, control = self.root / "the-secret", self.root / "control"
+        secret.write_text("x")
+        control.mkdir()
+
+        def check(style, secret=secret):
+            w.Codex([sys.executable, FAKE, style]).check_isolation([secret], [control])
         check("codex")
-        for style, why in (("codex-leaky", "can read"), ("codex-broken", "does not start")):
+        for style, why in (("codex-open", "can read"), ("codex-leaky", "can write"), ("codex-broken", "does not work")):
             with self.assertRaisesRegex(w.IsolationUnavailable, why):
                 check(style)
+        for path in ("missing-secret", "a&b-secret"):
+            with self.assertRaisesRegex(w.IsolationUnavailable, "cannot be used"):
+                check("codex", self.root / path)
 
 
 class ClaudeTest(Shared, unittest.TestCase):
@@ -147,7 +154,7 @@ class ClaudeTest(Shared, unittest.TestCase):
 
     def test_same_user_execution_is_refused(self):
         with self.assertRaisesRegex(w.IsolationUnavailable, "current user"):
-            self.p.check_isolation("control-secret")
+            self.p.check_isolation(["control-secret"], [])
 
     def test_read_mode_has_no_write_tools(self):
         argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]

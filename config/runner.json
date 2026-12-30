@@ -32,6 +32,7 @@
     "CLAUDE.md",
     "CLAUDE.local.md",
     ".gitattributes",
+    ".lfsconfig",
     ".gitmodules",
     ".gitignore",
     ".mcp.json"
