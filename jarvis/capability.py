@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, urllib.parse, urllib.request, uuid
+import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -46,10 +46,23 @@ def tree_digest(path):
     return h.hexdigest()
 
 
+def fetch(url, limit=20_000_000):
+    """GET with patience for a flaky network. HTTP errors are answers, so they are not retried."""
+    req = urllib.request.Request(url, headers={"User-Agent": "capability-scout"})
+    for wait in (1, 3, 9, None):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read(limit)
+        except urllib.error.HTTPError:
+            raise
+        except OSError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
 def fetch_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "capability-scout", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    return json.loads(fetch(url))
 
 
 def pypi(name, version=None):
@@ -129,8 +142,7 @@ class Capabilities:
         d = self._dir(c)
         shutil.rmtree(d, ignore_errors=True)
         (d / "tree").mkdir(parents=True)
-        with urllib.request.urlopen(c["url"], timeout=60) as r:
-            data = r.read(c["size"] + 1)
+        data = fetch(c["url"], c["size"] + 1)
         if hashlib.sha256(data).hexdigest() != c["sha256"]:
             raise Denied("artifact digest does not match the reviewed release")
         (d / c["wheel"]).write_bytes(data)
