@@ -40,7 +40,7 @@ class Objective(unittest.TestCase):
         self.repo, self.marks = self.state / f"repo-{self._testMethodName}", self.state / f"marks-{self._testMethodName}"
         (self.repo / "tests").mkdir(parents=True)
         self.marks.mkdir()
-        (self.repo / "tests/test_base.py").write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n")
+        (self.repo / "tests/test_base.py").write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", newline="\n")
         for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "base"]):
             subprocess.run(["git", *a], cwd=self.repo, check=True, capture_output=True)
         if self._testMethodName != "test_2_killed_runner_resumes_without_duplicate_work":

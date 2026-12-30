@@ -5,6 +5,7 @@ python scripts/verify.py [unit] [native] [isolation] [e2e] [capability]     defa
 import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+E2E = ("13", "2456", "7")
 NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
 
 
@@ -23,7 +24,9 @@ def suites(chosen):
     if "isolation" in chosen:
         yield "isolation", [py, "tests/isolation/test_isolation.py"]
     if "e2e" in chosen:
-        yield "e2e:scripted-worker", [py, "tests/e2e/test_objective.py"]
+        # Each shard brings up its own stack. Unlisted tests would be missed, so the pattern is per leading digit.
+        for shard in E2E:
+            yield f"e2e:scripted-worker {shard}", [py, "tests/e2e/test_objective.py", *(f"-ktest_{n}_" for n in shard)]
     if "capability" in chosen:
         yield "capability", [py, "tests/e2e/test_capability.py"]
 
@@ -48,7 +51,7 @@ def git(*a):
 
 def main():
     chosen = sys.argv[1:] or ["unit", "native", "isolation", "e2e", "capability"]
-    with cf.ThreadPoolExecutor(8) as p:
+    with cf.ThreadPoolExecutor(12) as p:
         done = list(p.map(execute, suites(chosen)))
     report = {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
               "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
