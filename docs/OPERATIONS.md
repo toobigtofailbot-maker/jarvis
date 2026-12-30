@@ -8,7 +8,7 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 3. Lint capability: `python -m jarvis.capability restore`.
 4. Set the day's cap on worker invocations (UTC date): `POST /v1/budget {"period": "YYYY-MM-DD", "cap": N}` with the operator token. Without a cap, no worker runs.
 5. Submit: `POST /v1/events {"source", "event", "payload": {"title", "body", "objective": true}}` with the ingress token.
-6. `python -m jarvis.runner --base <branch> --model <model>`. Exit code 75 means quota or budget is exhausted: run the same command later. Accepted work is on branch `jarvis/<objective id>`; nothing is merged or pushed.
+6. `python -m jarvis.runner --base <branch> --model <model>`. It first proves that worker commands cannot read the control tokens or write runtime state, and refuses to run otherwise. Exit code 75 means "not now": quota or budget is used up, the CLI is signed out, or Docker or a capability is missing. Fix that and run the same command again. Accepted work is on branch `jarvis/<objective id>`; nothing is merged or pushed.
 
 ## Recover
 | Symptom | Action |
@@ -17,7 +17,9 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 | Runner died | Run it again. It resumes its claim, stops an orphaned worker and continues that session. |
 | `503 unknown` from ingress | Send the same event again. |
 | `409 ambiguous`, or an event stays unknown | Several native tasks carry one key, so something bypassed the gateway. Inspect with the operator token, archive the extras, then restart. |
-| Task `blocked` | Read its last run summary. The repair limit was reached or a worker failed three times. |
+| Task `blocked` | Read its last run summary: the repair limit was reached, a worker failed three times, or it made something that is not allowed. `POST /v1/tasks/<id>/unblock` with the operator token gives it a fresh repair budget. |
+| Objective stays in `triage` | Its plan was rejected; the reasons are in `.state/jobs/<id>.rejected-plans`. Each start of the runner tries one new plan. |
+| `all predefined address pools have been fully subnetted` | Docker has about 30 networks in all and a full test run needs 15. Remove unused stacks. |
 | Token exposed | `stack.py rotate maker-a`. The old token stops working when the gateway restarts. |
 | Capability suspect | `python -m jarvis.capability disable <id>` or `revoke <id> <reason>`. Revocation is permanent for that version. |
 
@@ -30,5 +32,5 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 The same compose file is the deployment unit. Before first use:
 1. Supported Linux, Docker Engine, SSH keys only, firewall default-deny. No port needs to be public; reach the gateway over SSH forwarding.
 2. Use native Linux, not Docker Desktop: only there does the gateway network have no route out (`test_gateway_has_no_route_out`).
-3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation, real workers run as the owner's user inside the CLI's own sandbox, which is weaker.
+3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation Codex runs commands as its own Windows sandbox user, but that one user serves every project. Claude Code has no such sandbox on Windows, so the runner refuses it here.
 4. `python scripts/verify.py` must pass on that host, followed by a 24 h soak (B10), an off-host encrypted restore (B09) and an external watchdog on `/healthz` (B12).
