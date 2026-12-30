@@ -1,0 +1,6 @@
+{
+  "name": "jarvis-worker-clis",
+  "private": true,
+  "description": "Project-local pinned worker CLIs. Never touches the global installation.",
+  "dependencies": { "@openai/codex": "0.180.0" }
+}

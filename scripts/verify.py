@@ -1,0 +1,64 @@
+"""Run every deterministic suite in parallel and write an evidence file bound to the exact head.
+
+python scripts/verify.py [unit] [native] [isolation]     default: all (needs Docker)
+"""
+import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subprocess, sys, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
+
+
+def suites(chosen):
+    py = sys.executable
+    if "unit" in chosen:
+        for f in sorted((ROOT / "tests").glob("test_*.py")):
+            yield f"unit:{f.stem}", [py, "-m", "unittest", f"tests.{f.stem}"]
+    if "native" in chosen:
+        for c in NATIVE:
+            yield f"native:{c}", [
+                "docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                "--tmpfs", "/tmp:mode=1777", "-v", f"{ROOT.as_posix()}/jarvis:/opt/jarvis/jarvis:ro",
+                "-v", f"{ROOT.as_posix()}/tests:/opt/jarvis/tests:ro", "jarvis-hermes:dev",
+                "python", "-W", "ignore", "tests/native/test_native.py", c]
+    if "isolation" in chosen:
+        yield "isolation", [py, "tests/isolation/test_isolation.py"]
+
+
+def execute(item):
+    name, cmd = item
+    t = time.time()
+    r = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                       errors="replace", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    ran = re.search(r"Ran (\d+) tests?", r.stdout)
+    skipped = re.search(r"skipped=(\d+)", r.stdout)
+    count = int(ran[1]) if ran else 0
+    return {"suite": name, "passed": r.returncode == 0 and count > 0, "tests": count,
+            "skipped": int(skipped[1]) if skipped else 0, "seconds": round(time.time() - t, 1),
+            "evidence": re.findall(r"\[evidence\] (.*)", r.stdout)}, r.stdout
+
+
+def git(*a):
+    return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def main():
+    chosen = sys.argv[1:] or ["unit", "native", "isolation"]
+    with cf.ThreadPoolExecutor(8) as p:
+        done = list(p.map(execute, suites(chosen)))
+    report = {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
+              "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+              "platform": platform.platform(), "python": platform.python_version(), "suites": [d[0] for d in done]}
+    out = ROOT / "runs/verification.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(report, indent=1), encoding="utf-8")
+    for info, log in done:
+        print(f"{'ok  ' if info['passed'] else 'FAIL'} {info['suite']:28} {info['tests']:3} tests, "
+              f"{info['skipped']} skipped, {info['seconds']}s", *(f"\n       {e}" for e in info["evidence"]))
+        if not info["passed"]:
+            print(log[-6000:])
+    print(f"head {report['head'][:12]}{' (dirty)' if report['dirty'] else ''}")
+    sys.exit(not (done and all(d[0]["passed"] for d in done)))
+
+
+if __name__ == "__main__":
+    main()

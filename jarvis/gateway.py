@@ -1,0 +1,382 @@
+"""Exclusive authenticated ingress to native Hermes.
+
+Project and role come from the bearer credential, never from the request. One process
+holds an exclusive lock on the state directory, so an effect left `unknown` by another
+epoch belongs to a dead process. Hermes commits creation atomically, which makes a
+missing task after that death proof of absence, the only case where a create is retried.
+"""
+import argparse, fcntl, hashlib, hmac, json, os, re, secrets, time
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .control import Control, Scope
+from .hermes_bridge import Hermes, Refused, remote_key
+
+MAX_BODY = 256 * 1024
+SHA = re.compile(r"[0-9a-f]{40}")
+ROLES = {"ingress", "maker", "checker", "operator"}
+
+
+class Problem(Exception):
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status, self.code = status, code
+
+
+@dataclass(frozen=True)
+class Principal:
+    name: str
+    project: str
+    role: str
+
+    @property
+    def scope(self):
+        return Scope(self.project, self.name)
+
+
+def load_principals(path):
+    """[{name, project, role, token_sha256}] - only digests are stored."""
+    out = {}
+    for p in json.loads(Path(path).read_text(encoding="utf-8")):
+        if p["role"] not in ROLES or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", p["project"]):
+            raise ValueError("invalid principal")
+        if not re.fullmatch(r"[0-9a-f]{64}", p["token_sha256"]) or p["token_sha256"] in out:
+            raise ValueError("invalid or shared token digest")
+        out[p["token_sha256"]] = Principal(p["name"], p["project"], p["role"])
+    return out
+
+
+def text(body, key, limit=20000, required=True):
+    v = body.get(key)
+    if v is None and not required:
+        return None
+    if not isinstance(v, str) or not v.strip() or len(v) > limit:
+        raise Problem(400, "invalid", f"{key} must be non-empty text up to {limit} characters")
+    return v
+
+
+def number(body, key):
+    v = body.get(key)
+    if type(v) is not int:
+        raise Problem(400, "invalid", f"{key} must be an integer")
+    return v
+
+
+def sha(body, key="head"):
+    v = body.get(key)
+    if not isinstance(v, str) or not SHA.fullmatch(v):
+        raise Problem(400, "invalid", f"{key} must be a full commit id")
+    return v
+
+
+class Gateway:
+    def __init__(self, state, principals, hermes=None):
+        state = Path(state)
+        self.principals = principals
+        self._lock = open(state / "gateway.lock", "a")
+        try:
+            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("another gateway already owns this state directory")
+        self.epoch = secrets.token_hex(8)
+        self.control = Control(state / "control.sqlite")
+        self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()}))
+        self.recovered = self.reconcile_orphans()
+
+    # --- authentication ---
+    def authenticate(self, header):
+        scheme, _, token = (header or "").partition(" ")
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        found = None
+        for known, principal in self.principals.items():
+            if hmac.compare_digest(known, digest):
+                found = principal
+        if scheme != "Bearer" or not found:
+            raise Problem(401, "unauthenticated", "valid bearer credential required")
+        return found
+
+    # --- ingress ---
+    def reconcile_orphans(self):
+        found = absent = 0
+        for project, source, event in self.control.orphans(self.epoch):
+            scope = Scope(project, "gateway")
+            outcome = self.settle(scope, source, event)
+            found, absent = found + (outcome == "found"), absent + (outcome == "absent")
+        return {"found": found, "absent": absent}
+
+    def settle(self, scope, source, event):
+        """Resolve one unknown effect from native truth. Only call when no create can be in flight."""
+        ids = self.hermes.find(scope.project, remote_key(scope.project, source, event))
+        if len(ids) == 1 and self.control.reconcile(scope, source, event, ids[0]):
+            return "found"
+        if not ids and self.control.release_absent(scope, source, event):
+            return "absent"
+        return "unknown"    # several tasks for one key: someone bypassed the gateway
+
+    def submit(self, who, body):
+        source, event = text(body, "source", 100), text(body, "event", 200)
+        payload = body.get("payload")
+        if not isinstance(payload, dict):
+            raise Problem(400, "invalid", "payload must be an object")
+        title = text(payload, "title", 300)
+        content = text(payload, "body", required=False) or ""
+        priority = payload.get("priority", 0)
+        if type(priority) is not int or type(payload.get("objective", False)) is not bool:
+            raise Problem(400, "invalid", "priority must be an integer and objective a boolean")
+        try:
+            row = self.control.ingress(who.scope, source, event, payload)
+        except ValueError:
+            self.control.audit(who.scope, "conflict", {"source": source, "event": event})
+            raise Problem(409, "conflict", "this event was already submitted with a different payload")
+        created = False
+        if row["state"] == "pending" and self.control.claim(who.scope, source, event, self.epoch):
+            key = remote_key(who.project, source, event)
+            # Even an unclaimed intent is checked natively, so a lost ledger cannot duplicate.
+            ids = self.hermes.find(who.project, key)
+            if len(ids) > 1:
+                raise Problem(409, "ambiguous", "several native tasks carry this key")
+            try:
+                task = ids[0] if ids else self.hermes.create(
+                    who.project, key, title, content, triage=payload.get("objective", False),
+                    priority=priority, created_by=who.name)
+            except Exception:
+                self.settle(who.scope, source, event)   # the call has returned, so native state is final
+                raise
+            self.control.reconcile(who.scope, source, event, task)
+            created = not ids
+        deadline = time.monotonic() + 15
+        while True:
+            row = self.control.ingress(who.scope, source, event, payload)
+            if row["state"] == "done":
+                return {"task": row["receipt"], "created": created}
+            if time.monotonic() > deadline:
+                raise Problem(503, "unknown", "outcome unknown; repeat the same event to reconcile")
+            time.sleep(0.02)
+
+    # --- maker ---
+    def claimer(self, who, body):
+        worker = text(body, "worker", 60)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", worker):
+            raise Problem(400, "invalid", "worker must be a plain name")
+        return f"{who.name}:{worker}"
+
+    def claim(self, who, body, review=False):
+        claimer = self.claimer(who, body)
+        got = self.hermes.claim(who.project, claimer, review=review, task_id=text(body, "task", 60, False))
+        if not got:
+            return {"task": None}
+        return {"task": self.hermes.task(who.project, got["id"]), "run_id": got["run_id"], "resumed": got["resumed"],
+                "handoff": self.control.latest_handoff(who.scope, got["id"])}
+
+    def heartbeat(self, who, task, body):
+        return {"owned": self.hermes.heartbeat(who.project, task, self.claimer(who, body))}
+
+    def _own(self, who, task, body):
+        run = number(body, "run_id")
+        if not self.hermes.owns(who.project, task, run, self.claimer(who, body)):
+            raise Refused("this worker does not hold that run")
+        return run
+
+    def handoff(self, who, task, body):
+        head, evidence = sha(body), body.get("evidence")
+        if not isinstance(evidence, dict) or not evidence:
+            raise Problem(400, "invalid", "evidence must be a non-empty object")
+        run = number(body, "run_id")
+        prior = self.control.latest_handoff(who.scope, task)
+        if prior and (prior["run"], prior["head"], prior["maker"]) == (run, head, who.name) \
+                and self.hermes.outcome(who.project, task, run) == "review_requested":
+            return {"status": "review", "replayed": True}
+        self._own(who, task, body)
+        self.control.handoff(who.scope, task, run, head, evidence)
+        self.hermes.handoff(who.project, task, run, f"head {head}", {"head": head, "evidence": evidence})
+        return {"status": "review"}
+
+    def release(self, who, task, body):
+        run = number(body, "run_id")
+        self.hermes.release(who.project, task, run, self.claimer(who, body), text(body, "reason", 500))
+        return {"status": "released"}
+
+    def block(self, who, task, body):
+        self.hermes.block(who.project, task, self._own(who, task, body), text(body, "reason", 2000), "needs_input")
+        return {"status": "blocked"}
+
+    def decompose(self, who, task, body):
+        children = body.get("children")
+        if not isinstance(children, list) or not 1 <= len(children) <= 12:
+            raise Problem(400, "invalid", "children must be a list of 1 to 12 items")
+        clean = [{"title": text(c, "title", 300), "body": text(c, "body"), "assignee": "maker",
+                  "parents": c.get("parents", [])} for c in children if isinstance(c, dict)]
+        if len(clean) != len(children):
+            raise Problem(400, "invalid", "each child must be an object")
+        return {"children": self.hermes.decompose(who.project, task, clean, who.name)}
+
+    # --- checker ---
+    def verdict(self, who, task, body):
+        head, verdict, receipt = sha(body), body.get("verdict"), body.get("receipt")
+        run = number(body, "run_id")
+        if verdict not in ("accept", "changes") or not isinstance(receipt, dict):
+            raise Problem(400, "invalid", "verdict and receipt are required")
+        old = self.control.verdict_for(who.scope, task, run)
+        if old:
+            if old != {"head": head, "verdict": verdict, "checker": who.name}:
+                raise Refused("this run already has a different verdict")
+            done = {"accept": "completed", "changes": "changes_requested"}[verdict]
+            if self.hermes.outcome(who.project, task, run) == done:
+                return {"status": verdict, "replayed": True}
+        self._own(who, task, body)
+        offered = self.control.latest_handoff(who.scope, task)
+        if not offered or offered["head"] != head:
+            raise Problem(409, "stale", "the verdict is not for the head that was handed off")
+        if offered["maker"] == who.name:
+            raise Problem(403, "self-review", "maker and checker must be different identities")
+        if verdict == "accept" and (receipt.get("tests_passed") is not True or receipt.get("tested_head") != head):
+            raise Problem(409, "unverified", "acceptance needs passing tests on this exact head")
+        self.control.verdict(who.scope, task, run, head, verdict, receipt)
+        summary = text(body, "summary", 4000)
+        if verdict == "accept":
+            self.hermes.accept(who.project, task, run, summary, {"head": head, "receipt": receipt})
+            lesson = text(body, "lesson", 2000, False)
+            if lesson:
+                self.control.learn(who.scope, task, head, lesson)
+        else:
+            self.hermes.changes(who.project, task, run, summary)
+        return {"status": verdict}
+
+    # --- budget (worker invocations, not money) ---
+    def reserve(self, who, body):
+        ok = self.control.reserve(who.scope, text(body, "period", 40), text(body, "job", 120), number(body, "units"))
+        return {"reserved": ok}
+
+    def budget(self, who, body):
+        self.control.set_budget(who.scope, text(body, "period", 40), number(body, "cap"))
+        return {"cap": body["cap"]}
+
+    # --- routing ---
+    def handle(self, method, path, header, body):
+        who = self.authenticate(header)
+        parts = path.strip("/").split("/")
+        if parts[0] != "v1":
+            raise Problem(404, "not-found", "unknown route")
+        parts = parts[1:]
+
+        def role(*allowed):
+            if who.role not in allowed:
+                self.control.audit(who.scope, "denied", {"path": path, "role": who.role})
+                raise Problem(403, "forbidden", f"role {who.role} may not do this")
+
+        if method == "GET":
+            if parts == ["tasks"]:
+                return {"tasks": self.hermes.tasks(who.project)}
+            if parts == ["knowledge"]:
+                return {"knowledge": self.control.recall(who.scope)}
+            if len(parts) == 2 and parts[0] == "tasks":
+                t = self.hermes.task(who.project, parts[1])
+                if t:
+                    return t
+        elif parts == ["events"]:
+            role("ingress", "operator")
+            return self.submit(who, body)
+        elif parts == ["claims"]:
+            role("maker")
+            return self.claim(who, body)
+        elif parts == ["reviews"]:
+            role("checker")
+            return self.claim(who, body, review=True)
+        elif parts == ["budget"]:
+            role("operator")
+            return self.budget(who, body)
+        elif parts == ["reservations"]:
+            role("maker", "checker")
+            return self.reserve(who, body)
+        elif len(parts) == 3 and parts[0] == "tasks":
+            _, task, action = parts
+            table = {"heartbeat": (("maker", "checker"), self.heartbeat), "handoff": (("maker",), self.handoff),
+                     "release": (("maker", "checker"), self.release), "block": (("maker", "checker"), self.block),
+                     "decompose": (("maker",), self.decompose), "verdict": (("checker",), self.verdict)}
+            if action == "archive":
+                role("operator")
+                return {"archived": self.hermes.archive(who.project, task)}
+            if action in table:
+                allowed, fn = table[action]
+                role(*allowed)
+                return fn(who, task, body)
+        raise Problem(404, "not-found", "unknown route or task")
+
+
+def serve(gateway, host, port):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        timeout = 30
+
+        def reply(self, status, data):
+            raw = json.dumps(data).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            if status >= 400:       # the request body may be unread
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def go(self, method):
+            try:
+                if method == "GET" and self.path == "/healthz":
+                    return self.reply(200, {"ok": True, "epoch": gateway.epoch, "recovered": gateway.recovered})
+                body = {}
+                if method == "POST":
+                    size = self.headers.get("Content-Length", "")
+                    if not size.isdigit() or int(size) > MAX_BODY:
+                        raise Problem(413, "too-large", f"body must be at most {MAX_BODY} bytes")
+                    try:
+                        body = json.loads(self.rfile.read(int(size)))
+                    except ValueError:
+                        raise Problem(400, "invalid", "body must be JSON")
+                    if not isinstance(body, dict):
+                        raise Problem(400, "invalid", "body must be a JSON object")
+                self.reply(200, gateway.handle(method, self.path, self.headers.get("Authorization"), body))
+            except Problem as e:
+                self.reply(e.status, {"error": e.code, "message": str(e)})
+            except Refused as e:
+                self.reply(409, {"error": "refused", "message": str(e)})
+            except ValueError as e:
+                self.reply(400, {"error": "invalid", "message": str(e)})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as e:
+                print(json.dumps({"level": "error", "type": type(e).__name__, "detail": str(e)}), flush=True)
+                self.reply(500, {"error": "internal", "message": "outcome unknown; repeat to reconcile"})
+
+        def do_GET(self):
+            self.go("GET")
+
+        def do_POST(self):
+            self.go("POST")
+
+        def log_message(self, *args):
+            pass
+
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        request_queue_size = 512
+
+    server = Server((host, port), Handler)
+    print(json.dumps({"level": "info", "listening": server.server_address[1], "epoch": gateway.epoch,
+                      "recovered": gateway.recovered}), flush=True)
+    return server
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--state", required=True)
+    a.add_argument("--principals", required=True)
+    a.add_argument("--host", default="127.0.0.1")
+    a.add_argument("--port", type=int, default=8787)
+    a = a.parse_args()
+    os.umask(0o077)
+    serve(Gateway(a.state, load_principals(a.principals)), a.host, a.port).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

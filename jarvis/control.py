@@ -28,7 +28,17 @@ class Control:
                 PRIMARY KEY(project,period));
             CREATE TABLE IF NOT EXISTS reservations(project TEXT, period TEXT, job TEXT, units INTEGER,
                 state TEXT, PRIMARY KEY(project,period,job));
+            CREATE TABLE IF NOT EXISTS handoffs(project TEXT, task TEXT, run INTEGER, head TEXT, evidence TEXT,
+                maker TEXT, at REAL, PRIMARY KEY(project,task,run));
+            CREATE TABLE IF NOT EXISTS verdicts(project TEXT, task TEXT, run INTEGER, head TEXT, verdict TEXT,
+                receipt TEXT, checker TEXT, at REAL, PRIMARY KEY(project,task,run));
+            CREATE TABLE IF NOT EXISTS knowledge(seq INTEGER PRIMARY KEY, project TEXT, task TEXT, head TEXT,
+                lesson TEXT, at REAL, UNIQUE(project,task,head));
+            CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, project TEXT, actor TEXT, action TEXT,
+                detail TEXT, at REAL);
             """)
+            if "epoch" not in [r[1] for r in c.execute("PRAGMA table_info(inbox)")]:
+                c.execute("ALTER TABLE inbox ADD COLUMN epoch TEXT")
     @contextmanager
     def tx(self):
         c=sqlite3.connect(self.db,timeout=20,isolation_level=None)
@@ -53,10 +63,20 @@ class Control:
             c.execute("INSERT INTO inbox(project,source,event,hash,payload) VALUES(?,?,?,?,?)",
                 (scope.project,source,event,h,json.dumps(payload,sort_keys=True)))
             return {"created":True,"state":"pending","receipt":None}
-    def claim(self,scope,source,event):
+    def claim(self,scope,source,event,epoch=None):
         # Durable intent before external effect. Ambiguous crash is never blindly retried.
+        # epoch names the gateway process that owns the in-flight effect.
         with self.tx() as c:
-            return c.execute("UPDATE inbox SET state='unknown' WHERE project=? AND source=? AND event=? AND state='pending'",
+            return c.execute("UPDATE inbox SET state='unknown',epoch=? WHERE project=? AND source=? AND event=? AND state='pending'",
+                (epoch,scope.project,source,event)).rowcount==1
+    def orphans(self,epoch):
+        """Unknown effects whose owning gateway process is gone."""
+        with self.tx() as c:
+            return c.execute("SELECT project,source,event FROM inbox WHERE state='unknown' AND epoch IS NOT ?",(epoch,)).fetchall()
+    def release_absent(self,scope,source,event):
+        """Unknown back to pending. Caller must hold proof that the effect never happened."""
+        with self.tx() as c:
+            return c.execute("UPDATE inbox SET state='pending',epoch=NULL WHERE project=? AND source=? AND event=? AND state='unknown'",
                 (scope.project,source,event)).rowcount==1
     def reconcile(self,scope,source,event,receipt):
         if not isinstance(receipt,str) or not receipt.strip(): raise ValueError("verified remote receipt required")
@@ -106,3 +126,30 @@ class Control:
             if not cap or used+units>cap[0]: return False
             c.execute("INSERT INTO reservations VALUES(?,?,?,?,'held')",(scope.project,period,job,units))
             return True
+    def audit(self,scope,action,detail):
+        with self.tx() as c:
+            c.execute("INSERT INTO audit(project,actor,action,detail,at) VALUES(?,?,?,?,?)",
+                      (scope.project,scope.actor,action,json.dumps(detail,sort_keys=True),time.time()))
+    def handoff(self,scope,task,run,head,evidence):
+        with self.tx() as c:
+            c.execute("INSERT OR IGNORE INTO handoffs VALUES(?,?,?,?,?,?,?)",
+                      (scope.project,task,run,head,json.dumps(evidence,sort_keys=True),scope.actor,time.time()))
+    def latest_handoff(self,scope,task):
+        with self.tx() as c:
+            r=c.execute("SELECT run,head,evidence,maker FROM handoffs WHERE project=? AND task=? ORDER BY run DESC LIMIT 1",(scope.project,task)).fetchone()
+            return r and {"run":r[0],"head":r[1],"evidence":json.loads(r[2]),"maker":r[3]}
+    def verdict(self,scope,task,run,head,verdict,receipt):
+        with self.tx() as c:
+            c.execute("INSERT OR IGNORE INTO verdicts VALUES(?,?,?,?,?,?,?,?)",
+                      (scope.project,task,run,head,verdict,json.dumps(receipt,sort_keys=True),scope.actor,time.time()))
+    def verdict_for(self,scope,task,run):
+        with self.tx() as c:
+            r=c.execute("SELECT head,verdict,checker FROM verdicts WHERE project=? AND task=? AND run=?",(scope.project,task,run)).fetchone()
+            return r and {"head":r[0],"verdict":r[1],"checker":r[2]}
+    def learn(self,scope,task,head,lesson):
+        with self.tx() as c:
+            c.execute("INSERT OR IGNORE INTO knowledge(project,task,head,lesson,at) VALUES(?,?,?,?,?)",(scope.project,task,head,lesson,time.time()))
+    def recall(self,scope,limit=10):
+        with self.tx() as c:
+            return [dict(zip(("task","head","lesson"),r)) for r in c.execute(
+                "SELECT task,head,lesson FROM knowledge WHERE project=? ORDER BY seq DESC LIMIT ?",(scope.project,limit))]

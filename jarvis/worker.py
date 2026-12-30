@@ -1,0 +1,282 @@
+"""Durable adapter for the official Claude Code and Codex CLIs.
+
+Hermes owns the task; this module only runs one bounded attempt of it. Every
+attempt is a directory that survives a crash of the caller:
+
+    job.json      immutable request      events.jsonl  raw provider events
+    prompt.txt    stdin given to the CLI stderr.log    diagnostics
+    pid.json      live process identity  result.json   written once, atomically
+
+A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
+"""
+import json, os, re, shutil, signal, subprocess, sys, time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable, Optional
+
+# Nothing else reaches a worker. API keys are absent by construction, so a
+# subscription login can never silently become metered billing.
+ENV_ALLOW = ("PATH", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES",
+             "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR",
+             "LANG", "LC_ALL", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
+MAX_LOG = 64 * 1024 * 1024
+STATES = ("succeeded", "failed", "limited", "timed_out", "cancelled", "unknown")
+LIMIT = re.compile(r"usage limit|rate.?limit|too many requests|\b429\b|overloaded", re.I)
+
+
+def worker_env(extra=None):
+    env = {k: v for k, v in os.environ.items() if k.upper() in ENV_ALLOW}
+    env.update(extra or {})
+    return env
+
+
+class AuthUnavailable(RuntimeError):
+    """The CLI is not signed in with a subscription account."""
+
+
+@dataclass(frozen=True)
+class Job:
+    job_id: str
+    prompt: str
+    cwd: str
+    mode: str = "read"              # "read" or "write" (write is confined to cwd)
+    attempt: int = 1
+    timeout_s: float = 600
+    effort: str = "medium"
+    model: Optional[str] = None
+    schema: Optional[dict] = None   # JSON Schema for the final message
+    session_id: Optional[str] = None  # resume this provider session
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", self.job_id) or self.job_id.startswith("."):
+            raise ValueError("job_id must be a plain file name")
+        if self.mode not in ("read", "write"):
+            raise ValueError("mode must be read or write")
+        if not self.prompt.strip() or self.attempt < 1 or self.timeout_s <= 0:
+            raise ValueError("prompt, attempt and timeout are required")
+        if self.session_id is not None and not re.fullmatch(r"[A-Za-z0-9-]{8,64}", self.session_id):
+            raise ValueError("invalid session id")
+
+
+class Provider:
+    name = "?"
+
+    def __init__(self, executable=None):
+        exe = executable or self.pinned() or shutil.which(self.name)
+        if not exe:
+            raise AuthUnavailable(f"{self.name} CLI is not installed")
+        self.exe = [exe] if isinstance(exe, str) else list(exe)
+
+    def pinned(self):
+        """The project-local CLI from tools/workers, when installed."""
+        tools = Path(__file__).resolve().parent.parent / "tools/workers/node_modules"
+        found = sorted(tools.glob(f"@*/{self.name}-*/vendor/*/bin/{self.name}{'.exe' if os.name == 'nt' else ''}"))
+        return str(found[0]) if found else None
+
+    def _query(self, *args):
+        return subprocess.run([*self.exe, *args], env=worker_env(), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+
+    def version(self):
+        return self._query("--version").stdout.strip()
+
+
+class Codex(Provider):
+    """Verified against codex-cli 0.180.0, pinned in tools/workers."""
+    name = "codex"
+
+    def check_auth(self):
+        out = self._query("login", "status")
+        if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
+            raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
+        return "chatgpt-subscription"
+
+    def argv(self, job, run_dir):
+        cmd = [*self.exe, "exec"]
+        opts = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
+                "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
+                "--effort", job.effort, "--web-search", "disabled",
+                "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
+        if job.model:
+            opts += ["-m", job.model]
+        if job.schema:
+            path = run_dir / "schema.json"
+            path.write_text(json.dumps(job.schema), encoding="utf-8")
+            opts += ["--output-schema", str(path)]
+        return cmd + (["resume", *opts, job.session_id, "-"] if job.session_id else ["--no-subagents", *opts, "-"])
+
+    def parse(self, events):
+        r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
+        for e in events:
+            kind = e.get("type")
+            if kind == "thread.started":
+                r["session_id"] = e.get("thread_id")
+            elif kind == "item.completed" and (e.get("item") or {}).get("type") == "agent_message":
+                r["final"] = e["item"].get("text")
+            elif kind == "turn.completed":
+                r.update(ok=True, terminal=True, usage=e.get("usage"), error=None)
+            elif kind == "turn.failed":
+                r.update(ok=False, terminal=True, error=(e.get("error") or {}).get("message"))
+            elif kind == "error":
+                r["error"] = e.get("message")
+        return r
+
+
+class Claude(Provider):
+    """Flags verified against Claude Code 2.1.193 --help."""
+    name = "claude"
+
+    def check_auth(self):
+        out = self._query("auth", "status")
+        try:
+            status = json.loads(out.stdout)
+        except ValueError:
+            status = {}
+        if not status.get("loggedIn") or status.get("authMethod") != "claude.ai":
+            raise AuthUnavailable("claude is not signed in with a subscription account; run: claude auth login")
+        return "claude-subscription"
+
+    def argv(self, job, run_dir):
+        tools = "Read,Grep,Glob" + (",Edit,Write" if job.mode == "write" else "")
+        cmd = [*self.exe, "-p", "--output-format", "stream-json", "--verbose", "--no-chrome",
+               "--strict-mcp-config", "--tools", tools, "--effort", job.effort,
+               "--permission-mode", "acceptEdits" if job.mode == "write" else "plan"]
+        if job.model:
+            cmd += ["--model", job.model]
+        if job.schema:
+            cmd += ["--json-schema", json.dumps(job.schema)]
+        if job.session_id:
+            cmd += ["--resume", job.session_id]
+        return cmd
+
+    def parse(self, events):
+        r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
+        for e in events:
+            r["session_id"] = e.get("session_id") or r["session_id"]
+            if e.get("type") == "result":
+                ok = not e.get("is_error") and e.get("subtype") == "success"
+                final = e.get("structured_output")
+                r.update(ok=ok, terminal=True, usage=e.get("usage"),
+                         final=json.dumps(final) if final is not None else e.get("result"),
+                         error=None if ok else str(e.get("subtype") or "error"))
+        return r
+
+
+def _write_atomic(path, data):
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _events(path):
+    out = []
+    if path.exists():
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue        # a torn last line after a crash
+                if isinstance(e, dict):
+                    out.append(e)
+    return out
+
+
+def _kill_tree(p):
+    if p.poll() is None:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        else:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+    p.wait(30)
+
+
+def attempt_dir(root, job_id, attempt):
+    return Path(root) / job_id / f"a{attempt}"
+
+
+def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, heartbeat_s=20,
+        cancelled: Callable[[], bool] = lambda: False, extra_env=None):
+    """Run one attempt to a terminal state. Repeating a finished attempt returns its stored result."""
+    d = attempt_dir(root, job.job_id, job.attempt)
+    if d.exists():
+        previous = recover(provider, root, job.job_id, job.attempt)
+        if previous["request"] != asdict(job):
+            raise ValueError("attempt already exists with a different request")
+        return previous
+    auth = provider.check_auth()
+    d.mkdir(parents=True)
+    _write_atomic(d / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
+                                   "version": provider.version()})
+    (d / "prompt.txt").write_text(job.prompt, encoding="utf-8")
+    argv, state, started = provider.argv(job, d), None, time.time()
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
+        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **group)
+        try:
+            _write_atomic(d / "pid.json", {"pid": p.pid, "started": started})
+            beat = time.monotonic()
+            deadline = beat + job.timeout_s
+            while p.poll() is None:
+                time.sleep(0.1)
+                now = time.monotonic()
+                if now > deadline:
+                    state = "timed_out"
+                elif cancelled():
+                    state = "cancelled"
+                elif (d / "events.jsonl").stat().st_size + (d / "stderr.log").stat().st_size > MAX_LOG:
+                    state = "failed"
+                elif heartbeat and now - beat >= heartbeat_s:
+                    beat = now
+                    if not heartbeat():     # Hermes no longer recognises this claim
+                        state = "cancelled"
+                if state:
+                    break
+        finally:
+            _kill_tree(p)
+    return _finish(provider, d, state, p.returncode, time.time() - started)
+
+
+def _finish(provider, d, forced, code, duration):
+    request = json.loads((d / "job.json").read_text(encoding="utf-8"))
+    parsed = provider.parse(_events(d / "events.jsonl"))
+    if forced:
+        state = forced
+    elif parsed["terminal"]:
+        # "limited" is not the worker's fault: the caller hands the task back instead of retrying.
+        state = ("succeeded" if parsed["ok"] and code in (0, None) else
+                 "limited" if LIMIT.search(parsed["error"] or "") else "failed")
+    else:
+        state = "unknown" if code is None else "failed"
+    final, bad = parsed["final"], None
+    if state == "succeeded" and request.get("schema"):
+        try:
+            final = json.loads(final or "")
+        except ValueError:
+            state, bad = "failed", "final message is not the requested JSON"
+    result = {"job_id": request["job_id"], "attempt": request["attempt"], "provider": request["provider"],
+              "version": request["version"], "auth": request["auth"], "state": state, "exit_code": code,
+              "session_id": parsed["session_id"] or request["session_id"], "final": final,
+              "error": bad or parsed["error"], "usage": parsed["usage"], "usage_unknown": parsed["usage"] is None,
+              "duration_s": None if duration is None else round(duration, 2), "artifacts": str(d),
+              "request": {k: request[k] for k in Job.__dataclass_fields__}}
+    if state != "unknown":
+        _write_atomic(d / "result.json", result)
+    return result
+
+
+def recover(provider, root, job_id, attempt):
+    """Classify an attempt after a caller restart. Never re-executes it."""
+    d = attempt_dir(root, job_id, attempt)
+    if (d / "result.json").exists():
+        return json.loads((d / "result.json").read_text(encoding="utf-8"))
+    return _finish(provider, d, None, None, None)
+
+
+PROVIDERS = {"codex": Codex, "claude": Claude}
