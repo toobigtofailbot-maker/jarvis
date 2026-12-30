@@ -1,7 +1,6 @@
 """Local reference controls, not a Hermes replacement or production security boundary."""
 import sqlite3, hashlib, json, time
 from contextlib import contextmanager
-from pathlib import Path
 from dataclasses import dataclass
 
 def digest(value):
@@ -146,10 +145,17 @@ class Control:
         with self.tx() as c:
             r=c.execute("SELECT head,verdict,checker FROM verdicts WHERE project=? AND task=? AND run=?",(scope.project,task,run)).fetchone()
             return r and {"head":r[0],"verdict":r[1],"checker":r[2]}
+    def accepted_head(self,scope,task):
+        with self.tx() as c:
+            r=c.execute("SELECT head FROM verdicts WHERE project=? AND task=? AND verdict='accept' ORDER BY run DESC LIMIT 1",(scope.project,task)).fetchone()
+            return r and r[0]
+    def holds(self,scope,period,job,units):
+        with self.tx() as c:
+            return c.execute("SELECT 1 FROM reservations WHERE project=? AND period=? AND job=? AND units=?",(scope.project,period,job,units)).fetchone() is not None
     def learn(self,scope,task,head,lesson):
         with self.tx() as c:
             c.execute("INSERT OR IGNORE INTO knowledge(project,task,head,lesson,at) VALUES(?,?,?,?,?)",(scope.project,task,head,lesson,time.time()))
     def recall(self,scope,limit=10):
         with self.tx() as c:
-            return [dict(zip(("task","head","lesson"),r)) for r in c.execute(
+            return [dict(zip(("task","head","lesson"),r,strict=True)) for r in c.execute(
                 "SELECT task,head,lesson FROM knowledge WHERE project=? ORDER BY seq DESC LIMIT ?",(scope.project,limit))]

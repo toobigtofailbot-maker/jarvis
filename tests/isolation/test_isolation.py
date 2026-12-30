@@ -1,5 +1,5 @@
 """Kernel-level isolation of a real running stack. Every denial has a positive control."""
-import json, pathlib, subprocess, sys, tempfile, unittest, uuid
+import pathlib, subprocess, sys, tempfile, unittest, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]

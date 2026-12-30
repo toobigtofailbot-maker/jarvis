@@ -1,5 +1,5 @@
 """Runs against real pinned Hermes inside the runtime image. See scripts/verify.py."""
-import collections, concurrent.futures as cf, hashlib, json, multiprocessing as mp, os, pathlib, random, signal
+import collections, concurrent.futures as cf, hashlib, json, multiprocessing as mp, pathlib, random, signal
 import sqlite3, subprocess, sys, tempfile, time, unittest, urllib.request
 
 from jarvis.client import Client, GatewayError

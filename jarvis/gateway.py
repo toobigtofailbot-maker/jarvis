@@ -245,8 +245,8 @@ class Gateway:
 
     # --- budget (worker invocations, not money) ---
     def reserve(self, who, body):
-        ok = self.control.reserve(who.scope, text(body, "period", 40), text(body, "job", 120), number(body, "units"))
-        return {"reserved": ok}
+        want = who.scope, text(body, "period", 40), text(body, "job", 120), number(body, "units")
+        return {"reserved": self.control.reserve(*want) or self.control.holds(*want)}     # repeating is safe
 
     def budget(self, who, body):
         self.control.set_budget(who.scope, text(body, "period", 40), number(body, "cap"))
@@ -273,7 +273,8 @@ class Gateway:
             if len(parts) == 2 and parts[0] == "tasks":
                 t = self.hermes.task(who.project, parts[1])
                 if t:
-                    return t
+                    head = self.control.accepted_head(who.scope, t["id"]) if t["status"] == "done" else None
+                    return {**t, "accepted_head": head}
         elif parts == ["events"]:
             role("ingress", "operator")
             return self.submit(who, body)

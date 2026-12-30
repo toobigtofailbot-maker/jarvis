@@ -1,0 +1,97 @@
+"""Objective to accepted commit: real Hermes, real containers and Git, scripted (not model) worker."""
+import pathlib, subprocess, sys, tempfile, time, unittest, uuid
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+import stack
+from jarvis import runner, worker
+from jarvis.client import Client
+
+CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/"],
+          "max_rounds": 2, "timeout_s": 90}
+DRIVER = "import sys\nsys.path[:0]=[{root!r},{here!r}]\nimport test_objective as t\nt.build(*sys.argv[1:]).run()"
+
+
+def build(url, state, repo, marks, name="runner"):
+    fake = worker.Codex([sys.executable, str(ROOT / "tests/fixtures/fake_brain.py"), str(marks)])
+    return runner.Runner(url, pathlib.Path(state) / "tokens", repo, state, fake, fake, config=CONFIG, name=name,
+                         period="test", heartbeat_s=1)
+
+
+class Objective(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.state = pathlib.Path(cls.tmp.name).resolve()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.opts = {"stack": "jarvis-e2e-" + uuid.uuid4().hex[:6], "port": 0}
+        cls.addClassCleanup(lambda: stack.compose(cls.state, "down", "-v", "-t", "1", capture_output=True, **cls.opts))
+        stack.keys(cls.state)
+        stack.compose(cls.state, "up", "-d", "--wait", "gateway", capture_output=True, **cls.opts)
+        cls.url = "http://" + stack.compose(cls.state, "port", "gateway", "8787", capture_output=True, text=True, **cls.opts).stdout.strip()
+        cls.api = {r: Client(cls.url, (cls.state / f"tokens/{r}-a").read_text()) for r in ("ingress", "maker", "operator")}
+        cls.api["operator"].call("budget", {"period": "test", "cap": 100})
+
+    def setUp(self):
+        self.repo, self.marks = self.state / f"repo-{self._testMethodName}", self.state / f"marks-{self._testMethodName}"
+        (self.repo / "tests").mkdir(parents=True)
+        self.marks.mkdir()
+        (self.repo / "tests/test_base.py").write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n")
+        for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "base"]):
+            subprocess.run(["git", *a], cwd=self.repo, check=True, capture_output=True)
+        self.r = build(self.url, self.state, self.repo, self.marks)
+
+    def submit(self, title, objective=False):
+        return self.api["ingress"].call("events", {"source": "e2e", "event": title, "payload": {
+            "title": title, "body": "scripted", "objective": objective}})["task"]
+
+    def task(self, t):
+        return self.api["maker"].call(f"tasks/{t}")
+
+    def outcomes(self, t):
+        return [r["outcome"] for r in self.task(t)["runs"]]
+
+    def test_1_objective_is_planned_built_repaired_and_accepted(self):
+        root = self.submit("arithmetic under quota", objective=True)
+        with self.assertRaises(runner.Paused):
+            self.r.run()
+        self.assertEqual(self.task(root)["status"], "triage")       # quota exhaustion costs nothing
+        self.assertEqual(self.r.run(), "idle")
+        done = self.task(root)
+        one, two = sorted(done["parents"], key=lambda t: self.task(t)["title"])
+        self.assertEqual([self.task(t)["status"] for t in (one, two, root)], ["done"] * 3)
+        self.assertEqual(self.outcomes(one), ["review_requested", "changes_requested", "review_requested", "completed"])
+        self.assertEqual(self.outcomes(two), ["review_requested", "completed"])
+        self.assertIn("Tests fail", self.task(one)["runs"][1]["summary"])
+        head = self.r.git("rev-parse", f"jarvis/{root}")
+        self.assertEqual(head, done["accepted_head"])
+        self.assertEqual(self.r.git("log", "--format=%s", f"main..{head}").splitlines(), ["add triple", "add double", "add double"])
+        self.assertIn("x * 2", self.r.git("show", f"{head}:double.py"))
+        self.assertEqual(self.r.git("status", "--porcelain"), "")   # the owner's checkout is untouched
+        self.assertTrue(self.api["maker"].call("knowledge")["knowledge"])
+
+    def test_2_killed_runner_resumes_without_duplicate_work(self):
+        t = self.submit("slow change")
+        p = subprocess.Popen([sys.executable, "-c", DRIVER.format(root=str(ROOT), here=str(pathlib.Path(__file__).parent)),
+                              self.url, str(self.state), str(self.repo), str(self.marks)], stdout=subprocess.DEVNULL)
+        for _ in range(200):
+            if (self.marks / "slow").exists():
+                break
+            time.sleep(0.1)
+        p.kill()
+        p.wait()
+        self.assertEqual(self.task(t)["status"], "running")
+        self.assertEqual(self.r.run(), "idle")
+        self.assertEqual((self.task(t)["status"], self.outcomes(t)), ("done", ["review_requested", "completed"]))
+
+    def test_3_protected_paths_are_refused_then_escalated(self):
+        t = self.submit("meddle with config")
+        self.assertEqual(self.r.run(), "idle")
+        got = self.task(t)
+        self.assertEqual(got["status"], "blocked")
+        self.assertIn("Protected paths", got["runs"][1]["summary"])
+        self.assertIsNone(got["accepted_head"])
+
+
+if __name__ == "__main__":
+    unittest.main()

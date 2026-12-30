@@ -1,0 +1,8 @@
+{
+  "test": ["python", "-m", "unittest", "discover", "-s", "tests"],
+  "protected": [".github/", ".claude/", ".codex/", "infra/", "config/", "scripts/", "jarvis/gateway.py",
+                "jarvis/hermes_bridge.py", "jarvis/control.py", "jarvis/runner.py", "jarvis/worker.py",
+                "jarvis/capability.py", "docs/AUTHORIZATION.md", "AGENTS.md", "CLAUDE.md", ".gitattributes", ".gitignore"],
+  "max_rounds": 3,
+  "timeout_s": 1500
+}

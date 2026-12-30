@@ -1,0 +1,16 @@
+{
+  "need": "python-lint",
+  "purpose": "Reject defective Python before a worker's head reaches review",
+  "tags": ["python", "lint", "static-analysis"],
+  "data_class": "project-source",
+  "discover": "python linter in:name,description language:python stars:>2000",
+  "licenses": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+  "min_age_days": 7,
+  "max_mb": 60,
+  "corpus": "tests/fixtures/lint",
+  "baseline": ["python", "-c", "import ast,sys,pathlib\nfor f in sys.argv[1:]: ast.parse(pathlib.Path(f).read_text())"],
+  "candidates": [
+    {"pypi": "pyflakes", "argv": ["python", "-m", "pyflakes"]},
+    {"pypi": "ruff", "argv": ["/cap/bin/ruff", "check", "--isolated", "--no-cache", "--select", "F,E9,B", "--ignore", "B904"]}
+  ]
+}

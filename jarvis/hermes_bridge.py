@@ -55,6 +55,8 @@ class Hermes:
                              (task_id,)).fetchall()
             return {"id": t.id, "title": t.title, "body": t.body, "status": t.status, "assignee": t.assignee,
                     "priority": t.priority, "run_id": t.current_run_id, "result": t.result,
+                    "objective": c.execute("SELECT 1 FROM task_events WHERE task_id=? AND kind='decomposed'",
+                                           (task_id,)).fetchone() is not None,
                     "parents": self.kb.parent_ids(c, task_id), "children": self.kb.child_ids(c, task_id),
                     "runs": [dict(r) for r in runs]}
 

@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, sys, time
+import json, os, re, shutil, signal, subprocess, time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -97,6 +97,8 @@ class Codex(Provider):
                 "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
                 "--effort", job.effort, "--web-search", "disabled",
                 "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
+        if os.name == "nt":
+            opts += ["-c", 'windows.sandbox="elevated"']
         if job.model:
             opts += ["-m", job.model]
         if job.schema:
@@ -185,15 +187,41 @@ def _events(path):
     return out
 
 
+def _born(pid):
+    """Kernel start time of a live process, or None. Guards against PID reuse."""
+    if os.name != "nt":
+        try:
+            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        except OSError:
+            return None
+        return None if fields[0] == "Z" else int(fields[19])
+    import ctypes
+    k, times = ctypes.WinDLL("kernel32"), (ctypes.c_uint64 * 4)()
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return None
+    h = ctypes.c_void_p(h)
+    try:
+        ok = k.GetProcessTimes(h, *(ctypes.byref(times, i * 8) for i in range(4)))
+        return times[0] if ok and not times[1] else None      # times[1] is the exit time
+    finally:
+        k.CloseHandle(h)
+
+
+def _kill_group(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    else:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
 def _kill_tree(p):
     if p.poll() is None:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-        else:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+        _kill_group(p.pid)
     p.wait(30)
 
 
@@ -220,7 +248,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
         p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **group)
         try:
-            _write_atomic(d / "pid.json", {"pid": p.pid, "started": started})
+            _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid)})
             beat = time.monotonic()
             deadline = beat + job.timeout_s
             while p.poll() is None:
@@ -276,6 +304,16 @@ def recover(provider, root, job_id, attempt):
     d = attempt_dir(root, job_id, attempt)
     if (d / "result.json").exists():
         return json.loads((d / "result.json").read_text(encoding="utf-8"))
+    if (d / "pid.json").exists():       # an orphaned worker must not keep editing the worktree
+        old = json.loads((d / "pid.json").read_text(encoding="utf-8"))
+        if old["born"] and _born(old["pid"]) == old["born"]:
+            _kill_group(old["pid"])
+            for _ in range(100):
+                if _born(old["pid"]) != old["born"]:
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError(f"orphaned worker {old['pid']} could not be stopped")
     return _finish(provider, d, None, None, None)
 
 

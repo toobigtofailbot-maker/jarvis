@@ -1,6 +1,6 @@
 """Run every deterministic suite in parallel and write an evidence file bound to the exact head.
 
-python scripts/verify.py [unit] [native] [isolation]     default: all (needs Docker)
+python scripts/verify.py [unit] [native] [isolation] [e2e] [capability]     default: all (needs Docker)
 """
 import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subprocess, sys, time
 
@@ -22,6 +22,10 @@ def suites(chosen):
                 "python", "-W", "ignore", "tests/native/test_native.py", c]
     if "isolation" in chosen:
         yield "isolation", [py, "tests/isolation/test_isolation.py"]
+    if "e2e" in chosen:
+        yield "e2e:scripted-worker", [py, "tests/e2e/test_objective.py"]
+    if "capability" in chosen:
+        yield "capability", [py, "tests/e2e/test_capability.py"]
 
 
 def execute(item):
@@ -29,11 +33,12 @@ def execute(item):
     t = time.time()
     r = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                        errors="replace", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
-    ran = re.search(r"Ran (\d+) tests?", r.stdout)
-    skipped = re.search(r"skipped=(\d+)", r.stdout)
-    count = int(ran[1]) if ran else 0
+    # The last summary is the suite's own; earlier ones can be nested logs.
+    ran = re.findall(r"^Ran (\d+) tests? in", r.stdout, re.M)
+    skipped = re.findall(r"^OK \(skipped=(\d+)\)", r.stdout, re.M)
+    count = int(ran[-1]) if ran else 0
     return {"suite": name, "passed": r.returncode == 0 and count > 0, "tests": count,
-            "skipped": int(skipped[1]) if skipped else 0, "seconds": round(time.time() - t, 1),
+            "skipped": int(skipped[-1]) if skipped else 0, "seconds": round(time.time() - t, 1),
             "evidence": re.findall(r"\[evidence\] (.*)", r.stdout)}, r.stdout
 
 
@@ -42,7 +47,7 @@ def git(*a):
 
 
 def main():
-    chosen = sys.argv[1:] or ["unit", "native", "isolation"]
+    chosen = sys.argv[1:] or ["unit", "native", "isolation", "e2e", "capability"]
     with cf.ThreadPoolExecutor(8) as p:
         done = list(p.map(execute, suites(chosen)))
     report = {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),

@@ -1,4 +1,4 @@
-import json, os, pathlib, shutil, sys, tempfile, threading, time, unittest
+import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 from jarvis import worker as w
 
@@ -8,7 +8,6 @@ SCHEMA = {"type": "object"}
 
 def alive(pid):
     if os.name == "nt":
-        import subprocess
         return str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
     try:
         return pathlib.Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
@@ -74,6 +73,26 @@ class Shared:
         again = self.run_("ENV", attempt=2, session_id=r["session_id"], schema=SCHEMA)
         self.assertEqual((again["state"], again["session_id"]), ("succeeded", r["session_id"]))
         self.assertIn(r["session_id"], again["final"]["argv"])
+
+    def test_recovery_stops_an_orphan_but_not_a_reused_pid(self):
+        code = ("import sys; from jarvis import worker as w; "
+                f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
+                f"w.Job('o', 'HANG', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
+        caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
+        while not (self.cwd / "child.pid").exists():
+            time.sleep(0.05)
+        time.sleep(0.2)
+        caller.kill()
+        caller.wait()
+        pidfile = w.attempt_dir(self.root / "runs", "o", 1) / "pid.json"
+        real = json.loads(pidfile.read_text())
+        self.assertEqual(w._born(real["pid"]), real["born"])
+        pidfile.write_text(json.dumps({**real, "born": real["born"] - 1}))
+        self.assertEqual(w.recover(self.p, self.root / "runs", "o", 1)["state"], "unknown")
+        self.assertTrue(alive(real["pid"]), "a different process with this pid must be left alone")
+        pidfile.write_text(json.dumps(real))
+        self.assertEqual(w.recover(self.p, self.root / "runs", "o", 1)["state"], "unknown")
+        self.assertFalse(alive(real["pid"]))
 
     def test_no_api_keys_reach_the_worker(self):
         with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "x", "GH_TOKEN": "x"}):
