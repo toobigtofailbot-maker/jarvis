@@ -19,6 +19,7 @@ from typing import Callable, Optional
 ENV_ALLOW = ("PATH", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES",
              "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR",
              "LANG", "LC_ALL", "CODEX_HOME", "CLAUDE_CONFIG_DIR")
+SAFE_READ = Path(__file__)       # positive control for the isolation probe
 MAX_LOG = 64 * 1024 * 1024
 STATES = ("succeeded", "failed", "limited", "timed_out", "cancelled", "unknown")
 LIMIT = re.compile(r"usage limit|rate.?limit|too many requests|\b429\b|overloaded", re.I)
@@ -28,6 +29,10 @@ def worker_env(extra=None):
     env = {k: v for k, v in os.environ.items() if k.upper() in ENV_ALLOW}
     env.update(extra or {})
     return env
+
+
+class IsolationUnavailable(RuntimeError):
+    """The worker could read control credentials, so it must not run."""
 
 
 class AuthUnavailable(RuntimeError):
@@ -77,6 +82,11 @@ class Provider:
         return subprocess.run([*self.exe, *args], env=worker_env(), capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
 
+    def check_isolation(self, secret):
+        """Prove the kernel denies `secret` to this provider's commands. Fails closed."""
+        raise IsolationUnavailable(f"{self.name} runs its tools as the current user, who can read {secret}; "
+                                   "run it under a separate OS user or container")
+
     def version(self):
         return self._query("--version").stdout.strip()
 
@@ -90,6 +100,16 @@ class Codex(Provider):
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
             raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
         return "chatgpt-subscription"
+
+    def check_isolation(self, secret):
+        def readable(path):
+            show = ["cmd", "/d", "/c", "type", str(path)] if os.name == "nt" else ["cat", str(path)]
+            sandbox = ["-c", 'windows.sandbox="elevated"'] if os.name == "nt" else []
+            return self._query("sandbox", "-c", 'sandbox_mode="workspace-write"', *sandbox, "--", *show).returncode == 0
+        if not readable(SAFE_READ):
+            raise IsolationUnavailable("the codex sandbox does not start, so its isolation cannot be verified")
+        if readable(secret):
+            raise IsolationUnavailable(f"sandboxed codex commands can read {secret}")
 
     def argv(self, job, run_dir):
         cmd = [*self.exe, "exec"]
@@ -215,12 +235,29 @@ def _kill_group(pid):
     else:
         try:
             os.killpg(pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
 
 
-def _kill_tree(p):
-    if p.poll() is None:
+def _contain(p):
+    """Windows: tie the whole tree to this process, so it cannot outlive a crashed runner."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    job, info = ctypes.c_void_p(k.CreateJobObjectW(None, None)), (ctypes.c_byte * 144)()
+    ctypes.c_uint32.from_buffer(info, 16).value = 0x2000       # KILL_ON_JOB_CLOSE, extended limits (class 9)
+    if not (k.SetInformationJobObject(job, 9, info, 144) and k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle)))):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return lambda: (k.TerminateJobObject(job, 1), k.CloseHandle(job))
+
+
+def _kill_tree(p, contained):
+    """Always, even after a normal exit: background children must not keep editing the worktree."""
+    if contained:
+        contained()
+    else:
         _kill_group(p.pid)
     p.wait(30)
 
@@ -239,15 +276,20 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
             raise ValueError("attempt already exists with a different request")
         return previous
     auth = provider.check_auth()
-    d.mkdir(parents=True)
-    _write_atomic(d / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
+    fresh = d.with_name(d.name + ".new")        # appears complete or not at all
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir(parents=True)
+    _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
                                    "version": provider.version()})
-    (d / "prompt.txt").write_text(job.prompt, encoding="utf-8")
+    (fresh / "prompt.txt").write_text(job.prompt, encoding="utf-8")
+    fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
         p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **group)
+        contained = None
         try:
+            contained = _contain(p)
             _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid)})
             beat = time.monotonic()
             deadline = beat + job.timeout_s
@@ -267,7 +309,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
                 if state:
                     break
         finally:
-            _kill_tree(p)
+            _kill_tree(p, contained)
     return _finish(provider, d, state, p.returncode, time.time() - started)
 
 

@@ -1,8 +1,42 @@
 {
-  "test": ["python", "-m", "unittest", "discover", "-s", "tests"],
-  "protected": [".github/", ".claude/", ".codex/", "infra/", "config/", "scripts/", "jarvis/gateway.py",
-                "jarvis/hermes_bridge.py", "jarvis/control.py", "jarvis/runner.py", "jarvis/worker.py",
-                "jarvis/capability.py", "docs/AUTHORIZATION.md", "AGENTS.md", "CLAUDE.md", ".gitattributes", ".gitignore"],
+  "test": [
+    "python",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "protected": [
+    ".github/",
+    ".claude/",
+    ".codex/",
+    ".agents/",
+    "infra/",
+    "config/",
+    "scripts/",
+    "tools/",
+    "jarvis/__init__.py",
+    "jarvis/client.py",
+    "jarvis/gateway.py",
+    "jarvis/hermes_bridge.py",
+    "jarvis/control.py",
+    "jarvis/runner.py",
+    "jarvis/worker.py",
+    "jarvis/capability.py",
+    "docs/AUTHORIZATION.md"
+  ],
+  "protected_names": [
+    "AGENTS.md",
+    "AGENTS.override.md",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    ".gitattributes",
+    ".gitmodules",
+    ".gitignore",
+    ".mcp.json"
+  ],
   "max_rounds": 3,
-  "timeout_s": 1500
+  "timeout_s": 1500,
+  "test_timeout_s": 300
 }

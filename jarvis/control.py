@@ -33,6 +33,8 @@ class Control:
                 receipt TEXT, checker TEXT, at REAL, PRIMARY KEY(project,task,run));
             CREATE TABLE IF NOT EXISTS knowledge(seq INTEGER PRIMARY KEY, project TEXT, task TEXT, head TEXT,
                 lesson TEXT, at REAL, UNIQUE(project,task,head));
+            CREATE TABLE IF NOT EXISTS manifests(project TEXT, id TEXT, revision TEXT, body TEXT,
+                PRIMARY KEY(project,id,revision));
             CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, project TEXT, actor TEXT, action TEXT,
                 detail TEXT, at REAL);
             """)
@@ -68,6 +70,10 @@ class Control:
         with self.tx() as c:
             return c.execute("UPDATE inbox SET state='unknown',epoch=? WHERE project=? AND source=? AND event=? AND state='pending'",
                 (epoch,scope.project,source,event)).rowcount==1
+    def unsettled(self,scope):
+        with self.tx() as c:
+            return [dict(zip(("source","event","state"),r,strict=True)) for r in c.execute(
+                "SELECT source,event,state FROM inbox WHERE project=? AND state!='done' LIMIT 200",(scope.project,))]
     def orphans(self,epoch):
         """Unknown effects whose owning gateway process is gone."""
         with self.tx() as c:
@@ -102,6 +108,13 @@ class Control:
     def _log(self,c,scope,cid,revision,action,detail):
         c.execute("INSERT INTO adoption(project,id,revision,action,detail,at) VALUES(?,?,?,?,?,?)",
                   (scope.project,cid,revision,action,detail,time.time()))
+    def save_manifest(self,scope,cid,revision,body):
+        with self.tx() as c:
+            c.execute("INSERT OR REPLACE INTO manifests VALUES(?,?,?,?)",(scope.project,cid,revision,json.dumps(body,sort_keys=True)))
+    def manifest(self,scope,cid,revision):
+        with self.tx() as c:
+            r=c.execute("SELECT body FROM manifests WHERE project=? AND id=? AND revision=?",(scope.project,cid,revision)).fetchone()
+            return r and json.loads(r[0])
     def active(self,scope,limit=5):
         if not isinstance(limit,int) or not 1<=limit<=20: raise ValueError("limit 1..20")
         with self.tx() as c:
@@ -112,7 +125,7 @@ class Control:
     def set_budget(self,scope,period,cap):
         if type(cap) is not int or cap<0: raise ValueError("non-negative integral units")
         with self.tx() as c:
-            c.execute("INSERT INTO budgets VALUES(?,?,?)",(scope.project,period,cap))
+            c.execute("INSERT INTO budgets VALUES(?,?,?) ON CONFLICT(project,period) DO UPDATE SET cap=excluded.cap",(scope.project,period,cap))
     def reserve(self,scope,period,job,units):
         if type(units) is not int or units<1: raise ValueError("positive integral units")
         with self.tx() as c:
@@ -131,7 +144,7 @@ class Control:
                       (scope.project,scope.actor,action,json.dumps(detail,sort_keys=True),time.time()))
     def handoff(self,scope,task,run,head,evidence):
         with self.tx() as c:
-            c.execute("INSERT OR IGNORE INTO handoffs VALUES(?,?,?,?,?,?,?)",
+            c.execute("INSERT OR REPLACE INTO handoffs VALUES(?,?,?,?,?,?,?)",
                       (scope.project,task,run,head,json.dumps(evidence,sort_keys=True),scope.actor,time.time()))
     def latest_handoff(self,scope,task):
         with self.tx() as c:

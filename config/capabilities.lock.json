@@ -1,16 +1,5 @@
 [
  {
-  "id": "ruff",
-  "version": "0.17.8",
-  "license": "MIT",
-  "source": "https://github.com/astral-sh/ruff",
-  "requires": [],
-  "yanked": false,
-  "wheel": "ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-  "url": "https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-  "sha256": "c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824",
-  "size": 10681754,
-  "published": "2026-12-17T17:07:01.744858Z",
   "argv": [
    "/cap/bin/ruff",
    "check",
@@ -21,13 +10,27 @@
    "--ignore",
    "B904"
   ],
+  "cost_units": 0,
+  "credentials": [],
+  "data_class": "project-source",
+  "egress": [],
+  "id": "ruff",
+  "license": "MIT",
   "need": "python-lint",
+  "published": "2026-12-17T17:07:01.744858Z",
+  "requires": [],
+  "sha256": "c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824",
+  "size": 10681754,
+  "source": "https://github.com/astral-sh/ruff",
   "tags": [
    "python",
    "lint",
    "static-analysis"
   ],
-  "data_class": "project-source",
+  "url": "https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+  "version": "0.17.8",
+  "wheel": "ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+  "yanked": false,
   "project": "jarvis"
  }
 ]

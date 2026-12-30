@@ -74,7 +74,11 @@ class Shared:
         self.assertEqual((again["state"], again["session_id"]), ("succeeded", r["session_id"]))
         self.assertIn(r["session_id"], again["final"]["argv"])
 
-    def test_recovery_stops_an_orphan_but_not_a_reused_pid(self):
+    def test_background_children_die_with_a_successful_job(self):
+        self.assertEqual(self.run_("SPAWN")["state"], "succeeded")
+        self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
+
+    def test_no_worker_survives_a_killed_caller(self):
         code = ("import sys; from jarvis import worker as w; "
                 f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
                 f"w.Job('o', 'HANG', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
@@ -84,15 +88,28 @@ class Shared:
         time.sleep(0.2)
         caller.kill()
         caller.wait()
-        pidfile = w.attempt_dir(self.root / "runs", "o", 1) / "pid.json"
-        real = json.loads(pidfile.read_text())
-        self.assertEqual(w._born(real["pid"]), real["born"])
-        pidfile.write_text(json.dumps({**real, "born": real["born"] - 1}))
         self.assertEqual(w.recover(self.p, self.root / "runs", "o", 1)["state"], "unknown")
-        self.assertTrue(alive(real["pid"]), "a different process with this pid must be left alone")
-        pidfile.write_text(json.dumps(real))
-        self.assertEqual(w.recover(self.p, self.root / "runs", "o", 1)["state"], "unknown")
-        self.assertFalse(alive(real["pid"]))
+        for _ in range(50):
+            if not alive(int((self.cwd / "child.pid").read_text())):
+                return
+            time.sleep(0.1)
+        self.fail("the worker's child outlived its caller")
+
+    def test_recovery_leaves_a_reused_pid_alone(self):
+        self.run_("ok")
+        d = w.attempt_dir(self.root / "runs", "j", 1)
+        (d / "result.json").unlink()
+        (d / "events.jsonl").write_text("")      # died before saying anything
+        group = {} if os.name == "nt" else {"start_new_session": True}
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], **group)
+        self.addCleanup(other.kill)
+        born = w._born(other.pid)
+        (d / "pid.json").write_text(json.dumps({"pid": other.pid, "born": born - 1}))
+        w.recover(self.p, self.root / "runs", "j", 1)
+        self.assertIsNone(other.poll(), "a different process with this pid must be left alone")
+        (d / "pid.json").write_text(json.dumps({"pid": other.pid, "born": born}))
+        w.recover(self.p, self.root / "runs", "j", 1)
+        self.assertIsNotNone(other.wait(10))
 
     def test_no_api_keys_reach_the_worker(self):
         with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "x", "GH_TOKEN": "x"}):
@@ -116,8 +133,21 @@ class CodexTest(Shared, unittest.TestCase):
         self.assertFalse((self.root / "runs/k").exists())
 
 
+    def test_isolation_is_proven_or_refused(self):
+        def check(style):
+            w.Codex([sys.executable, FAKE, style]).check_isolation("control-secret")
+        check("codex")
+        for style, why in (("codex-leaky", "can read"), ("codex-broken", "does not start")):
+            with self.assertRaisesRegex(w.IsolationUnavailable, why):
+                check(style)
+
+
 class ClaudeTest(Shared, unittest.TestCase):
     cls = w.Claude
+
+    def test_same_user_execution_is_refused(self):
+        with self.assertRaisesRegex(w.IsolationUnavailable, "current user"):
+            self.p.check_isolation("control-secret")
 
     def test_read_mode_has_no_write_tools(self):
         argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]

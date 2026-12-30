@@ -135,6 +135,8 @@ class Hermes:
 
     def decompose(self, project, task_id, children, author):
         with self.board(project) as c:
+            if self.worked(c, task_id):
+                raise Refused("task already has work; it needs the operator, not a new plan")
             ids = self.graph.decompose_triage_task(c, task_id, root_assignee="maker", children=children, author=author)
             if ids is None:     # already decomposed: return the recorded graph
                 e = c.execute("SELECT payload FROM task_events WHERE task_id=? AND kind='decomposed'",
@@ -143,6 +145,16 @@ class Hermes:
                     raise Refused("task is not awaiting decomposition")
                 ids = json.loads(e["payload"])["child_ids"]
             return ids
+
+    def unblock(self, project, task_id):
+        with self.board(project) as c:
+            # Hermes sends a repeated block to triage; `specify` is its way back out of there.
+            if not (self.kb.unblock_task(c, task_id) or self.worked(c, task_id) and self.kb.specify_triage_task(c, task_id)):
+                raise Refused("task is not blocked")
+
+    @staticmethod
+    def worked(c, task_id):
+        return c.execute("SELECT 1 FROM task_runs WHERE task_id=?", (task_id,)).fetchone() is not None
 
     def archive(self, project, task_id):
         with self.board(project) as c:

@@ -6,15 +6,17 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import stack
 from jarvis import runner, worker
 from jarvis.client import Client
+from jarvis.capability import LOCK, Capabilities, load_need
+import json
 
-CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/"],
-          "max_rounds": 2, "timeout_s": 90}
+CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/"], "protected_names": [".gitattributes"],
+          "max_rounds": 2, "timeout_s": 90, "test_timeout_s": 20}
 DRIVER = "import sys\nsys.path[:0]=[{root!r},{here!r}]\nimport test_objective as t\nt.build(*sys.argv[1:]).run()"
 
 
 def build(url, state, repo, marks, name="runner"):
     fake = worker.Codex([sys.executable, str(ROOT / "tests/fixtures/fake_brain.py"), str(marks)])
-    return runner.Runner(url, pathlib.Path(state) / "tokens", repo, state, fake, fake, config=CONFIG, name=name,
+    return runner.Runner(url, pathlib.Path(state) / "tokens", repo, state, fake, fake, config=CONFIG, name=name, capabilities=Capabilities(state, "jarvis"),
                          period="test", heartbeat_s=1)
 
 
@@ -30,6 +32,8 @@ class Objective(unittest.TestCase):
         stack.compose(cls.state, "up", "-d", "--wait", "gateway", capture_output=True, **cls.opts)
         cls.url = "http://" + stack.compose(cls.state, "port", "gateway", "8787", capture_output=True, text=True, **cls.opts).stdout.strip()
         cls.api = {r: Client(cls.url, (cls.state / f"tokens/{r}-a").read_text()) for r in ("ingress", "maker", "operator")}
+        for c in json.loads(LOCK.read_text(encoding="utf-8")):
+            Capabilities(cls.state, "jarvis").restore(c, load_need(c["need"]))
         cls.api["operator"].call("budget", {"period": "test", "cap": 100})
 
     def setUp(self):
@@ -39,7 +43,12 @@ class Objective(unittest.TestCase):
         (self.repo / "tests/test_base.py").write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n")
         for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "base"]):
             subprocess.run(["git", *a], cwd=self.repo, check=True, capture_output=True)
+        if self._testMethodName != "test_2_killed_runner_resumes_without_duplicate_work":
+            self.start()
+
+    def start(self):
         self.r = build(self.url, self.state, self.repo, self.marks)
+        self.addCleanup(self.r.close)
 
     def submit(self, title, objective=False):
         return self.api["ingress"].call("events", {"source": "e2e", "event": title, "payload": {
@@ -81,6 +90,7 @@ class Objective(unittest.TestCase):
         p.kill()
         p.wait()
         self.assertEqual(self.task(t)["status"], "running")
+        self.start()
         self.assertEqual(self.r.run(), "idle")
         self.assertEqual((self.task(t)["status"], self.outcomes(t)), ("done", ["review_requested", "completed"]))
 
@@ -91,6 +101,57 @@ class Objective(unittest.TestCase):
         self.assertEqual(got["status"], "blocked")
         self.assertIn("Protected paths", got["runs"][1]["summary"])
         self.assertIsNone(got["accepted_head"])
+
+    def test_4_worktree_cannot_redirect_git(self):
+        nested, hijack = self.submit("nest a repository"), self.submit("hijack git")
+        self.assertEqual(self.r.run(), "idle")
+        self.assertIn("nested repository", self.task(nested)["runs"][-1]["summary"])
+        self.assertEqual(self.task(hijack)["status"], "done")
+        self.assertFalse((self.marks / "owned").exists())
+        self.assertEqual(self.r.git("merge-base", "main", f"jarvis/{hijack}"), self.r.git("rev-parse", "main"))
+
+    def test_5_bad_plan_is_replaced_not_replayed(self):
+        root = self.submit("confused double arithmetic", objective=True)
+        self.r.run()
+        self.assertEqual(self.task(root)["status"], "triage")
+        self.r._planned.clear()     # what a new start does
+        self.r.run()
+        self.assertEqual(self.task(root)["status"], "done")
+
+    def test_6_only_one_runner_per_state(self):
+        with self.assertRaisesRegex(SystemExit, "another runner"):
+            build(self.url, self.state, self.repo, self.marks)
+
+    def commit(self, files, parent="main"):
+        """A commit made without the runner, to feed its gates directly."""
+        idx = {"GIT_INDEX_FILE": str(self.state / "crafted.index")}
+        self.r.git("read-tree", parent, **idx)
+        for path, (mode, text) in files.items():
+            if text is None:
+                self.r.git("update-index", "--force-remove", path, **idx)
+                continue
+            (self.marks / "blob").write_text(text, newline="\n")
+            blob = self.r.git("hash-object", "-w", "--no-filters", str(self.marks / "blob"))
+            self.r.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", **idx)
+        return self.r.git("-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit-tree", "-m", "x", "-p", parent,
+                          self.r.git("write-tree", **idx))
+
+    def test_7_gates(self):
+        base, f = self.r.git("rev-parse", "main"), "100644"
+        ok = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(1)\n"
+        for files, why in (
+                ({"Config/A.json": (f, "{}")}, "Protected"), ({"sub/.GitAttributes": (f, "* export-ignore\n")}, "Protected"),
+                ({"link": ("120000", "/etc/passwd")}, "Symbolic links"), ({"unittest.py": (f, "x = 1\n")}, "Python's own"),
+                ({"tests/json/__init__.py": (f, "")}, "Python's own"), ({"tests/test_base.py": (f, None), "tests/test_n.py": (f, ok)}, "deleted"),
+                ({"tests/test_base.py": (f, "x = 1\n")}, "Tests fail"), ({"tests/test_n.py": (f, "import os\nos._exit(0)\n")}, "Tests fail"),
+                ({"tests/test_n.py": (f, "import time\ntime.sleep(99)\n")}, "did not finish"), ({"n.py": (f, "import os\n")}, "Lint")):
+            head = self.commit(files)
+            problems, _ = self.r.verify(head, base, base)
+            self.assertIn(why, "\n".join(problems), files)
+        problems, receipt = self.r.verify(self.commit({"tests/test_base.py": (f, ok), "n.py": (f, "x = 1\n")}), base, base)
+        self.assertEqual((problems, receipt["altered_existing_tests"], receipt["original_tests_pass"], receipt["lint_passed"]),
+                         ([], ["tests/test_base.py"], True, True))
+        self.assertIn("not based on", self.r.verify(base, base, head)[0][0])
 
 
 if __name__ == "__main__":

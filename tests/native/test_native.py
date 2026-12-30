@@ -156,10 +156,34 @@ class Ingress(Base):
         self.start()
         self.assertEqual(self.c("in-a").call("events", self.event(1)), {"task": t, "created": False})
 
+    def test_transient_native_fault_heals_without_restart(self):
+        self.start(crash="flaky")       # first native lookup, and first create, raise
+        c = self.c("in-a", retries=0)
+        self.refused(500, c.call, "events", self.event(1))
+        self.refused(500, c.call, "events", self.event(1))
+        self.assertEqual(len(self.c("op-a").call("unsettled")["unsettled"]), 1)
+        t = c.call("events", self.event(1))
+        self.assertEqual([r[0] for r in self.native()], [t["task"]])
+        self.assertEqual(self.c("op-a").call("unsettled")["unsettled"], [])
+
+    def test_one_source_cannot_exhaust_the_gateway(self):
+        import socket
+        self.start()
+        idle = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(400)]
+        time.sleep(0.5)
+        threads = int(next(x for x in pathlib.Path(f"/proc/{self.proc.pid}/status").read_text().splitlines()
+                           if x.startswith("Threads")).split()[1])
+        self.assertLess(threads, 120)
+        other = socket.create_connection(("127.0.0.1", self.port), source_address=("127.0.0.2", 0))
+        other.sendall(b"GET /healthz HTTP/1.0\r\n\r\n")
+        self.assertIn(b"200", other.recv(100))
+        [s.close() for s in [*idle, other]]
+
     def test_invalid_input(self):
         self.start()
         c = self.c("in-a")
-        for bad in ({}, {"source": "s", "event": "e", "payload": []}, self.event(1, " "), self.event(1, "x", priority=True)):
+        for bad in ({}, {"source": "s", "event": "e", "payload": []}, self.event(1, " "), self.event(1, "x", priority=True),
+                    self.event(1, "nul\0")):
             self.refused(400, c.call, "events", bad)
         self.refused(413, c.call, "events", self.event(1, "x", body="y" * 300_000))
         self.assertEqual(self.native(), [])
@@ -298,6 +322,30 @@ class Lifecycle(Base):
         self.assertEqual(self.status(root), "ready")
         outcomes = [r["outcome"] for r in self.mk.call(f"tasks/{one}")["runs"]]
         self.assertEqual(outcomes, ["review_requested", "changes_requested", "review_requested", "completed"])
+
+    def test_rejected_requests_leave_no_trace(self):
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        self.give(H1)
+        run = self.ck.call("reviews", {"worker": "r"})["run_id"]
+        v = {"worker": "r", "run_id": run, "head": H1, "receipt": OK}
+        self.refused(400, self.ck.call, f"tasks/{t}/verdict", {**v, "verdict": "accept"})
+        self.ck.call(f"tasks/{t}/verdict", {**v, "verdict": "changes", "summary": "real reason"})
+        self.assertEqual(self.status(t), "ready")
+
+    def test_blocked_work_can_be_resumed_but_not_skipped(self):
+        root = self.c("in-a").call("events", self.event(1, "objective", objective=True))["task"]
+        kid = self.mk.call(f"tasks/{root}/decompose", {"children": [{"title": "one", "body": "b"}]})["children"][0]
+        for _ in range(2):
+            run = self.mk.call("claims", {"worker": "w"})["run_id"]
+            self.mk.call(f"tasks/{kid}/block", {"worker": "w", "run_id": run, "reason": "stuck"})
+            self.refused(403, self.mk.call, f"tasks/{kid}/unblock", {})
+            self.c("op-a").call(f"tasks/{kid}/unblock", {})
+            self.assertEqual(self.status(kid), "ready")
+        self.c("op-a").call(f"tasks/{kid}/archive", {})
+        self.assertEqual(self.give(H1)[0], root)
+        with self.assertRaises(GatewayError) as e:
+            self.judge(root, H1, "accept", **OK)
+        self.assertEqual(e.exception.code, "incomplete")
 
     def test_claims_are_exclusive_idempotent_and_fenced(self):
         t = self.c("in-a").call("events", self.event(1))["task"]

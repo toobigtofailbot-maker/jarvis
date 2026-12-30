@@ -8,6 +8,9 @@ elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")
 elif args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
+elif args[:1] == ["sandbox"]:       # "leaky" allows everything, "broken" nothing, otherwise only "secret" is denied
+    denied = "broken" in style or "leaky" not in style and args[-1].endswith("secret")
+    sys.exit(1 if denied else 0)
 else:
     prompt = sys.stdin.read()
     sid = next((args[args.index(k) + 1] for k in ("--resume",) if k in args), None) or \
@@ -20,6 +23,10 @@ else:
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         pathlib.Path("child.pid").write_text(str(child.pid))
         time.sleep(60)
+    if "SPAWN" in prompt:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pathlib.Path("child.pid").write_text(str(child.pid))
     if "DIE" in prompt:
         print('{"type": "turn.comp', end="", flush=True)
         os._exit(9)

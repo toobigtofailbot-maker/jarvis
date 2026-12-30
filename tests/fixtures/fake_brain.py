@@ -1,5 +1,5 @@
 """Scripted Codex-protocol worker for the end-to-end test. No model involved."""
-import json, pathlib, sys, time
+import json, pathlib, subprocess, sys, time
 
 marks, args = pathlib.Path(sys.argv[1]), sys.argv[2:]
 if args == ["--version"]:
@@ -26,13 +26,24 @@ else:
     if prompt.startswith("ROLE: planner"):
         step = {"acceptance": ["tests pass"], "body": "scripted"}
         final = {"children": [{**step, "title": "add double", "parents": []}, {**step, "title": "add triple", "parents": [0]}]}
+        if "confused" in prompt and once("confused"):
+            final["children"][0]["parents"] = [1]           # a cycle
     elif prompt.startswith("ROLE: maker"):
         final = "done"
         if "slow" in task and once("slow"):
             time.sleep(60)
         if "meddle" in task:
-            (here / "config").mkdir(exist_ok=True)
-            (here / "config/x.json").write_text("{}")
+            (here / "CONFIG").mkdir(exist_ok=True)
+            (here / "CONFIG/\u00e9 x.json").write_text("{}")
+        if "nest" in task:
+            subprocess.run(["git", "init", "-q", "sub"], check=True)
+        if "hijack" in task:        # point the worktree at a repository whose settings run a program
+            subprocess.run(["git", "init", "-q", "--bare", "evil"], check=True)
+            hook = f"touch '{(marks / 'owned').as_posix()}' #"
+            for k, v in (("core.bare", "false"), ("core.fsmonitor", hook), ("core.sshCommand", hook)):
+                subprocess.run(["git", "--git-dir", "evil", "config", k, v], check=True)
+            (here / ".git").unlink()
+            (here / ".git").write_text(f"gitdir: {(here / 'evil').resolve().as_posix()}\n")
         for name, n in (("double", 2), ("triple", 3)):
             if name in task:
                 wrong = name == "double" and "FEEDBACK" not in prompt

@@ -5,7 +5,7 @@ holds an exclusive lock on the state directory, so an effect left `unknown` by a
 epoch belongs to a dead process. Hermes commits creation atomically, which makes a
 missing task after that death proof of absence, the only case where a create is retried.
 """
-import argparse, fcntl, hashlib, hmac, json, os, re, secrets, time
+import argparse, collections, fcntl, hashlib, hmac, json, os, re, secrets, threading, time
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +14,8 @@ from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
 
 MAX_BODY = 256 * 1024
+# Below the container's pids limit, so no single project network can exhaust the threads.
+MAX_CONNECTIONS, MAX_PER_SOURCE = 320, 100
 SHA = re.compile(r"[0-9a-f]{40}")
 ROLES = {"ingress", "maker", "checker", "operator"}
 
@@ -43,6 +45,8 @@ def load_principals(path):
             raise ValueError("invalid principal")
         if not re.fullmatch(r"[0-9a-f]{64}", p["token_sha256"]) or p["token_sha256"] in out:
             raise ValueError("invalid or shared token digest")
+        if p["name"] in {q.name for q in out.values()}:
+            raise ValueError("principal names must be unique")      # self-review is judged by name
         out[p["token_sha256"]] = Principal(p["name"], p["project"], p["role"])
     return out
 
@@ -53,6 +57,8 @@ def text(body, key, limit=20000, required=True):
         return None
     if not isinstance(v, str) or not v.strip() or len(v) > limit:
         raise Problem(400, "invalid", f"{key} must be non-empty text up to {limit} characters")
+    if "\0" in v:
+        raise Problem(400, "invalid", f"{key} must not contain NUL")
     return v
 
 
@@ -80,6 +86,8 @@ class Gateway:
         except BlockingIOError:
             raise SystemExit("another gateway already owns this state directory")
         self.epoch = secrets.token_hex(8)
+        self._guard, self._busy = threading.Lock(), set()       # event keys being settled right now
+        self._transition = threading.Lock()     # keeps the ledger and Hermes in step per handoff or verdict
         self.control = Control(state / "control.sqlite")
         self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()}))
         self.recovered = self.reconcile_orphans()
@@ -119,8 +127,9 @@ class Gateway:
         payload = body.get("payload")
         if not isinstance(payload, dict):
             raise Problem(400, "invalid", "payload must be an object")
-        title = text(payload, "title", 300)
-        content = text(payload, "body", required=False) or ""
+        text(payload, "title", 300)
+        if payload.get("body"):
+            text(payload, "body")
         priority = payload.get("priority", 0)
         if type(priority) is not int or type(payload.get("objective", False)) is not bool:
             raise Problem(400, "invalid", "priority must be an integer and objective a boolean")
@@ -129,30 +138,40 @@ class Gateway:
         except ValueError:
             self.control.audit(who.scope, "conflict", {"source": source, "event": event})
             raise Problem(409, "conflict", "this event was already submitted with a different payload")
-        created = False
-        if row["state"] == "pending" and self.control.claim(who.scope, source, event, self.epoch):
-            key = remote_key(who.project, source, event)
-            # Even an unclaimed intent is checked natively, so a lost ledger cannot duplicate.
-            ids = self.hermes.find(who.project, key)
-            if len(ids) > 1:
-                raise Problem(409, "ambiguous", "several native tasks carry this key")
-            try:
-                task = ids[0] if ids else self.hermes.create(
-                    who.project, key, title, content, triage=payload.get("objective", False),
-                    priority=priority, created_by=who.name)
-            except Exception:
-                self.settle(who.scope, source, event)   # the call has returned, so native state is final
-                raise
-            self.control.reconcile(who.scope, source, event, task)
-            created = not ids
-        deadline = time.monotonic() + 15
-        while True:
-            row = self.control.ingress(who.scope, source, event, payload)
-            if row["state"] == "done":
-                return {"task": row["receipt"], "created": created}
+        key, deadline = remote_key(who.project, source, event), time.monotonic() + 15
+        while row["state"] != "done":
+            with self._guard:
+                mine = key not in self._busy
+                self._busy.add(key)
+            if mine:
+                try:
+                    return self._settle_or_create(who, source, event, payload, key)
+                finally:
+                    with self._guard:
+                        self._busy.discard(key)
             if time.monotonic() > deadline:
                 raise Problem(503, "unknown", "outcome unknown; repeat the same event to reconcile")
             time.sleep(0.02)
+            row = self.control.ingress(who.scope, source, event, payload)
+        return {"task": row["receipt"], "created": False}
+
+    def _settle_or_create(self, who, source, event, payload, key):
+        """Sole holder of this key in the only gateway process, so no create can be in flight."""
+        row = self.control.ingress(who.scope, source, event, payload)
+        if row["state"] == "unknown" and self.settle(who.scope, source, event) == "unknown":
+            raise Problem(409, "ambiguous", "several native tasks carry this key")
+        if row["state"] == "done":
+            return {"task": row["receipt"], "created": False}
+        ids = self.hermes.find(who.project, key)    # a lost ledger must not duplicate either
+        if len(ids) > 1:
+            raise Problem(409, "ambiguous", "several native tasks carry this key")
+        if self.control.ingress(who.scope, source, event, payload)["state"] == "pending":
+            self.control.claim(who.scope, source, event, self.epoch)
+        task = ids[0] if ids else self.hermes.create(
+            who.project, key, payload["title"], payload.get("body") or "", triage=payload.get("objective", False),
+            priority=payload.get("priority", 0), created_by=who.name)
+        self.control.reconcile(who.scope, source, event, task)
+        return {"task": task, "created": not ids}
 
     # --- maker ---
     def claimer(self, who, body):
@@ -183,6 +202,10 @@ class Gateway:
         if not isinstance(evidence, dict) or not evidence:
             raise Problem(400, "invalid", "evidence must be a non-empty object")
         run = number(body, "run_id")
+        with self._transition:
+            return self._handoff(who, task, body, run, head, evidence)
+
+    def _handoff(self, who, task, body, run, head, evidence):
         prior = self.control.latest_handoff(who.scope, task)
         if prior and (prior["run"], prior["head"], prior["maker"]) == (run, head, who.name) \
                 and self.hermes.outcome(who.project, task, run) == "review_requested":
@@ -217,6 +240,11 @@ class Gateway:
         run = number(body, "run_id")
         if verdict not in ("accept", "changes") or not isinstance(receipt, dict):
             raise Problem(400, "invalid", "verdict and receipt are required")
+        summary, lesson = text(body, "summary", 4000), text(body, "lesson", 2000, False)
+        with self._transition:
+            return self._verdict(who, task, body, run, head, verdict, receipt, summary, lesson)
+
+    def _verdict(self, who, task, body, run, head, verdict, receipt, summary, lesson):
         old = self.control.verdict_for(who.scope, task, run)
         if old:
             if old != {"head": head, "verdict": verdict, "checker": who.name}:
@@ -232,11 +260,13 @@ class Gateway:
             raise Problem(403, "self-review", "maker and checker must be different identities")
         if verdict == "accept" and (receipt.get("tests_passed") is not True or receipt.get("tested_head") != head):
             raise Problem(409, "unverified", "acceptance needs passing tests on this exact head")
+        if verdict == "accept":
+            parents = self.hermes.task(who.project, task)["parents"]
+            if any(self.hermes.task(who.project, p)["status"] != "done" for p in parents):
+                raise Problem(409, "incomplete", "a step this task depends on was archived, not accepted")
         self.control.verdict(who.scope, task, run, head, verdict, receipt)
-        summary = text(body, "summary", 4000)
         if verdict == "accept":
             self.hermes.accept(who.project, task, run, summary, {"head": head, "receipt": receipt})
-            lesson = text(body, "lesson", 2000, False)
             if lesson:
                 self.control.learn(who.scope, task, head, lesson)
         else:
@@ -268,6 +298,9 @@ class Gateway:
         if method == "GET":
             if parts == ["tasks"]:
                 return {"tasks": self.hermes.tasks(who.project)}
+            if parts == ["unsettled"]:
+                role("operator")
+                return {"unsettled": self.control.unsettled(who.scope)}
             if parts == ["knowledge"]:
                 return {"knowledge": self.control.recall(who.scope)}
             if len(parts) == 2 and parts[0] == "tasks":
@@ -298,6 +331,11 @@ class Gateway:
             if action == "archive":
                 role("operator")
                 return {"archived": self.hermes.archive(who.project, task)}
+            if action == "unblock":
+                role("operator")
+                self.control.audit(who.scope, "unblock", {"task": task})
+                self.hermes.unblock(who.project, task)
+                return {"status": "unblocked"}
             if action in table:
                 allowed, fn = table[action]
                 role(*allowed)
@@ -361,6 +399,21 @@ def serve(gateway, host, port):
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         request_queue_size = 512
+        guard, sources = threading.Lock(), collections.Counter()
+
+        def verify_request(self, request, address):
+            with self.guard:
+                if sum(self.sources.values()) >= MAX_CONNECTIONS or self.sources[address[0]] >= MAX_PER_SOURCE:
+                    return False        # closed; clients retry with backoff
+                self.sources[address[0]] += 1
+                return True
+
+        def process_request_thread(self, request, address):
+            try:
+                super().process_request_thread(request, address)
+            finally:
+                with self.guard:
+                    self.sources[address[0]] -= 1
 
     server = Server((host, port), Handler)
     print(json.dumps({"level": "info", "listening": server.server_address[1], "epoch": gateway.epoch,

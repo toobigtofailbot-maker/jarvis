@@ -1,5 +1,5 @@
 """Real capability lifecycle: locked bytes from the index, real sandbox, real consumer."""
-import json, pathlib, sys, tempfile, unittest
+import json, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -76,14 +76,40 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.caps.registry.transition(scope, "ruff", version, "screened", "revival")
         self.assertEqual(self.caps.export(), [])
+        self.assertEqual(self.caps.restore(LOCKED, NEED), "revoked")
+        with self.assertRaisesRegex(cap.Denied, "not active"):
+            self.caps.run("ruff", CORPUS)
+
+    def test_4b_a_narrowed_grant_stops_use(self):
+        narrow = {"data_classes": [], "egress": [], "credentials": [], "max_cost_units": 0}
+        with mock.patch.object(cap, "policy", return_value=narrow), self.assertRaisesRegex(cap.Denied, "not granted"):
+            self.caps.run("ruff", CORPUS)
+
+    def test_timeout_leaves_no_container(self):
+        with self.assertRaises(subprocess.TimeoutExpired):
+            cap.sandbox(["sh", "-c", "trap '' TERM; echo jarvis-timeout-probe; sleep 60"], timeout=3)
+        left = subprocess.run(["docker", "ps", "-a", "--no-trunc", "--filter", "name=jarvis-box-", "--format", "{{.Command}}"],
+                              capture_output=True, text=True).stdout
+        self.assertNotIn("jarvis-timeout-probe", left)
+
+    def test_whole_loop_adopts_the_better_candidate_for_a_new_project(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            caps = cap.Capabilities(tmp, "sandbox")
+            with mock.patch.object(caps, "discover", return_value=[]):       # GitHub search is rate limited
+                r = caps.adopt(NEED)
+            self.assertEqual((r["decision"], r["active"]["id"]), ("ADOPT", "ruff"))
+            self.assertEqual({c["id"]: c["result"] for c in r["candidates"]}, {"pyflakes": "tested", "ruff": "tested"})
+            self.assertEqual(caps.run("ruff", CORPUS, ["defects"]).returncode, 1)
 
     def test_screening_refuses_with_reasons(self):
         good = {"wheel": "x-any.whl", "license": "MIT", "yanked": False, "requires": [], "size": 1,
-                "published": "2026-01-01T00:00:00Z", "url": "https://files.pythonhosted.org/x"}
-        self.assertEqual(cap.screen(good, NEED), [])
+                "published": "2026-01-01T00:00:00Z", "url": "https://files.pythonhosted.org/x",
+                "data_class": "project-source", "egress": [], "credentials": [], "cost_units": 0}
+        self.assertEqual(cap.screen(good, NEED, "jarvis"), [])
         for bad in ({"license": "GPL-3.0"}, {"yanked": True}, {"requires": ["y"]}, {"size": 10**9}, {"wheel": None},
-                    {"published": "2999-01-01T00:00:00Z"}, {"url": "https://evil.invalid/x"}):
-            self.assertEqual(len(cap.screen({**good, **bad}, NEED)), 1, bad)
+                    {"published": "2999-01-01T00:00:00Z"}, {"url": "https://evil.invalid/x"},
+                    {"data_class": "customer"}, {"egress": ["x.invalid"]}, {"credentials": ["gh"]}, {"cost_units": 1}):
+            self.assertEqual(len(cap.screen({**good, **bad}, NEED, "jarvis")), 1, bad)
 
 
 if __name__ == "__main__":

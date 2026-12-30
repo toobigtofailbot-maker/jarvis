@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, hashlib, json, pathlib, shutil, subprocess, sys, urllib.parse, urllib.request
+import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -18,11 +18,11 @@ class Denied(RuntimeError):
     pass
 
 
-def sandbox(argv, *, cap=None, src=None, out=None, network=False, timeout=120):
-    cmd = ["docker", "run", "--rm", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
+    """Run untrusted code. Raises subprocess.TimeoutExpired; the container never outlives the call."""
+    name = "jarvis-box-" + uuid.uuid4().hex[:12]
+    cmd = ["docker", "run", "--rm", "--name", name, "--init", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
            "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--user", "12001:12001"]
-    if not network:
-        cmd += ["--network", "none"]
     for host, inside, mode in ((cap, "/cap", "ro"), (src, "/src", "ro"), (out, "/out", "rw")):
         if host:
             cmd += ["-v", f"{pathlib.Path(host).resolve().as_posix()}:{inside}:{mode}"]
@@ -30,14 +30,19 @@ def sandbox(argv, *, cap=None, src=None, out=None, network=False, timeout=120):
         cmd += ["-e", "PYTHONPATH=/cap"]
     if src:
         cmd += ["-w", "/src"]
-    return subprocess.run([*cmd, IMAGE, *argv], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=timeout)
+    try:
+        return subprocess.run([*cmd, IMAGE, *argv], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
+    except BaseException:       # only the docker client was stopped
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+        raise
 
 
 def tree_digest(path):
     h = hashlib.sha256()
-    for f in sorted(p for p in pathlib.Path(path).rglob("*") if p.is_file()):
-        h.update(f.relative_to(path).as_posix().encode() + b"\0" + hashlib.sha256(f.read_bytes()).digest())
+    for f in sorted(p for p in pathlib.Path(path).rglob("*") if p.is_symlink() or not p.is_dir()):
+        content = b"link:" + os.readlink(f).encode() if f.is_symlink() else f.read_bytes()
+        h.update(f.relative_to(path).as_posix().encode() + b"\0" + hashlib.sha256(content).digest())
     return h.hexdigest()
 
 
@@ -63,7 +68,21 @@ def pypi(name, version=None):
             "published": wheel and wheel["upload_time_iso_8601"]}
 
 
-def screen(c, need):
+def policy(project):
+    return json.loads((ROOT / "config/projects.json").read_text(encoding="utf-8"))[project]
+
+
+def outside_scope(c, project):
+    """What this capability asks for beyond the project's grant. Checked at screening and at every use."""
+    p = policy(project)
+    return [why for bad, why in (
+        (c["data_class"] not in p["data_classes"], f"data class {c['data_class']} is not granted"),
+        (not set(c["egress"]) <= set(p["egress"]), f"egress {c['egress']} is not granted"),
+        (not set(c["credentials"]) <= set(p["credentials"]), f"credentials {c['credentials']} are not granted"),
+        (c["cost_units"] > p["max_cost_units"], "over the project's cost limit")) if bad]
+
+
+def screen(c, need, project):
     """Hard deterministic checks. Returns every reason to refuse."""
     if not c["wheel"]:
         return ["no wheel for the sandbox platform"]
@@ -74,7 +93,7 @@ def screen(c, need):
         (c["requires"], f"unreviewed dependencies: {c['requires']}"),
         (c["size"] > need["max_mb"] * 1e6, "artifact too large"),
         (age.days < need["min_age_days"], f"released {age.days} days ago; cooling-off is {need['min_age_days']}"),
-        (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad]
+        (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad] + outside_scope(c, project)
 
 
 class Capabilities:
@@ -100,7 +119,7 @@ class Capabilities:
         """Active capabilities of this project that serve a need."""
         out = []
         for cid, version, _ in self.registry.active(self.scope, 20):
-            m = json.loads((self.dir / cid / version / "manifest.json").read_text(encoding="utf-8"))
+            m = self.registry.manifest(self.scope, cid, version)
             if tag in (m["need"], *m["tags"]):
                 out.append(m)
         return out
@@ -120,6 +139,7 @@ class Capabilities:
                      f"--target /tmp/t /tmp/{c['wheel']} && cp -r /tmp/t/. /out/"], src=d, out=self._writable(d / "tree"))
         if r.returncode:
             raise Denied("isolated install failed: " + r.stderr[-400:])
+        (d / "tree").chmod(0o755)
         return tree_digest(d / "tree")
 
     @staticmethod
@@ -152,14 +172,14 @@ class Capabilities:
         best, best_score = None, report["baseline"]
         for spec in need["candidates"]:
             c = {**pypi(spec["pypi"]), "argv": spec["argv"], "need": need["need"], "tags": need["tags"],
-                 "data_class": need["data_class"]}
+                 **{k: need[k] for k in ("data_class", "egress", "credentials", "cost_units")}}
             entry = {k: c[k] for k in ("id", "version", "license", "source", "sha256")}
             report["candidates"].append(entry)
             if self.status(c["id"], c["version"]):
                 entry["result"] = "already decided: " + self.status(c["id"], c["version"])
                 continue
             self.registry.register(self.scope, c["id"], c["version"], c["source"], c["sha256"] or "none")
-            reasons = screen(c, need)
+            reasons = screen(c, need, self.scope.project)
             if reasons:
                 entry["result"] = "refused: " + "; ".join(reasons)
                 self._move(c, "revoked", reasons)
@@ -167,7 +187,7 @@ class Capabilities:
             self._move(c, "screened", entry.copy())
             c["tree"] = self.install(c)
             entry["score"] = s = self.score(c["argv"], need, self._dir(c) / "tree")
-            (self._dir(c) / "manifest.json").write_text(json.dumps(c, indent=1), encoding="utf-8")
+            self.registry.save_manifest(self.scope, c["id"], c["version"], c)
             self._move(c, "tested", s)
             entry["result"] = "tested"
             # A tie keeps what is already there.
@@ -194,13 +214,13 @@ class Capabilities:
         if len(active) != 1:
             raise Denied(f"{cid} is not active in project {self.scope.project}")
         d = self.dir / cid / active[0][1]
-        m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
-        with self.registry.tx() as t:
-            pinned = t.execute("SELECT evidence FROM capabilities WHERE project=? AND id=? AND revision=?",
-                               (self.scope.project, cid, m["version"])).fetchone()[0]
-        if m["sha256"] != pinned or hashlib.sha256((d / m["wheel"]).read_bytes()).hexdigest() != pinned \
-                or tree_digest(d / "tree") != m["tree"]:
+        # The registry, not a file beside the artifact, says what was tested.
+        m = self.registry.manifest(self.scope, cid, active[0][1])
+        if hashlib.sha256((d / m["wheel"]).read_bytes()).hexdigest() != m["sha256"] or tree_digest(d / "tree") != m["tree"]:
             raise Denied(f"{cid} differs from the tested artifact")
+        excess = outside_scope(m, self.scope.project)
+        if excess:
+            raise Denied("; ".join(excess))
         self.registry.audit(self.scope, "use", {"id": cid, "version": m["version"]})
         return sandbox([*m["argv"], *args], cap=d / "tree", src=src)
 
@@ -214,26 +234,36 @@ class Capabilities:
         """Lock entries that let another machine reproduce the active set."""
         out = []
         for cid, version, _ in self.registry.active(self.scope, 20):
-            m = json.loads((self.dir / cid / version / "manifest.json").read_text(encoding="utf-8"))
+            m = self.registry.manifest(self.scope, cid, version)
             out.append({**{k: v for k, v in m.items() if k != "tree"}, "project": self.scope.project})
         return out
 
     def restore(self, c, need):
-        """Install a locked capability here: same bytes, and it must still pass its test."""
+        """Install a locked capability here: same bytes, screened again, and it must still pass its test."""
         if c["project"] != self.scope.project:
             raise Denied("locked for another project")
-        if self.status(c["id"], c["version"]):
-            return
+        known = self.status(c["id"], c["version"])
+        if known in ("active", "disabled", "revoked"):
+            return known
+        now = pypi(c["id"], c["version"])
+        changed = [k for k in ("sha256", "license", "wheel") if now[k] != c[k]]
+        reasons = [f"{k} differs from the lock" for k in changed] + screen({**c, **now}, need, self.scope.project)
+        if reasons:
+            raise Denied("; ".join(reasons))
         c = {k: v for k, v in c.items() if k != "project"}
-        self.registry.register(self.scope, c["id"], c["version"], c["source"], c["sha256"])
-        self._move(c, "screened", "locked release " + c["sha256"])
+        if not known:       # otherwise continue an interrupted restore
+            self.registry.register(self.scope, c["id"], c["version"], c["source"], c["sha256"])
+        if known in (None, "cataloged"):
+            self._move(c, "screened", "locked release " + c["sha256"])
         c["tree"] = self.install(c)
         s, base = self.score(c["argv"], need, self._dir(c) / "tree"), self.score(need["baseline"], need)
         if s["false_alarms"] or s["found"] <= base["found"]:
             raise Denied(f"locked capability no longer beats the baseline: {s}")
-        (self._dir(c) / "manifest.json").write_text(json.dumps(c, indent=1), encoding="utf-8")
-        self._move(c, "tested", s)
+        self.registry.save_manifest(self.scope, c["id"], c["version"], c)
+        if known != "tested":
+            self._move(c, "tested", s)
         self._move(c, "active", s)
+        return "active"
 
 
 LOCK = ROOT / "config/capabilities.lock.json"
@@ -258,8 +288,10 @@ def main():
         LOCK.write_text(json.dumps(caps.export(), indent=1) + "\n", encoding="utf-8", newline="\n")
     elif a.action == "restore":
         for c in json.loads(LOCK.read_text(encoding="utf-8")):
-            caps.restore(c, load_need(c["need"]))
-            print("active", c["id"], c["version"])
+            state = caps.restore(c, load_need(c["need"]))
+            print(state, c["id"], c["version"])
+            if state != "active":
+                sys.exit(1)
     elif a.action == "run":
         r = caps.run(a.name, a.src, a.args or ["."])
         print(r.stdout + r.stderr, end="")

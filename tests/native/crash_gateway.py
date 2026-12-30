@@ -15,5 +15,19 @@ def create(self, *a, **k):
     return task
 
 
-Hermes.create = create
+def once(fn):
+    calls = []
+
+    def wrapped(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("database is locked")
+        return fn(*a, **k)
+    return wrapped
+
+
+if point == "flaky":
+    Hermes.find, Hermes.create = once(Hermes.find), once(real)
+else:
+    Hermes.create = create
 g.serve(g.Gateway(state, g.load_principals(principals)), "127.0.0.1", int(port)).serve_forever()
