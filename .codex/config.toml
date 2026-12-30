@@ -1,0 +1,6 @@
+# Candidate config; validate against installed CLI on private runner.
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+[agents]
+max_threads = 3
+max_depth = 1

@@ -1,0 +1,2 @@
+# JARVIS foundation — Wave 4
+Local, dependency-free SQLite control reference and test suite. Not a replacement task manager. Not deployed. Run `python -m unittest discover -s tests -v` from repository root. Read docs/ARCHITECTURE.md and docs/AUTHORIZATION.md. The next milestone wires this reference to a pinned Hermes native runtime with distinct Unix identities and durable receipts. Never permit workers to access the central SQLite file.
