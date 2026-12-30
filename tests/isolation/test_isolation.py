@@ -108,6 +108,22 @@ class Isolation(unittest.TestCase):
         self.client("maker-a").call("tasks")
         self.assertEqual(self.client("operator-b").call("tasks"), before)
 
+    def test_zz_backup_restores_into_an_empty_stack(self):
+        self.client("ingress-b").call("events", {"source": "t", "event": "keep", "payload": {"title": "kept"}})
+        before, archive = self.client("operator-b").call("tasks"), self.state / "backup.tgz"
+        stack.backup(self.state, archive, **self.opts)
+        fresh = {"stack": self.opts["stack"] + "-r", "port": 0}
+        self.addCleanup(lambda: stack.compose(self.state, "down", "-v", "-t", "1", capture_output=True, **fresh))
+        stack.restore(self.state, archive, **fresh)
+        with self.assertRaises(subprocess.CalledProcessError):
+            stack.restore(self.state, archive, **fresh)
+        stack.compose(self.state, "up", "-d", "--wait", "gateway", capture_output=True, **fresh)
+        port = stack.compose(self.state, "port", "gateway", "8787", capture_output=True, text=True, **fresh).stdout.strip()
+        other = Client("http://" + port, (self.state / "tokens/ingress-b").read_text())
+        self.assertEqual(other.call("tasks"), before)
+        again = other.call("events", {"source": "t", "event": "keep", "payload": {"title": "kept"}})
+        self.assertFalse(again["created"])      # deduplication survives recovery
+
 
 if __name__ == "__main__":
     unittest.main()

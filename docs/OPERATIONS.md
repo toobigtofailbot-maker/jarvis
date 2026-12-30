@@ -1,0 +1,34 @@
+# Operating the runtime
+
+State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in the Docker volume `jarvis_control` (Hermes boards and the ingress ledger).
+
+## Start
+1. `python scripts/stack.py build`, then `python scripts/stack.py up`. The gateway listens on `127.0.0.1:8787` only.
+2. Workers: `npm ci --ignore-scripts` in `tools/workers`, then sign in once with `codex login` (subscription) and/or `claude auth login`. API-key logins are refused.
+3. Lint capability: `python -m jarvis.capability restore`.
+4. Set the day's cap on worker invocations (UTC date): `POST /v1/budget {"period": "YYYY-MM-DD", "cap": N}` with the operator token. Without a cap, no worker runs.
+5. Submit: `POST /v1/events {"source", "event", "payload": {"title", "body", "objective": true}}` with the ingress token.
+6. `python -m jarvis.runner --base <branch> --model <model>`. Exit code 75 means quota or budget is exhausted: run the same command later. Accepted work is on branch `jarvis/<objective id>`; nothing is merged or pushed.
+
+## Recover
+| Symptom | Action |
+|---|---|
+| Gateway or host died | `stack.py up`. Unknown effects are reconciled from Hermes at start; `/healthz` shows how many. |
+| Runner died | Run it again. It resumes its claim, stops an orphaned worker and continues that session. |
+| `503 unknown` from ingress | Send the same event again. |
+| `409 ambiguous`, or an event stays unknown | Several native tasks carry one key, so something bypassed the gateway. Inspect with the operator token, archive the extras, then restart. |
+| Task `blocked` | Read its last run summary. The repair limit was reached or a worker failed three times. |
+| Token exposed | `stack.py rotate maker-a`. The old token stops working when the gateway restarts. |
+| Capability suspect | `python -m jarvis.capability disable <id>` or `revoke <id> <reason>`. Revocation is permanent for that version. |
+
+## Back up, restore, roll back
+- `stack.py backup FILE` runs online. `stack.py --stack NEW --port PORT restore FILE` works only on empty state. Encrypt the file before it leaves the host; it contains task text.
+- Runtime rollback: check out the previous commit, then `stack.py build` and `stack.py up`. Ledger tables only gain columns, so older code still reads them. Take a backup first.
+- Work rollback: accepted work is an ordinary branch until someone merges it.
+
+## Dedicated server (prepared, not provisioned)
+The same compose file is the deployment unit. Before first use:
+1. Supported Linux, Docker Engine, SSH keys only, firewall default-deny. No port needs to be public; reach the gateway over SSH forwarding.
+2. Use native Linux, not Docker Desktop: only there does the gateway network have no route out (`test_gateway_has_no_route_out`).
+3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation, real workers run as the owner's user inside the CLI's own sandbox, which is weaker.
+4. `python scripts/verify.py` must pass on that host, followed by a 24 h soak (B10), an off-host encrypted restore (B09) and an external watchdog on `/healthz` (B12).
