@@ -32,6 +32,12 @@
    "data": "https://openrouter.ai/docs/guides/privacy/provider-logging",
    "model_suffix": ":free",
    "basis": "The owner accepted on 2026-12-31 that free-model hosts may train on, keep or use the text sent. No credits bought, so paid calls fail: an account fact this code cannot read. 50 free requests a day."
+  },
+  "google": {
+   "checked": "2026-12-31",
+   "terms": "https://ai.google.dev/gemini-api/terms",
+   "data": "https://ai.google.dev/gemini-api/terms",
+   "basis": "The owner accepted on 2026-12-31 that unpaid use is used to improve Google's products and may be read by people. Free only for a key whose project has no billing account: an account fact this code cannot read. Mexico is an available region."
   }
  }
 }

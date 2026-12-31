@@ -87,7 +87,7 @@ class Gate(unittest.TestCase):
 
     def test_unreviewed_provider_in_the_router_stops_the_send(self):
         d = self.admitted()
-        for providers in (["groq", "google"], ["custom"], []):
+        for providers in (["groq", "mistral"], ["custom"], []):
             self.router.providers = providers
             with self.subTest(providers=providers), self.assertRaises(Denied):
                 d.ask("Hello", public=True)
@@ -100,7 +100,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(d.ask("Hello", public=True)["answer"], "ready")
         with d.caps.registry.tx() as t:
             t.execute("DELETE FROM audit")
-        for route in ("google/gemini", "openrouter/z-ai/glm-5.3", "cache", None):
+        for route in ("mistral/large", "openrouter/z-ai/glm-5.3", "cache", None):
             self.router.routed = route
             with self.subTest(route=route), self.assertRaisesRegex(Denied, "discarded"):
                 d.ask("Hello", public=True)
