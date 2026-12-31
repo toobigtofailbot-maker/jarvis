@@ -22,5 +22,10 @@ The copies arrive with pull request 2 (JARVIS-002). Until it merges, the paths b
 - `PROVENANCE.json` and `UPSTREAM-LICENSE` files were added next to some copies.
 - The remaining files match their upstream revision, apart from line endings.
 
+## Not covered by the project license
+The Apache-2.0 [LICENSE](LICENSE) applies to project-owned material only. It does not apply to:
+- the third-party works listed above, including their modified copies;
+- recovered helper skills of unproven authorship that appear in earlier commits on the JARVIS-002 branches. No license is granted for them.
+
 ## Used but not copied
 Hermes Agent, SQLite, Python packages, Ruff and the Codex CLI are downloaded at build or install time from the pinned locations in `infra/`, `config/capabilities.lock.json` and `tools/workers/`, under their own licenses. This repository does not redistribute them. Anyone who publishes a built image does, and must then carry those licenses too.
