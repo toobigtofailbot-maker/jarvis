@@ -79,8 +79,11 @@ class Provider:
         return str(found[0]) if found else None
 
     def _query(self, *args, cwd=None):
-        return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+        try:
+            return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:       # no answer proves nothing, neither sign-in nor isolation
+            raise AuthUnavailable(f"{self.name} did not answer in time; run the same command again") from None
 
     def check_isolation(self, secrets, no_write):
         """Prove the kernel denies this provider's commands every secret file and any write to `no_write` folders."""

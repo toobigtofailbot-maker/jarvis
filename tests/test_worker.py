@@ -166,6 +166,9 @@ class CodexTest(Shared, unittest.TestCase):
         for path in ("missing-secret", "a&b-secret"):
             with self.assertRaisesRegex(w.IsolationUnavailable, "cannot be used"):
                 check("codex", self.root / path)
+        with mock.patch.object(w.subprocess, "run", side_effect=subprocess.TimeoutExpired("codex", 60)):
+            with self.assertRaisesRegex(w.AuthUnavailable, "in time"):       # the runner pauses on it
+                check("codex")
 
     def test_quota_is_the_fullest_window_and_unknown_is_not_zero(self):
         def quota(style):
