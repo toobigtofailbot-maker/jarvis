@@ -1,0 +1,201 @@
+import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
+from unittest import mock
+from jarvis import capability, runner, worker as w
+
+FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
+SCHEMA = {"type": "object"}
+
+
+def alive(pid):
+    if os.name == "nt":
+        return str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+    try:
+        return pathlib.Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
+    except OSError:
+        return False
+
+
+class Shared:
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        self.cwd = self.root / "wt"
+        self.cwd.mkdir()
+        self.p = self.cls([sys.executable, FAKE, self.cls.name])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_(self, prompt, provider=None, **k):
+        hooks = {x: k.pop(x) for x in ("heartbeat", "heartbeat_s", "cancelled") if x in k}
+        return w.run(provider or self.p, w.Job(k.pop("job", "j"), prompt, str(self.cwd), **k), self.root / "runs", **hooks)
+
+    def test_success_is_structured_and_durable(self):
+        r = self.run_("WRITE", mode="write", schema=SCHEMA)
+        self.assertEqual((r["state"], r["final"], r["usage"]["input_tokens"]), ("succeeded", {"ok": True}, 5))
+        self.assertTrue((self.cwd / "made.txt").exists())
+        (self.cwd / "made.txt").unlink()
+        self.assertEqual(self.run_("WRITE", mode="write", schema=SCHEMA), r)
+        self.assertFalse((self.cwd / "made.txt").exists(), "a finished attempt must not run again")
+        with self.assertRaises(ValueError):
+            self.run_("something else")
+
+    def test_outcomes(self):
+        for prompt, state in (("FAIL", "failed"), ("LIMIT", "limited"), ("DIE", "failed"), ("PROSE", "failed")):
+            r = self.run_(prompt, job=prompt, schema=SCHEMA)
+            self.assertEqual(r["state"], state, prompt)
+            self.assertTrue(r["session_id"])
+
+    def test_timeout_kills_the_whole_tree(self):
+        t = time.time()
+        r = self.run_("HANG", timeout_s=2)
+        self.assertEqual(r["state"], "timed_out")
+        self.assertLess(time.time() - t, 20)
+        self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
+
+    def test_cancel_and_lost_claim(self):
+        stop = threading.Event()
+        threading.Timer(1, stop.set).start()
+        self.assertEqual(self.run_("HANG", job="c", cancelled=stop.is_set)["state"], "cancelled")
+        beats = []
+        r = self.run_("HANG", job="h", heartbeat=lambda: beats.append(1) or len(beats) < 3, heartbeat_s=0.2)
+        self.assertEqual((r["state"], len(beats)), ("cancelled", 3))
+
+    def test_crashed_caller_is_unknown_then_resumable(self):
+        self.run_("ok")
+        d = w.attempt_dir(self.root / "runs", "j", 1)
+        (d / "result.json").unlink()
+        lines = (d / "events.jsonl").read_text().splitlines()
+        (d / "events.jsonl").write_text(lines[0] + "\n" + lines[-1][:15])
+        r = self.run_("ok")
+        self.assertEqual(r["state"], "unknown")
+        self.assertFalse((d / "result.json").exists())
+        again = self.run_("ENV", attempt=2, session_id=r["session_id"], schema=SCHEMA)
+        self.assertEqual((again["state"], again["session_id"]), ("succeeded", r["session_id"]))
+        self.assertIn(r["session_id"], again["final"]["argv"])
+
+    def test_background_children_die_with_a_successful_job(self):
+        self.assertEqual(self.run_("SPAWN")["state"], "succeeded")
+        self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
+
+    def test_no_worker_survives_a_killed_caller(self):
+        code = ("import sys; from jarvis import worker as w; "
+                f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
+                f"w.Job('o', 'HANG', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
+        caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
+        while not (self.cwd / "child.pid").exists():
+            time.sleep(0.05)
+        time.sleep(0.2)
+        caller.kill()
+        caller.wait()
+        self.assertEqual(w.recover(self.p, self.root / "runs", "o", 1)["state"], "unknown")
+        for _ in range(50):
+            if not alive(int((self.cwd / "child.pid").read_text())):
+                return
+            time.sleep(0.1)
+        self.fail("the worker's child outlived its caller")
+
+    def test_recovery_leaves_a_reused_pid_alone(self):
+        self.run_("ok")
+        d = w.attempt_dir(self.root / "runs", "j", 1)
+        (d / "result.json").unlink()
+        (d / "events.jsonl").write_text("")      # died before saying anything
+        group = {} if os.name == "nt" else {"start_new_session": True}
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], **group)
+        self.addCleanup(other.kill)
+        born = w._born(other.pid)
+        (d / "pid.json").write_text(json.dumps({"pid": other.pid, "born": born - 1}))
+        w.recover(self.p, self.root / "runs", "j", 1)
+        self.assertIsNone(other.poll(), "a different process with this pid must be left alone")
+        (d / "pid.json").write_text(json.dumps({"pid": other.pid, "born": born}))
+        w.recover(self.p, self.root / "runs", "j", 1)
+        self.assertIsNotNone(other.wait(10))
+
+    def test_no_api_keys_reach_the_worker(self):
+        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "x", "GH_TOKEN": "x"}):
+            self.assertEqual(self.run_("ENV", schema=SCHEMA)["final"]["leaked"], [])
+
+    def test_bad_jobs(self):
+        for k in ({"job": "../x"}, {"mode": "root"}, {"timeout_s": 0}, {"session_id": "--last"}):
+            with self.assertRaises(ValueError):
+                self.run_("x", **k)
+
+
+class CodexTest(Shared, unittest.TestCase):
+    cls = w.Codex
+
+    def test_flags_and_metered_login_refused(self):
+        argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]
+        self.assertIn('sandbox_mode="read-only"', argv)
+        self.assertIn('forced_login_method="chatgpt"', argv)
+        with self.assertRaises(w.AuthUnavailable):
+            self.run_("x", w.Codex([sys.executable, FAKE, "codex-apikey"]), job="k")
+        self.assertFalse((self.root / "runs/k").exists())
+
+
+    def test_isolation_is_proven_or_refused(self):
+        secret, control = self.root / "the-secret", self.root / "control"
+        secret.write_text("x")
+        control.mkdir()
+
+        def check(style, secret=secret):
+            w.Codex([sys.executable, FAKE, style]).check_isolation([secret], [control])
+        check("codex")
+        for style, why in (("codex-open", "can read"), ("codex-leaky", "can write"), ("codex-broken", "does not work")):
+            with self.assertRaisesRegex(w.IsolationUnavailable, why):
+                check(style)
+        for path in ("missing-secret", "a&b-secret"):
+            with self.assertRaisesRegex(w.IsolationUnavailable, "cannot be used"):
+                check("codex", self.root / path)
+
+
+class ClaudeTest(Shared, unittest.TestCase):
+    cls = w.Claude
+
+    def test_same_user_execution_is_refused(self):
+        with self.assertRaisesRegex(w.IsolationUnavailable, "current user"):
+            self.p.check_isolation(["control-secret"], [])
+
+    def test_read_mode_has_no_write_tools(self):
+        argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+
+
+class ProtectedPaths(unittest.TestCase):
+    def test_workers_cannot_switch_off_the_checks_on_their_own_change(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.config = json.loads((runner.ROOT / "config/runner.json").read_text())
+        for path in (".gitleaksignore", "sub/.gitleaksignore", ".GITLEAKS.toml", ".gitattributes", ".github/workflows/ci.yml",
+                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py"):
+            self.assertTrue(r.banned(path), path)
+        for path in ("jarvis/new.py", "tests/test_report.py", "docs/STATE.md"):
+            self.assertFalse(r.banned(path), path)
+
+
+class HostProblems(unittest.TestCase):
+    def test_cpu_limit_is_never_unlimited(self):
+        self.addCleanup(capability.cpus.cache_clear)
+        def answer(code, out):
+            capability.cpus.cache_clear()
+            return mock.patch.object(capability.subprocess, "run", return_value=subprocess.CompletedProcess([], code, out, "no daemon"))
+        for code, out in ((1, "0"), (0, "0"), (1, "8"), (0, "")):
+            with answer(code, out), self.assertRaises(capability.SandboxUnavailable):
+                capability.cpus()
+        for out, limit in (("2", "2"), ("22", "4")):
+            with answer(0, out):
+                self.assertEqual(capability.cpus(), limit)
+        capability.cpus.cache_clear()
+        for problem in (FileNotFoundError("docker"), subprocess.TimeoutExpired("docker", 60)):
+            with mock.patch.object(capability.subprocess, "run", side_effect=problem), self.assertRaises(capability.SandboxUnavailable):
+                capability.cpus()
+
+    def test_missing_cli_pauses_the_runner(self):
+        absent = mock.Mock(side_effect=w.AuthUnavailable("not installed"))
+        with mock.patch.dict(w.PROVIDERS, codex=absent), mock.patch.object(sys, "argv", ["runner"]), self.assertRaises(SystemExit) as e:
+            runner.main()
+        self.assertEqual(e.exception.code, 75)
+
+
+if __name__ == "__main__":
+    unittest.main()

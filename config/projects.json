@@ -1,0 +1,18 @@
+{
+  "jarvis": {
+    "data_classes": [
+      "project-source"
+    ],
+    "egress": [],
+    "credentials": [],
+    "max_cost_units": 0
+  },
+  "sandbox": {
+    "data_classes": [
+      "project-source"
+    ],
+    "egress": [],
+    "credentials": [],
+    "max_cost_units": 0
+  }
+}

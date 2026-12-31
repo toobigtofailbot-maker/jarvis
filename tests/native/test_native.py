@@ -1,0 +1,385 @@
+"""Runs against real pinned Hermes inside the runtime image. See scripts/verify.py."""
+import collections, concurrent.futures as cf, hashlib, json, multiprocessing as mp, pathlib, random, signal
+import sqlite3, subprocess, sys, tempfile, time, unittest, urllib.request
+
+from jarvis.client import Client, GatewayError
+from jarvis.hermes_bridge import Hermes, remote_key
+
+HERE = pathlib.Path(__file__).parent
+PEOPLE = [("in-a", "alpha", "ingress"), ("mk-a", "alpha", "maker"), ("ck-a", "alpha", "checker"),
+          ("op-a", "alpha", "operator"), ("in-b", "beta", "ingress"), ("mk-b", "beta", "maker")]
+H1, H2 = "1" * 40, "2" * 40
+OK = {"tests_passed": True, "tested_head": H1}
+
+
+def free_port():
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = pathlib.Path(self.tmp.name)
+        self.principals = self.state / "principals.json"
+        self.principals.write_text(json.dumps([
+            {"name": n, "project": p, "role": r, "token_sha256": hashlib.sha256(f"tok-{n}".encode()).hexdigest()}
+            for n, p, r in PEOPLE]))
+        self.proc = None
+
+    def tearDown(self):
+        self.kill()
+        self.tmp.cleanup()
+
+    def start(self, crash=None):
+        self.port = free_port()
+        cmd = [sys.executable, "-m", "jarvis.gateway", "--state", str(self.state), "--principals",
+               str(self.principals), "--port", str(self.port)] if not crash else \
+              [sys.executable, str(HERE / "crash_gateway.py"), crash, str(self.state), str(self.principals), str(self.port)]
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
+        for _ in range(200):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/healthz", timeout=1) as r:
+                    return json.load(r)
+            except OSError:
+                self.assertIsNone(self.proc.poll(), "gateway exited")
+                time.sleep(0.05)
+        self.fail("gateway did not start")
+
+    def kill(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGKILL)
+        if self.proc:
+            self.proc.wait(10)
+
+    def c(self, name, **k):
+        return Client(f"http://127.0.0.1:{self.port}", f"tok-{name}", **k)
+
+    def native(self, project="alpha"):
+        """Native truth, read straight from the Hermes board file."""
+        db = sqlite3.connect(f"file:{self.state}/hermes/kanban/boards/{project}/kanban.db?mode=ro", uri=True)
+        try:
+            return db.execute("SELECT id,idempotency_key,status FROM tasks").fetchall()
+        finally:
+            db.close()
+
+    def event(self, n, title="work", **k):
+        return {"source": "test", "event": str(n), "payload": {"title": title, **k}}
+
+    def refused(self, status, fn, *a):
+        with self.assertRaises(GatewayError) as e:
+            fn(*a)
+        self.assertEqual(e.exception.status, status, e.exception)
+        return e.exception.code
+
+
+def _contend(home, keys, ready, go, out):
+    h = Hermes(home, [])
+    with h.board("race") as c:      # an initialised connection, like any long-lived process
+        for key in keys:
+            ready.wait(30)
+            go.wait(30)
+            out.put(h.kb.create_task(c, title="one event", idempotency_key=key, board="race"))
+
+
+class DefectReproduction(unittest.TestCase):
+    def test_unguarded_native_create_duplicates(self):
+        """Known upstream defect: the key lookup happens before the write transaction."""
+        ctx, dup, keys = mp.get_context("spawn"), 0, [f"k{i}" for i in range(10)]
+        with tempfile.TemporaryDirectory() as home:
+            h = Hermes(home, ["race"])
+            ready, go, out = ctx.Barrier(4), ctx.Barrier(4), ctx.Queue()
+            ps = [ctx.Process(target=_contend, args=(home, keys, ready, go, out), daemon=True) for _ in range(3)]
+            [p.start() for p in ps]
+            lock = sqlite3.connect(str(h.kb.kanban_db_path("race")), isolation_level=None)
+            for key in keys:
+                ready.wait(30)
+                lock.execute("BEGIN IMMEDIATE")     # hold the writer so every lookup finishes first
+                go.wait(30)
+                time.sleep(0.2)
+                lock.execute("ROLLBACK")
+                [out.get(timeout=30) for _ in ps]
+                dup += len(h.find("race", key)) > 1
+            lock.close()
+            [p.join(10) for p in ps]
+        print(f"\n[evidence] unguarded native duplication: {dup}/{len(keys)} rounds")
+        self.assertEqual(dup, len(keys), "upstream may have fixed the race; revisit the gateway rationale")
+
+
+def _burst(args):
+    url, n, body = args
+    c = Client(url, "tok-in-a")
+    with cf.ThreadPoolExecutor(20) as p:
+        return [r["task"] for r in p.map(lambda _: c.call("events", body), range(n))]
+
+
+class Ingress(Base):
+    def test_identical_concurrent_events_make_one_task(self):
+        self.start()
+        url = f"http://127.0.0.1:{self.port}"
+        with cf.ProcessPoolExecutor(5, mp_context=mp.get_context("spawn")) as p:
+            ids = sum(p.map(_burst, [(url, 60, self.event(1))] * 5), [])
+        rows = self.native()
+        print(f"\n[evidence] {len(ids)} concurrent submissions from 5 processes -> {len(rows)} native task(s)")
+        self.assertEqual((len(ids), len(set(ids)), len(rows)), (300, 1, 1))
+        self.assertEqual(rows[0][:2], (ids[0], remote_key("alpha", "test", "1")))
+
+    def test_conflicting_payloads(self):
+        self.start()
+        c = self.c("in-a")
+
+        def send(i):
+            try:
+                return c.call("events", self.event(1, f"variant-{i % 2}"))["task"]
+            except GatewayError as e:
+                return e.code
+        with cf.ThreadPoolExecutor(24) as p:
+            got = collections.Counter(p.map(send, range(100)))
+        self.assertEqual(sorted(got.values()), [50, 50])
+        self.assertEqual(got["conflict"], 50)
+        self.assertEqual(len(self.native()), 1)
+
+    def test_archived_event_is_not_recreated(self):
+        self.start()
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        self.c("op-a").call(f"tasks/{t}/archive", {})
+        self.assertEqual(self.c("in-a").call("events", self.event(1)), {"task": t, "created": False})
+        self.assertEqual(self.native(), [(t, remote_key("alpha", "test", "1"), "archived")])
+
+    def test_lost_ledger_does_not_duplicate(self):
+        self.start()
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        self.kill()
+        [f.unlink() for f in self.state.glob("control.sqlite*")]
+        self.start()
+        self.assertEqual(self.c("in-a").call("events", self.event(1)), {"task": t, "created": False})
+
+    def test_transient_native_fault_heals_without_restart(self):
+        self.start(crash="flaky")       # first native lookup, and first create, raise
+        c = self.c("in-a", retries=0)
+        self.refused(500, c.call, "events", self.event(1))
+        self.refused(500, c.call, "events", self.event(1))
+        self.assertEqual(len(self.c("op-a").call("unsettled")["unsettled"]), 1)
+        t = c.call("events", self.event(1))
+        self.assertEqual([r[0] for r in self.native()], [t["task"]])
+        self.assertEqual(self.c("op-a").call("unsettled")["unsettled"], [])
+
+    def test_one_source_cannot_exhaust_the_gateway(self):
+        import socket
+        self.start()
+        idle = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(400)]
+        time.sleep(0.5)
+        threads = int(next(x for x in pathlib.Path(f"/proc/{self.proc.pid}/status").read_text().splitlines()
+                           if x.startswith("Threads")).split()[1])
+        self.assertLess(threads, 120)
+        other = socket.create_connection(("127.0.0.1", self.port), source_address=("127.0.0.2", 0))
+        other.sendall(b"GET /healthz HTTP/1.0\r\n\r\n")
+        self.assertIn(b"200", other.recv(100))
+        [s.close() for s in [*idle, other]]
+
+    def test_invalid_input(self):
+        self.start()
+        c = self.c("in-a")
+        for bad in ({}, {"source": "s", "event": "e", "payload": []}, self.event(1, " "), self.event(1, "x", priority=True),
+                    self.event(1, "nul\0")):
+            self.refused(400, c.call, "events", bad)
+        self.refused(413, c.call, "events", self.event(1, "x", body="y" * 300_000))
+        self.assertEqual(self.native(), [])
+
+
+class Crash(Base):
+    def crash(self, point, expected):
+        self.start(crash=point)
+        self.refused(0, self.c("in-a", retries=0).call, "events", self.event(1))
+        self.assertEqual(self.proc.wait(10), -signal.SIGKILL)
+        self.assertEqual(self.start()["recovered"], expected)
+        r = self.c("in-a").call("events", self.event(1))
+        self.assertEqual([x[0] for x in self.native()], [r["task"]])
+        return r["created"]
+
+    def test_killed_before_native_create(self):
+        self.assertTrue(self.crash("before", {"found": 0, "absent": 1}))
+
+    def test_killed_after_native_create_before_receipt(self):
+        self.assertFalse(self.crash("after", {"found": 1, "absent": 0}))
+
+    def test_repeated_kills_under_load(self):
+        random.seed(7)
+        for round_ in range(5):
+            self.start()
+            c = self.c("in-a", retries=0, timeout=5)
+
+            def send(i, c=c):
+                try:
+                    return bool(c.call("events", self.event(i)))
+                except GatewayError:
+                    return False
+            with cf.ThreadPoolExecutor(16) as p:
+                jobs = [p.submit(send, i % 40) for i in range(round_ * 40, round_ * 40 + 160)]
+                time.sleep(random.uniform(0.02, 0.3))
+                self.kill()
+                cf.wait(jobs)
+        self.start()
+        c = self.c("in-a")
+        ids = [c.call("events", self.event(i))["task"] for i in range(40)]
+        keys = collections.Counter(r[1] for r in self.native())
+        print(f"\n[evidence] 5 SIGKILLs under load: {len(keys)} events, max copies {max(keys.values())}")
+        self.assertEqual((len(set(ids)), len(keys), max(keys.values())), (40, 40, 1))
+
+    def test_second_gateway_is_refused(self):
+        self.start()
+        r = subprocess.run([sys.executable, "-m", "jarvis.gateway", "--state", str(self.state), "--principals",
+                            str(self.principals), "--port", "0"], capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("already owns", r.stderr)
+
+
+class Authority(Base):
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def test_credentials_and_roles(self):
+        anon = Client(f"http://127.0.0.1:{self.port}", "wrong")
+        self.refused(401, anon.call, "events", self.event(1))
+        self.refused(401, anon.call, "tasks")
+        for who, path, body in (("mk-a", "events", self.event(1)), ("ck-a", "events", self.event(1)),
+                                ("in-a", "claims", {"worker": "w"}), ("ck-a", "claims", {"worker": "w"}),
+                                ("mk-a", "reviews", {"worker": "w"}), ("mk-a", "tasks/t/verdict", {}),
+                                ("ck-a", "tasks/t/handoff", {}), ("mk-a", "budget", {"period": "d", "cap": 9})):
+            self.assertEqual(self.refused(403, self.c(who).call, path, body), "forbidden")
+        self.assertEqual(self.native(), [])
+
+    def test_projects_do_not_see_each_other(self):
+        a = self.c("in-a").call("events", {**self.event(1), "project": "beta"})["task"]
+        b = self.c("in-b").call("events", self.event(1))["task"]
+        self.assertNotEqual(a, b)
+        self.assertEqual([r[0] for r in self.native("alpha")], [a])
+        self.assertEqual([r[0] for r in self.native("beta")], [b])
+        self.refused(404, self.c("in-b").call, f"tasks/{a}")
+        self.assertEqual(self.c("mk-b").call("claims", {"worker": "w"})["task"]["id"], b)
+        self.assertIsNone(self.c("mk-b").call("claims", {"worker": "w2"})["task"])
+
+    def test_budget_is_capped_under_concurrency(self):
+        self.c("op-a").call("budget", {"period": "d", "cap": 5})
+        with cf.ThreadPoolExecutor(20) as p:
+            got = list(p.map(lambda i: self.c("mk-a").call(
+                "reservations", {"period": "d", "job": f"j{i}", "units": 1})["reserved"], range(40)))
+        self.assertEqual(sum(got), 5)
+
+
+class Lifecycle(Base):
+    def setUp(self):
+        super().setUp()
+        self.start()
+        self.mk, self.ck = self.c("mk-a"), self.c("ck-a")
+
+    def status(self, t):
+        return self.mk.call(f"tasks/{t}")["status"]
+
+    def give(self, head, worker="w"):
+        got = self.mk.call("claims", {"worker": worker})
+        t, run = got["task"]["id"], got["run_id"]
+        self.mk.call(f"tasks/{t}/handoff", {"worker": worker, "run_id": run, "head": head, "evidence": {"log": "x"}})
+        return t, run
+
+    def judge(self, t, head, verdict, **receipt):
+        got = self.ck.call("reviews", {"worker": "r"})
+        body = {"worker": "r", "run_id": got["run_id"], "head": head, "verdict": verdict, "summary": verdict,
+                "receipt": receipt, "lesson": "learned"}
+        return body, self.ck.call(f"tasks/{t}/verdict", body)
+
+    def test_objective_to_acceptance_with_repair(self):
+        root = self.c("in-a").call("events", self.event(1, "objective", objective=True))["task"]
+        self.assertEqual(self.status(root), "triage")
+        self.assertIsNone(self.mk.call("claims", {"worker": "w"})["task"])
+        plan = {"children": [{"title": "one", "body": "b"}, {"title": "two", "body": "b", "parents": [0]}]}
+        one, two = self.mk.call(f"tasks/{root}/decompose", plan)["children"]
+        self.assertEqual(self.mk.call(f"tasks/{root}/decompose", plan)["children"], [one, two])   # replay
+        self.assertEqual([self.status(x) for x in (root, one, two)], ["todo", "ready", "todo"])
+        t, _ = self.give(H1)
+        self.assertEqual((t, self.status(one)), (one, "review"))
+        body, _ = self.judge(one, H1, "changes")
+        self.assertTrue(self.ck.call(f"tasks/{one}/verdict", body)["replayed"])
+        self.refused(409, self.ck.call, f"tasks/{one}/verdict", {**body, "verdict": "accept"})
+        self.assertEqual(self.status(one), "ready")
+        self.give(H2)
+        got = self.ck.call("reviews", {"worker": "r"})
+        v = {"worker": "r", "run_id": got["run_id"], "verdict": "accept", "summary": "ok"}
+        path = f"tasks/{one}/verdict"
+        self.assertEqual(self.refused(409, self.ck.call, path, {**v, "head": H1, "receipt": OK}), "stale")
+        self.assertEqual(self.refused(409, self.ck.call, path, {**v, "head": H2, "receipt": OK}), "unverified")
+        good = {**v, "head": H2, "receipt": {"tests_passed": True, "tested_head": H2}, "lesson": "learned"}
+        self.ck.call(path, good)
+        self.assertTrue(self.ck.call(path, good)["replayed"])
+        self.assertEqual([self.status(x) for x in (one, two, root)], ["done", "ready", "todo"])
+        self.assertEqual(self.mk.call("knowledge")["knowledge"], [{"task": one, "head": H2, "lesson": "learned"}])
+        self.assertEqual(self.c("mk-b").call("knowledge")["knowledge"], [])
+        self.give(H1)
+        self.judge(two, H1, "accept", **OK)
+        self.assertEqual(self.status(root), "ready")
+        outcomes = [r["outcome"] for r in self.mk.call(f"tasks/{one}")["runs"]]
+        self.assertEqual(outcomes, ["review_requested", "changes_requested", "review_requested", "completed"])
+
+    def test_rejected_requests_leave_no_trace(self):
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        self.give(H1)
+        run = self.ck.call("reviews", {"worker": "r"})["run_id"]
+        v = {"worker": "r", "run_id": run, "head": H1, "receipt": OK}
+        self.refused(400, self.ck.call, f"tasks/{t}/verdict", {**v, "verdict": "accept"})
+        self.ck.call(f"tasks/{t}/verdict", {**v, "verdict": "changes", "summary": "real reason"})
+        self.assertEqual(self.status(t), "ready")
+
+    def test_blocked_work_can_be_resumed_but_not_skipped(self):
+        root = self.c("in-a").call("events", self.event(1, "objective", objective=True))["task"]
+        kid = self.mk.call(f"tasks/{root}/decompose", {"children": [{"title": "one", "body": "b"}]})["children"][0]
+        for _ in range(2):
+            run = self.mk.call("claims", {"worker": "w"})["run_id"]
+            self.mk.call(f"tasks/{kid}/block", {"worker": "w", "run_id": run, "reason": "stuck"})
+            self.refused(403, self.mk.call, f"tasks/{kid}/unblock", {})
+            self.c("op-a").call(f"tasks/{kid}/unblock", {})
+            self.assertEqual(self.status(kid), "ready")
+        self.c("op-a").call(f"tasks/{kid}/archive", {})
+        self.assertEqual(self.give(H1)[0], root)
+        with self.assertRaises(GatewayError) as e:
+            self.judge(root, H1, "accept", **OK)
+        self.assertEqual(e.exception.code, "incomplete")
+
+    def test_claims_are_exclusive_idempotent_and_fenced(self):
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        with cf.ThreadPoolExecutor(12) as p:
+            got = [g for g in p.map(lambda i: self.mk.call("claims", {"worker": f"w{i}"}), range(24)) if g["task"]]
+        self.assertEqual(len(got), 1)
+        run = got[0]["run_id"]
+        owner = next(f"w{i}" for i in range(24) if self.mk.call(f"tasks/{t}/heartbeat", {"worker": f"w{i}"})["owned"])
+        again = self.mk.call("claims", {"worker": owner})
+        self.assertEqual((again["run_id"], again["resumed"]), (run, True))
+        thief = {"worker": "other", "run_id": run, "head": H1, "evidence": {"a": 1}}
+        self.refused(409, self.mk.call, f"tasks/{t}/handoff", thief)
+        self.mk.call(f"tasks/{t}/release", {"worker": owner, "run_id": run, "reason": "quota"})
+        new = self.mk.call("claims", {"worker": "fresh"})
+        self.assertGreater(new["run_id"], run)
+        self.refused(409, self.mk.call, f"tasks/{t}/handoff", {**thief, "worker": owner})
+
+    def test_dead_worker_claim_expires(self):
+        t = self.c("in-a").call("events", self.event(1))["task"]
+        old = self.mk.call("claims", {"worker": "dead"})["run_id"]
+        db = sqlite3.connect(self.state / "hermes/kanban/boards/alpha/kanban.db")
+        db.execute("UPDATE tasks SET claim_expires=1 WHERE id=?", (t,))
+        db.commit()
+        db.close()
+        got = self.mk.call("claims", {"worker": "alive"})
+        self.assertEqual((got["task"]["id"], got["run_id"] > old), (t, True))
+        self.assertFalse(self.mk.call(f"tasks/{t}/heartbeat", {"worker": "dead"})["owned"])
+
+    def test_priority_order(self):
+        for i, pr in enumerate((0, 5, 1)):
+            self.c("in-a").call("events", self.event(i, f"p{pr}", priority=pr))
+        order = [self.mk.call("claims", {"worker": f"w{i}"})["task"]["title"] for i in range(3)]
+        self.assertEqual(order, ["p5", "p1", "p0"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,3 +4,5 @@ __pycache__/
 .env
 .venv/
 runs/
+node_modules/
+.state/

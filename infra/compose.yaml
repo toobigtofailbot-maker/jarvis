@@ -1,0 +1,68 @@
+# One identity, one network and one volume per trust domain.
+# Start with: python scripts/stack.py up
+name: ${JARVIS_STACK:-jarvis}
+
+x-locked: &locked
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:mode=1777,size=256m"]
+  pids_limit: 256
+  mem_limit: 1g
+  init: true
+
+services:
+  gateway:
+    <<: *locked
+    image: jarvis-hermes:dev
+    user: "10001:10001"
+    pids_limit: 400
+    volumes: ["control:/state"]
+    secrets: [principals]
+    networks: [project-a, project-b, owner]
+    ports: ["127.0.0.1:${JARVIS_PORT:-8787}:8787"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8787/healthz', timeout=3)"]
+      interval: 5s
+      start_period: 20s
+      retries: 6
+
+  worker-a:
+    <<: *locked
+    image: jarvis-sandbox:dev
+    user: "11001:11001"
+    working_dir: /work/a
+    volumes: ["work-a:/work/a"]
+    secrets: [maker-a]
+    networks: [project-a]
+
+  worker-b:
+    <<: *locked
+    image: jarvis-sandbox:dev
+    user: "11002:11002"
+    working_dir: /work/b
+    volumes: ["work-b:/work/b"]
+    secrets: [maker-b]
+    networks: [project-b]
+
+  verifier-a:
+    <<: *locked
+    image: jarvis-sandbox:dev
+    user: "12001:12001"
+    network_mode: none
+
+secrets:
+  principals: {file: "${JARVIS_STATE:?run scripts/stack.py}/principals.json"}
+  maker-a: {file: "${JARVIS_STATE}/tokens/maker-a"}
+  maker-b: {file: "${JARVIS_STATE}/tokens/maker-b"}
+
+networks:
+  project-a: {internal: true}
+  project-b: {internal: true}
+  owner:     # publishes the port to loopback; no masquerading, so no route out
+    driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}
+
+volumes:
+  control:
+  work-a:
+  work-b:
