@@ -1,8 +1,6 @@
 # Third-party notices
 Some skill files in this repository are copies of other people's work. Each stays under its own license, listed here; nothing in this repository relicenses it. The recovered copies are under `skills/originals/`, in `claude-code/` and `codex/`.
 
-The copies arrive with pull request 2 (JARVIS-002). Until it merges, the paths below exist only on its branch.
-
 | Work | Copyright | License | Source and revision | Copies here |
 |---|---|---|---|---|
 | ponytail, ponytail-help | 2026 DietrichGebert | [MIT](licenses/ponytail-MIT.txt) | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) `84740e3d344b69b4a133201fa519eb37a62a2b2a` | `claude-code/`; ponytail also in `.claude/skills/` and `.agents/skills/` |
