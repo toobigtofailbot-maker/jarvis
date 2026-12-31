@@ -113,7 +113,8 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(step["attempts"], 1)
 
     def test_controls_inside_terminal_sequences(self):
-        for title in ("A\x1bPqhidden\x07private\x1b\\B", "A\x1b[3\x001mB"):
+        for title in ("A\x1bPqhidden\x07private\x1b\\B", "A\x1b[3\x001mB",
+                      "A\x1b[31\x07mB", "A\x9b3\x1c1mB"):
             with self.subTest(title=title):
                 entry, = diagnose({"tasks": [task("o", title=title)]})["objectives"]
                 self.assertEqual(entry["title"], "AB")

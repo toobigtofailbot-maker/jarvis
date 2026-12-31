@@ -5,7 +5,7 @@ import re
 _ESCAPES = re.compile(
     r"(?:\x1b\]|\x9d).*?(?:\x07|\x1b\\|\x9c|$)"
     r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:\x1b\\|\x9c|$)"
-    r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
+    r"|(?:\x1b\[|\x9b)[ -?\x07-\x0d\x1c-\x1f]*[@-~]"
     r"|\x1b[ -/]*[0-~]",
     re.DOTALL,
 )
