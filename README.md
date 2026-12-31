@@ -10,4 +10,5 @@ An objective goes in; JARVIS plans it, a worker builds it in its own worktree, f
 
 Test: `python scripts/verify.py` (needs Docker and Python 3.14). Not deployed to production.
 
-Third-party skill files keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## License
+Project-owned material is licensed under [Apache-2.0](LICENSE). Third-party material keeps its own license, and some material is not covered at all: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
