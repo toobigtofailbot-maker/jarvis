@@ -162,6 +162,14 @@ class Control:
         with self.tx() as c:
             r=c.execute("SELECT head FROM verdicts WHERE project=? AND task=? AND verdict='accept' ORDER BY run DESC LIMIT 1",(scope.project,task)).fetchone()
             return r and r[0]
+    def records(self,scope,task):
+        """Everything handed off and judged for one task, in order. For the operator's evidence export."""
+        with self.tx() as c:
+            def rows(table,keys,body):
+                for r in c.execute(f"SELECT run,head,{keys},{body},at FROM {table} WHERE project=? AND task=? ORDER BY run",(scope.project,task)):
+                    d=dict(zip(("run","head",*keys.split(","),body,"at"),r,strict=True))
+                    yield {**d,body:json.loads(d[body])}
+            return {"handoffs":list(rows("handoffs","maker","evidence")),"verdicts":list(rows("verdicts","verdict,checker","receipt"))}
     def holds(self,scope,period,job,units):
         with self.tx() as c:
             return c.execute("SELECT 1 FROM reservations WHERE project=? AND period=? AND job=? AND units=?",(scope.project,period,job,units)).fetchone() is not None

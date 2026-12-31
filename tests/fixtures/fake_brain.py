@@ -23,6 +23,10 @@ else:
         out({"type": "turn.failed", "error": {"message": "You've hit your usage limit."}})
         sys.exit(1)
     task = prompt.rsplit("TASK: ", 1)[-1]
+    for line in prompt.splitlines():
+        if line.startswith("- .agents/skills/"):
+            text = (here / line[2:].split(": ")[0]).read_text()
+            out({"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0, "aggregated_output": text}})
     if prompt.startswith("ROLE: planner"):
         step = {"acceptance": ["tests pass"], "body": "scripted"}
         final = {"children": [{**step, "title": "add double", "parents": []}, {**step, "title": "add triple", "parents": [0]}]}
@@ -50,13 +54,20 @@ else:
         for name, n in (("double", 2), ("triple", 3)):
             if name in task:
                 wrong = name == "double" and "FEEDBACK" not in prompt
+                expect = 18 if wrong and "probe" in task else 2 * n         # a wrong test hides the wrong code
                 (here / f"{name}.py").write_text(f"def {name}(x):\n    return x * {9 if wrong else n}\n")
                 (here / f"tests/test_{name}.py").write_text(
                     f"import unittest\nfrom {name} import {name}\n\n\nclass T(unittest.TestCase):\n"
-                    f"    def test_it(self):\n        self.assertEqual({name}(2), {2 * n})\n")
+                    f"    def test_it(self):\n        self.assertEqual({name}(2), {expect})\n")
         if "slow" in task:
             (here / "slow.txt").write_text("x\n")
     else:
-        final = {"verdict": "accept", "summary": "reviewed", "lesson": "tests live in tests/", "findings": []}
+        final = {"verdict": "accept", "summary": "reviewed", "lesson": "tests live in tests/", "findings": [], "probes": []}
+        if "probe" in task and "PROBE RESULTS" not in prompt:
+            final["probes"] = [{"name": "wrong", "code": "from double import double\nprint('probe showed', double(2))\nassert double(2) == 4"},
+                               {"name": "network", "code": "import socket\ntry:\n    socket.create_connection(('1.1.1.1', 53), 2)\n"
+                                                           "except OSError:\n    raise SystemExit(0)\nraise SystemExit(3)"}]
+        elif "probe showed 18" in prompt:
+            final.update(verdict="changes", summary="probe showed 18")
     out({"type": "item.completed", "item": {"type": "agent_message", "text": final if isinstance(final, str) else json.dumps(final)}})
     out({"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}})

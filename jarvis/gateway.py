@@ -303,6 +303,9 @@ class Gateway:
                 return {"unsettled": self.control.unsettled(who.scope)}
             if parts == ["knowledge"]:
                 return {"knowledge": self.control.recall(who.scope)}
+            if len(parts) == 3 and parts[0] == "tasks" and parts[2] == "records":
+                role("operator")
+                return self.control.records(who.scope, parts[1])
             if len(parts) == 2 and parts[0] == "tasks":
                 t = self.hermes.task(who.project, parts[1])
                 if t:

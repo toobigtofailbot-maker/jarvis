@@ -147,6 +147,14 @@ class Codex(Provider):
             opts += ["--output-schema", str(path)]
         return cmd + (["resume", *opts, job.session_id, "-"] if job.session_id else ["--no-subagents", *opts, "-"])
 
+    @staticmethod
+    def outputs(events):
+        """Text that commands really returned to the model."""
+        for e in events:
+            item = e.get("item") or {}
+            if e.get("type") == "item.completed" and item.get("type") == "command_execution" and item.get("exit_code") == 0:
+                yield item.get("aggregated_output") or ""
+
     def parse(self, events):
         r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
         for e in events:
@@ -190,6 +198,16 @@ class Claude(Provider):
         if job.session_id:
             cmd += ["--resume", job.session_id]
         return cmd
+
+    @staticmethod
+    def outputs(events):
+        """Text that tools really returned to the model."""
+        for e in events:
+            content = (e.get("message") or {}).get("content") if e.get("type") == "user" else None
+            for c in content if isinstance(content, list) else []:
+                if c.get("type") == "tool_result" and not c.get("is_error"):
+                    inner = c.get("content")
+                    yield inner if isinstance(inner, str) else "".join(x.get("text", "") for x in inner or [])
 
     def parse(self, events):
         r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}

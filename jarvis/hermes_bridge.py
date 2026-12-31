@@ -51,7 +51,7 @@ class Hermes:
             t = self.kb.get_task(c, task_id)
             if not t:
                 return None
-            runs = c.execute("SELECT id,profile,status,outcome,summary FROM task_runs WHERE task_id=? ORDER BY id",
+            runs = c.execute("SELECT id,profile,status,outcome,summary,started_at,ended_at FROM task_runs WHERE task_id=? ORDER BY id",
                              (task_id,)).fetchall()
             return {"id": t.id, "title": t.title, "body": t.body, "status": t.status, "assignee": t.assignee,
                     "priority": t.priority, "run_id": t.current_run_id, "result": t.result,

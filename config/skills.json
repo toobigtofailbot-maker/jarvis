@@ -1,0 +1,21 @@
+{
+ "schema": 1,
+ "skills": [
+  {
+   "id": "objective-delivery",
+   "version": "001",
+   "digest": "dcf9506a6ef17c333d6d1a348f3cf9bf4518771c91706bc7f2c1aec3d8bcac94",
+   "source": "this repository",
+   "license": "project",
+   "project": "jarvis",
+   "status": "active",
+   "roles": [
+    "lead"
+   ],
+   "when": {
+    "always": true
+   },
+   "purpose": "plan, build, verify, review and hand off an objective"
+  }
+ ]
+}

@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import stack
 from unittest import mock
-from jarvis import capability, runner, worker
+from jarvis import capability, runner, skills, worker
 from jarvis.client import Client
 from jarvis.capability import LOCK, Capabilities, load_need
 import json
@@ -15,10 +15,21 @@ CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "prot
 DRIVER = "import sys\nsys.path[:0]=[{root!r},{here!r}]\nimport test_objective as t\nt.build(*sys.argv[1:]).run()"
 
 
+SKILL = "---\nname: tidy\ndescription: test\n---\nWrite the smallest change.\nName things plainly.\n"
+
+
+def registry(repo):
+    """One skill for makers and one, for checkers, whose file never matches."""
+    row = {"version": "1", "source": "this repository", "license": "project", "project": "jarvis", "status": "active",
+           "when": {"always": True}, "purpose": "keep changes small"}
+    return [{**row, "id": "tidy", "roles": ["maker"], "digest": capability.tree_digest(repo / skills.FOLDER / "tidy")},
+            {**row, "id": "stale", "roles": ["checker"], "digest": "0" * 64}]
+
+
 def build(url, state, repo, marks, name="runner"):
     fake = worker.Codex([sys.executable, str(ROOT / "tests/fixtures/fake_brain.py"), str(marks)])
     return runner.Runner(url, pathlib.Path(state) / "tokens", repo, state, fake, fake, config=CONFIG, name=name, capabilities=Capabilities(state, "jarvis"),
-                         period="test", heartbeat_s=1)
+                         period="test", heartbeat_s=1, skill_registry=registry(pathlib.Path(repo)))
 
 
 class Objective(unittest.TestCase):
@@ -42,6 +53,9 @@ class Objective(unittest.TestCase):
         (self.repo / "tests").mkdir(parents=True)
         self.marks.mkdir()
         (self.repo / "tests/test_base.py").write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", newline="\n")
+        for name in ("tidy", "stale"):
+            (self.repo / skills.FOLDER / name).mkdir(parents=True)
+            (self.repo / skills.FOLDER / name / "SKILL.md").write_text(SKILL, newline="\n")
         for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "base"]):
             subprocess.run(["git", *a], cwd=self.repo, check=True, capture_output=True)
         if self._testMethodName != "test_2_killed_runner_resumes_without_duplicate_work":
@@ -79,6 +93,24 @@ class Objective(unittest.TestCase):
         self.assertIn("x * 2", self.r.git("show", f"{head}:double.py"))
         self.assertEqual(self.r.git("status", "--porcelain"), "")   # the owner's checkout is untouched
         self.assertTrue(self.api["maker"].call("knowledge")["knowledge"])
+        # Dependency order: the second step's first run starts only after the first step was accepted.
+        self.assertGreaterEqual(self.task(two)["runs"][0]["started_at"], self.task(one)["runs"][-1]["ended_at"])
+        self.assertTrue(self.r.descends(self.task(two)["accepted_head"], self.task(one)["accepted_head"]))
+        # Skills: offered, opened and recorded for makers; a changed file is refused for checkers.
+        records = self.api["operator"].call(f"tasks/{one}/records")
+        made = records["handoffs"][0]["evidence"]["skills"]
+        self.assertEqual([(x["id"], x["loaded"]) for x in made["selected"]], [("tidy", True)])
+        checked = records["verdicts"][-1]["receipt"]["skills"]
+        self.assertEqual((checked["selected"], checked["skipped"][0]["id"]), ([], "stale"))
+        with self.assertRaisesRegex(Exception, "forbidden"):
+            self.api["maker"].call(f"tasks/{one}/records")
+
+    def test_0_checker_probes_run_in_the_sandbox_and_inform_the_verdict(self):
+        t = self.submit("probe double")
+        self.r.run()
+        v = self.api["operator"].call(f"tasks/{t}/records")["verdicts"][0]
+        self.assertEqual([(p["name"], p["exit_code"]) for p in v["receipt"]["probes"]], [("wrong", 1), ("network", 0)])
+        self.assertIn("probe showed 18", self.task(t)["runs"][1]["summary"])
 
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")

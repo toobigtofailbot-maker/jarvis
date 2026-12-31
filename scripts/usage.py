@@ -5,18 +5,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KINDS = {"p": "planner", "r": "maker", "c": "checker"}      # -plan0, -r5, -c6
 
 
-def summarise(results):
+def summarise(results, by_role=True):
     """Subscription usage in tokens. No money: metered billing is refused by the adapter."""
     rows = collections.defaultdict(collections.Counter)
     for r in results:
         tail = r["job_id"].rsplit("-", 1)[-1]
-        row = rows[KINDS.get(tail[0], "other")]
+        row = rows[KINDS.get(tail[0], "other") if by_role else "all"]
         row["attempts"] += 1
         row[r["state"]] += 1
         row["seconds"] += round(r["duration_s"] or 0)
-        for k, v in (r["usage"] or {}).items():
+        use = r["usage"] or {}
+        row["usage_unknown"] += not use
+        for k, v in use.items():
             if isinstance(v, int):
                 row[k] += v
+        # Cached input is cheaper, not free, and how it counts against a subscription is not published to us.
+        row["uncached_input_tokens"] += use.get("input_tokens", 0) - use.get("cached_input_tokens", 0)
     return {k: dict(v) for k, v in sorted(rows.items())}
 
 
