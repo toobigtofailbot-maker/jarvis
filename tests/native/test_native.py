@@ -269,6 +269,20 @@ class Authority(Base):
                 "reservations", {"period": "d", "job": f"j{i}", "units": 1})["reserved"], range(40)))
         self.assertEqual(sum(got), 5)
 
+    def test_an_objective_brings_a_job_budget_that_grows_with_its_steps(self):
+        def spend(t, n, who="mk-a"):
+            with cf.ThreadPoolExecutor(20) as p:
+                return sum(p.map(lambda i: self.c(who).call(
+                    "reservations", {"period": t, "job": f"j{i}", "units": 1})["reserved"], range(n)))
+        root = self.c("in-a").call("events", self.event(1, objective=True))["task"]
+        self.assertEqual(spend(root, 40), 15)
+        self.c("mk-a").call(f"tasks/{root}/decompose", {"children": [{"title": x, "body": x} for x in ("one", "two")]})
+        self.assertEqual(spend(root, 60), 39)       # repeats of the first 15 count as granted, not as new
+        self.assertEqual(spend(root, 5, "mk-b"), 0)         # another project's objective
+        self.assertEqual(spend("2026-12-31", 5), 0)         # neither an objective nor a budget someone set
+        self.c("op-a").call("budget", {"period": root, "cap": 41})
+        self.assertEqual(spend(root, 60), 41)
+
 
 class Lifecycle(Base):
     def setUp(self):

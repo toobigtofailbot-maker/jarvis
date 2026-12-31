@@ -126,7 +126,7 @@ class Control:
         if type(cap) is not int or cap<0: raise ValueError("non-negative integral units")
         with self.tx() as c:
             c.execute("INSERT INTO budgets VALUES(?,?,?) ON CONFLICT(project,period) DO UPDATE SET cap=excluded.cap",(scope.project,period,cap))
-    def reserve(self,scope,period,job,units):
+    def reserve(self,scope,period,job,units,default=0):
         if type(units) is not int or units<1: raise ValueError("positive integral units")
         with self.tx() as c:
             old=c.execute("SELECT units FROM reservations WHERE project=? AND period=? AND job=?",(scope.project,period,job)).fetchone()
@@ -135,7 +135,7 @@ class Control:
                 return False
             cap=c.execute("SELECT cap FROM budgets WHERE project=? AND period=?",(scope.project,period)).fetchone()
             used=c.execute("SELECT COALESCE(SUM(units),0) FROM reservations WHERE project=? AND period=?",(scope.project,period)).fetchone()[0]
-            if not cap or used+units>cap[0]: return False
+            if used+units>(cap[0] if cap else default): return False
             c.execute("INSERT INTO reservations VALUES(?,?,?,?,'held')",(scope.project,period,job,units))
             return True
     def audit(self,scope,action,detail):

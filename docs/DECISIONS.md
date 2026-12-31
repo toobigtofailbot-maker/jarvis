@@ -5,7 +5,7 @@
 | Unknown results are held and looked up, never retried | A retry after a crash can duplicate an effect | Never |
 | Codex is both maker and checker, in separate sessions and with separate credentials | It is the only signed-in provider whose commands this host can isolate | Claude Code has its own OS user |
 | A person merges | Tests share a process with the code they test, so a hostile change could fake a pass | The tests run outside the change's reach, and GitHub protects `main` |
-| No cap for the day means no worker runs | Prevents runaway subscription use | |
+| The job budget follows from the number of steps; the subscription's own usage report decides when to pause | A fixed 14 jobs a day stopped useful work at an arbitrary point, and the owner asked for this | Codex stops reporting usage |
 | API-key logins are refused | No paid fallback without a preset budget | The owner sets a budget |
 | ruff adopted, pyflakes rejected | 8 of 8 seeded defects against 5 of 8, no false alarms, 45 ms per file against 716 ms | A better candidate wins the same test |
 | Standard library only | Fewer dependencies to trust | A capability passes adoption |

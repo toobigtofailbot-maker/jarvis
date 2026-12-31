@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, tempfile, time
+import json, os, re, shutil, signal, subprocess, tempfile, threading, time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -92,6 +92,9 @@ class Provider:
         """The prompt without anything the CLI itself would act on."""
         return prompt
 
+    def quota(self):
+        """How full the subscription is, or None when the provider does not say."""
+
     def version(self):
         return self._query("--version").stdout.strip()
 
@@ -105,6 +108,29 @@ class Codex(Provider):
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
             raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
         return "chatgpt-subscription"
+
+    def quota(self, timeout_s=20):
+        """Codex's own account report. `included` turns False when more use would have to be paid for."""
+        ask = ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "jarvis", "version": "0"}}},
+               {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"})
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd:
+            p = subprocess.Popen([*self.exe, "app-server"], cwd=cwd, env=worker_env(), stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+            stop = threading.Timer(timeout_s, p.kill)
+            stop.start()
+            try:
+                p.stdin.write("".join(json.dumps(m) + "\n" for m in ask))
+                p.stdin.flush()
+                r = next((m["result"] for m in _parse(p.stdout) if m.get("id") == 2), None)
+                full = [x for x in (r["rateLimits"].get("primary"), r["rateLimits"].get("secondary")) if x]
+                top = max(full, key=lambda x: x["usedPercent"], default={})
+                return {"percent": top.get("usedPercent"), "resets_at": top.get("resetsAt"), "included": r.get("ordinaryUsageAllowed")}
+            except (OSError, KeyError, TypeError):
+                return None
+            finally:
+                stop.cancel()
+                p.kill()
+                p.communicate()
 
     def check_isolation(self, secrets, no_write):
         nt = os.name == "nt"
@@ -244,18 +270,21 @@ def _write_atomic(path, data):
     os.replace(tmp, path)
 
 
+def _parse(lines):
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue        # a torn last line after a crash
+        if isinstance(e, dict):
+            yield e
+
+
 def _events(path):
-    out = []
-    if path.exists():
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    e = json.loads(line)
-                except ValueError:
-                    continue        # a torn last line after a crash
-                if isinstance(e, dict):
-                    out.append(e)
-    return out
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return list(_parse(f))
 
 
 def _born(pid):

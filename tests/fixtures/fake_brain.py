@@ -6,6 +6,8 @@ if args == ["--version"]:
     print("scripted 1")
 elif args[:2] == ["login", "status"]:
     print("Logged out" if (marks / "logged-out").exists() else "Logged in using ChatGPT")
+elif args == ["app-server"]:
+    pass            # says nothing about its quota
 else:
     prompt, here = sys.stdin.read(), pathlib.Path(".")
 

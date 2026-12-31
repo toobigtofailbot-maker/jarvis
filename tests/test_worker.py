@@ -148,6 +148,29 @@ class CodexTest(Shared, unittest.TestCase):
             with self.assertRaisesRegex(w.IsolationUnavailable, "cannot be used"):
                 check("codex", self.root / path)
 
+    def test_quota_is_the_fullest_window_and_unknown_is_not_zero(self):
+        def quota(style):
+            return w.Codex([sys.executable, FAKE, style]).quota(5)
+        self.assertEqual(quota("codex"), {"percent": 96, "resets_at": 1798790000, "included": True})
+        self.assertIs(quota("codex-spent")["included"], False)
+        self.assertIsNone(quota("codex-silent"))
+        self.assertIsNone(quota("codex-stuck"))
+
+
+class Affordable(unittest.TestCase):
+    def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.config, r.log = {"pause_at_percent": 95}, lambda *a, **k: None
+        for quota, reserved, why in ((None, True, None), ({"percent": 94, "resets_at": 1, "included": None}, True, None),
+                                     ({"percent": 95, "resets_at": 1798790000, "included": True}, True, "95%.*2027-01-01"),
+                                     ({"percent": None, "resets_at": None, "included": False}, True, "subscription"),
+                                     (None, False, "job budget of t_1")):
+            client, provider = mock.Mock(), mock.Mock(**{"quota.return_value": quota})
+            client.call.return_value = {"reserved": reserved}
+            got = r.refusal(client, provider, "t_1", "t_2-r1.1")
+            self.assertRegex(got, why) if why else self.assertIsNone(got)
+            self.assertEqual(client.call.called, not why or not reserved)    # nothing is reserved for a job that waits
+
 
 class ClaudeTest(Shared, unittest.TestCase):
     cls = w.Claude

@@ -50,6 +50,12 @@ class Tests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as p:
             self.assertEqual(sum(p.map(lambda i:self.c.reserve(self.a,"month",str(i),2),range(30))),5)
         self.assertFalse(self.c.reserve(self.b,"month","a",1))
+    def test_an_explicit_cap_wins_over_the_default(self):
+        self.assertTrue(self.c.reserve(self.a,"t1","1",1,default=1))
+        self.assertFalse(self.c.reserve(self.a,"t1","2",1,default=1))
+        self.assertTrue(self.c.reserve(self.a,"t1","2",1,default=2))
+        self.c.set_budget(self.a,"t1",0)
+        self.assertFalse(self.c.reserve(self.a,"t1","3",1,default=9))
     def test_invalid_inputs(self):
         with self.assertRaises(ValueError): self.c.ingress(Scope("","a"),"web","1",{})
         with self.assertRaises(ValueError): self.c.reserve(self.a,"month","1",-1)

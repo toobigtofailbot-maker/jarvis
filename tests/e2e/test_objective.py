@@ -11,7 +11,7 @@ from jarvis.capability import LOCK, Capabilities, load_need
 import json
 
 CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/", ".codex/", "core/gate.py"], "protected_names": [".gitattributes"],
-          "max_rounds": 2, "timeout_s": 90, "test_timeout_s": 20}
+          "max_rounds": 2, "pause_at_percent": 95, "timeout_s": 90, "test_timeout_s": 20}
 DRIVER = "import sys\nsys.path[:0]=[{root!r},{here!r}]\nimport test_objective as t\nt.build(*sys.argv[1:]).run()"
 
 
@@ -29,7 +29,7 @@ def registry(repo):
 def build(url, state, repo, marks, name="runner"):
     fake = worker.Codex([sys.executable, str(ROOT / "tests/fixtures/fake_brain.py"), str(marks)])
     return runner.Runner(url, pathlib.Path(state) / "tokens", repo, state, fake, fake, config=CONFIG, name=name, capabilities=Capabilities(state, "jarvis"),
-                         period="test", heartbeat_s=1, skill_registry=registry(pathlib.Path(repo)))
+                         heartbeat_s=1, skill_registry=registry(pathlib.Path(repo)))
 
 
 class Objective(unittest.TestCase):
@@ -46,7 +46,6 @@ class Objective(unittest.TestCase):
         cls.api = {r: Client(cls.url, (cls.state / f"tokens/{r}-a").read_text()) for r in ("ingress", "maker", "operator")}
         for c in json.loads(LOCK.read_text(encoding="utf-8")):
             Capabilities(cls.state, "jarvis").restore(c, load_need(c["need"]))
-        cls.api["operator"].call("budget", {"period": "test", "cap": 100})
 
     def setUp(self):
         self.repo, self.marks = self.state / f"repo-{self._testMethodName}", self.state / f"marks-{self._testMethodName}"

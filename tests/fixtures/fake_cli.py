@@ -6,6 +6,18 @@ if args == ["--version"]:
     print("fake 1.0")
 elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")
+elif args == ["app-server"]:
+    if "stuck" in style:
+        time.sleep(60)
+    for line in sys.stdin:
+        if json.loads(line).get("id") == 2:
+            print('{"method": "configWarning", "params": {}}\nnot json')
+            reply = {"error": {"code": -32600, "message": "authentication required"}} if "silent" in style else {"result": {
+                "ordinaryUsageAllowed": "spent" not in style, "rateLimits": {
+                    "primary": {"usedPercent": 31, "resetsAt": 1798700000}, "secondary": {"usedPercent": 96, "resetsAt": 1798790000}}}}
+            print(json.dumps({"id": 2, **reply}), flush=True)
+            break
+    time.sleep(60)      # the real one stays up until it is stopped
 elif args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
 elif args[:1] == ["sandbox"]:       # reads fail on "*secret", writes fail inside "*control"

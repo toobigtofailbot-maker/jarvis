@@ -47,6 +47,7 @@
     ".ignore"
   ],
   "max_rounds": 3,
+  "pause_at_percent": 95,
   "timeout_s": 1500,
   "test_timeout_s": 300
 }
