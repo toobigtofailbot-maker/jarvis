@@ -270,6 +270,8 @@ class Capabilities:
         d = self.dir / cid / active[0][1]
         # The registry, not a file beside the artifact, says what was tested.
         m = self.registry.manifest(self.scope, cid, active[0][1])
+        if m.get("kind") == "service":
+            raise Denied(f"{cid} is a service, not a sandbox tool")
         if hashlib.sha256((d / m["wheel"]).read_bytes()).hexdigest() != m["sha256"] or tree_digest(d / "tree") != m["tree"]:
             raise Denied(f"{cid} differs from the tested artifact")
         excess = outside_scope(m, self.scope.project)
@@ -289,6 +291,8 @@ class Capabilities:
         out = []
         for cid, version, _ in self.registry.active(self.scope, 20):
             m = self.registry.manifest(self.scope, cid, version)
+            if m.get("kind") == "service":      # admitted by its own consumer, not installable from the lock
+                continue
             out.append({**{k: v for k, v in m.items() if k != "tree"}, "project": self.scope.project})
         return out
 

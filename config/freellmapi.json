@@ -1,0 +1,30 @@
+{
+ "id": "freellmapi",
+ "version": "0.16.93",
+ "source": "https://github.com/tashfeenahmed/freellmapi",
+ "commit": "15047c404699609efc00ff5778c3d184c50606c2",
+ "image": "ghcr.io/tashfeenahmed/freellmapi:v0.16.93@sha256:720904c71bde4fc2a5ed365873c82d0df4e2060bc4dbd6dc56c8b827b5aea6e2",
+ "license": "MIT",
+ "kind": "service",
+ "need": "low-complexity-delegation",
+ "tags": ["delegation", "free-models"],
+ "data_class": "public",
+ "egress": ["freellmapi-loopback"],
+ "credentials": ["freellmapi-router-key"],
+ "cost_units": 0,
+ "max_prompt_chars": 20000,
+ "providers": {
+  "groq": {
+   "checked": "2026-12-31",
+   "terms": "https://console.groq.com/docs/legal/services-agreement",
+   "data": "https://console.groq.com/docs/your-data",
+   "basis": "No training on inputs or outputs (agreement 4.2); not retained by default, up to 30 days for abuse or troubleshooting. Free plan, no card."
+  },
+  "cloudflare": {
+   "checked": "2026-12-31",
+   "terms": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+   "data": "https://developers.cloudflare.com/workers-ai/platform/privacy/",
+   "basis": "No training on customer content, no retention for plain inference. 10,000 neurons a day on Workers Free, which fails rather than bills beyond that."
+  }
+ }
+}

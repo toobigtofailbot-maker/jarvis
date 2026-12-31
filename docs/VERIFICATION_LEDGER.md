@@ -38,6 +38,8 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 | B25 hierarchy against baseline | not started | | |
 | B26 rotate, revoke, restore | partial | Token rotation, digest change, disable, permanent revocation, restore from lock with re-screening, cancel and resume | Drill on a second host |
 
+Free-model delegation (`jarvis.delegate`, not a B gate): the send screen, provider preflight, route check, receipts, disable and revoke are shown against a scripted router (`test_delegate`). Protocol, version and preflight were also checked against the real 0.16.93 image with a fake provider key. No real free model has answered, and no benefit is measured.
+
 ## What a pass does not prove
 - Tests share a process with the code they test. A hostile change could fake a pass, so altered tests are named to the checker, core files are off limits to workers, and a person merges.
 - Codex commands can read Codex's own login file. They have no network, so the file cannot be sent, but text from it could end up in a change. The checker and the secret scan are the remaining guards.
