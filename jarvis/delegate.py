@@ -5,7 +5,7 @@ admit -> (every call) registry status, pinned config, data screen, provider pref
 Speaks only the router's own MCP endpoint, on loopback. The router holds the provider keys; this holds
 none of them. What it returns is untrusted text: advice for a session, never evidence or a verdict.
 """
-import argparse, hashlib, json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, http.client, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 from .capability import ROOT, Capabilities, Denied, outside_scope
 from .control import digest
@@ -15,11 +15,14 @@ LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 # A backstop for mistakes, not proof that text is public: the caller's declaration is the first control.
 SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
-    ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    ("access token", r"\b(sk-|gsk_|ghp_|gho_|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}"),
-    ("bearer or password", r"(?i)\b(bearer\s+[A-Za-z0-9._\-]{16,}|(password|passwd|secret|api[_-]?key|token)\s*[=:]\s*\S{8,})"),
+    ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----"),
+    ("access token", r"\b(sk-|gsk_|ghp_|gho_|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+    ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}"),
+    ("secret assignment", r"(?i)(password|passwd|secret|api[_-]?key|token|(access|encryption|private)[_-]?key)[A-Za-z0-9_]*[\"']?\s*[=:]\s*[\"']?[^\s\"']{8,}"),
+    ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
+    ("long opaque string", r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}"),
     ("email address", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
-    ("user home path", r"(?i)([a-z]:\\users\\|/home/|/users/)[A-Za-z0-9._\-]+"),
+    ("user home path", r"(?i)([a-z]:\\users\\|/home/|/users/|/root/)[A-Za-z0-9._\-]+"),
 )]
 
 
@@ -43,17 +46,17 @@ def mcp(tool, arguments, timeout=150):
     try:
         with opener.open(req, timeout=timeout) as r:
             reply = json.loads(r.read(2_000_000))
+        if "error" in reply:
+            raise Denied("router error: " + str(reply["error"].get("message"))[:300])
+        result = reply["result"]
+        text = result["content"][0]["text"]
+        if result.get("isError"):
+            raise Denied(text[:300])
+        return json.loads(text)
     except urllib.error.HTTPError as e:
         raise Denied(f"router refused with HTTP {e.code}") from None
-    except (OSError, ValueError) as e:
-        raise Denied(f"router unavailable: {type(e).__name__}") from None
-    if "error" in reply:
-        raise Denied("router error: " + str(reply["error"].get("message"))[:300])
-    result = reply["result"]
-    text = result["content"][0]["text"]
-    if result.get("isError"):
-        raise Denied(text[:300])
-    return json.loads(text)
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
+        raise Denied(f"router unavailable or unreadable: {type(e).__name__}") from None
 
 
 def config():
@@ -62,9 +65,13 @@ def config():
 
 def preflight(c):
     """The router may fall back to any provider it has a key for, so it may only have reviewed ones."""
-    version = mcp("healthcheck", {}).get("router_version")
+    health = mcp("healthcheck", {})
+    version = health.get("router_version")
     if version != c["version"]:
         raise Denied(f"router is version {version}, reviewed version is {c['version']}")
+    # A new router switches no-key providers on by itself after its first catalog fetch, never later.
+    if not (health.get("catalog") or {}).get("version"):
+        raise Denied("the router has not fetched its first model list yet")
     have = {p["platform"] for p in mcp("provider_list", {})}
     if have - set(c["providers"]):
         raise Denied(f"remove unreviewed providers from the router: {sorted(have - set(c['providers']))}")
@@ -76,6 +83,10 @@ def preflight(c):
 def screen(prompt, limit):
     if not prompt.strip() or len(prompt) > limit:
         raise Denied(f"prompt must hold 1 to {limit} characters")
+    try:
+        prompt.encode()
+    except UnicodeError:
+        raise Denied("prompt is not valid text") from None
     found = [name for name, pattern in SENSITIVE if pattern.search(prompt)]
     if found:
         raise Denied(f"looks confidential: {', '.join(found)}")
@@ -84,7 +95,7 @@ def screen(prompt, limit):
 def complete(c, prompt):
     got = mcp("ask_freellmapi", {"prompt": prompt, "max_tokens": 2048})
     provider = str(got.get("routed_via")).split("/", 1)[0]
-    if provider != "cache" and provider not in c["providers"]:
+    if provider not in c["providers"]:
         raise Denied(f"answer came from an unreviewed route, discarded: {got.get('routed_via')}")
     return got
 
@@ -93,7 +104,7 @@ class Delegate:
     def __init__(self, state, project="jarvis"):
         self.caps = Capabilities(state, project, "delegate")
 
-    def admit(self):
+    def admit(self, reenable=False):
         """Screen against the project's grant, then prove it works with one harmless call."""
         c, caps = config(), self.caps
         registry, scope = caps.registry, caps.scope
@@ -103,6 +114,11 @@ class Delegate:
         status = caps.status(c["id"], c["version"])
         if status == "revoked":
             raise Denied("this version was revoked")
+        with registry.tx() as t:
+            disabled = t.execute("SELECT 1 FROM capabilities WHERE project=? AND id=? AND status='disabled'",
+                                 (scope.project, c["id"])).fetchone()
+        if disabled and not reenable:
+            raise Denied("disabled by an operator; only the owner re-enables it, with admit --reenable")
         providers = preflight(c)
         probe = complete(c, "Reply with the single word: ready")
         if status is None:
@@ -122,7 +138,10 @@ class Delegate:
         c, scope = config(), self.caps.scope
         if not public:
             raise Denied("only work declared public may leave this host")
-        if self.caps.status(c["id"], c["version"]) != "active":
+        status = self.caps.status(c["id"], c["version"])
+        if status in ("disabled", "revoked"):
+            raise Denied(f"freellmapi is {status}; do the task without it")
+        if status != "active":
             raise Denied("freellmapi is not admitted for this project; run: python -m jarvis.delegate admit")
         if self.caps.registry.manifest(scope, c["id"], c["version"]) != c:
             raise Denied("config changed since admission; admit again")
@@ -131,10 +150,15 @@ class Delegate:
             raise Denied("; ".join(refused))
         screen(prompt, c["max_prompt_chars"])
         preflight(c)
-        got = complete(c, prompt)
-        self.caps.registry.audit(scope, "delegate", {
-            "version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
-            "chars": len(prompt), "routed_via": got["routed_via"], "usage": got.get("usage")})
+        # Recorded before the send: an outcome nobody saw must still show that text left.
+        sent = {"version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(), "chars": len(prompt)}
+        self.caps.registry.audit(scope, "delegate-send", sent)
+        try:
+            got = complete(c, prompt)
+        except Denied as e:
+            self.caps.registry.audit(scope, "delegate-failed", {**sent, "reason": str(e)[:300]})
+            raise
+        self.caps.registry.audit(scope, "delegate", {**sent, "routed_via": got["routed_via"], "usage": got.get("usage")})
         return got
 
 
@@ -143,12 +167,13 @@ def main():
     a.add_argument("action", choices=["admit", "ask"])
     a.add_argument("prompt", nargs="?", help="'-' or nothing reads standard input")
     a.add_argument("--public", action="store_true", help="declare that the prompt holds nothing confidential")
+    a.add_argument("--reenable", action="store_true", help="owner only: admit again after a disable")
     a.add_argument("--state", default=str(ROOT / ".state"))
     a = a.parse_args()
     try:
         d = Delegate(a.state)
         if a.action == "admit":
-            print(json.dumps(d.admit()))
+            print(json.dumps(d.admit(a.reenable)))
         else:
             prompt = sys.stdin.read() if a.prompt in (None, "-") else a.prompt
             got = d.ask(prompt, a.public)

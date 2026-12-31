@@ -16,7 +16,7 @@ class Router(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", self.server.redirect)
             self.end_headers()
             return
-        data = {"healthcheck": {"router_version": self.server.version},
+        data = {"healthcheck": {"router_version": self.server.version, "catalog": {"version": self.server.catalog}},
                 "provider_list": [{"platform": p} for p in self.server.providers],
                 "ask_freellmapi": {"answer": "ready", "routed_via": self.server.routed, "usage": {"total_tokens": 3}}}[call["name"]]
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": json.dumps(data)}]}}).encode()
@@ -31,19 +31,23 @@ class Router(http.server.BaseHTTPRequestHandler):
 class Gate(unittest.TestCase):
     def setUp(self):
         self.router = http.server.HTTPServer(("127.0.0.1", 0), Router)
-        self.router.seen, self.router.redirect = [], None
+        self.router.seen, self.router.redirect, self.router.catalog = [], None, "2026.12"
         self.router.version, self.router.providers = delegate.config()["version"], ["groq"]
         self.router.routed = "groq/openai/gpt-oss-120b"
         threading.Thread(target=self.router.serve_forever, daemon=True).start()
         self.addCleanup(self.router.server_close)
         self.addCleanup(self.router.shutdown)
         env = mock.patch.dict(os.environ, {"FREELLMAPI_URL": f"http://127.0.0.1:{self.router.server_port}",
-                                           "FREELLMAPI_KEY": "test-router-key", "HTTP_PROXY": "http://192.0.2.1:9"})
+                                           "FREELLMAPI_KEY": "test-router-key", "HTTP_PROXY": "http://192.0.2.1:9", "NO_PROXY": "", "no_proxy": ""})
         env.start()
         self.addCleanup(env.stop)
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         self.state = tmp.name
+
+    def audit(self, d):
+        with d.caps.registry.tx() as t:
+            return [(a, json.loads(x)) for a, x in t.execute("SELECT action,detail FROM audit WHERE action LIKE 'delegate%' ORDER BY seq")]
 
     def admitted(self):
         d = delegate.Delegate(self.state)
@@ -57,10 +61,10 @@ class Gate(unittest.TestCase):
     def test_answers_and_records_no_prompt_text(self):
         d = self.admitted()
         self.assertEqual(d.ask("Name three HTTP verbs.", public=True)["answer"], "ready")
-        with d.caps.registry.tx() as t:
-            rows = [r[0] for r in t.execute("SELECT detail FROM audit WHERE action='delegate'")]
-        self.assertEqual(json.loads(rows[0])["routed_via"], "groq/openai/gpt-oss-120b")
-        self.assertNotIn("HTTP verbs", rows[0])
+        rows = self.audit(d)
+        self.assertEqual([a for a, _ in rows], ["delegate-send", "delegate"])
+        self.assertEqual(rows[1][1]["routed_via"], "groq/openai/gpt-oss-120b")
+        self.assertNotIn("HTTP verbs", json.dumps(rows))
 
     def test_nothing_is_sent_before_admission(self):
         with self.assertRaisesRegex(Denied, "not admitted"):
@@ -72,7 +76,11 @@ class Gate(unittest.TestCase):
         with self.assertRaisesRegex(Denied, "declared public"):
             d.ask("Hello")
         for text in ("-----BEGIN RSA PRIVATE KEY-----", "use gsk_abcdefghijklmnop1234", "password = hunter2hunter2",
-                     "mail someone@example.org", r"open C:\Users\someone\notes", "see /home/someone/x", "x" * 20001, " "):
+                     "mail someone@example.org", r"open C:\Users\someone\notes", "see /home/someone/x", "x" * 20001, " ",
+                     '{"api_key": "abcdef1234567890"}', '{"password": "hunter2hunter2"}', "AWS_SECRET_ACCESS_KEY=abcd/efgh1234",
+                     "FREELLMAPI_ENCRYPTION_KEY=" + "0a" * 32, "0a" * 16 + ":" + "Ab1_" * 10, "eyJhbGciOiJI.eyJzdWIiOiIx.sig",
+                     "Authorization: Basic dXNlcjpwYXNz", "-----BEGIN PGP PRIVATE KEY BLOCK-----", "postgres://u:pw@localhost/db",
+                     "/root/.ssh/config", "bad \udcff byte"):
             with self.subTest(text=text[:30]), self.assertRaises(Denied):
                 d.ask(text, public=True)
         self.assertEqual(self.router.seen, [])
@@ -87,9 +95,23 @@ class Gate(unittest.TestCase):
 
     def test_answer_from_an_unreviewed_route_is_discarded(self):
         d = self.admitted()
-        self.router.routed = "google/gemini"
-        with self.assertRaisesRegex(Denied, "discarded"):
+        for route in ("google/gemini", "cache", None):
+            self.router.routed = route
+            with self.subTest(route=route), self.assertRaisesRegex(Denied, "discarded"):
+                d.ask("Hello", public=True)
+        self.assertEqual([a for a, _ in self.audit(d)], ["delegate-send", "delegate-failed"] * 3)
+
+    def test_nothing_is_sent_before_the_first_model_list(self):
+        d = self.admitted()
+        self.router.catalog = None
+        with self.assertRaisesRegex(Denied, "model list"):
             d.ask("Hello", public=True)
+        self.assertEqual(self.prompts(), [])
+
+    def test_compose_runs_the_reviewed_image(self):
+        compose = (delegate.ROOT / "infra/freellmapi.compose.yaml").read_text(encoding="utf-8")
+        self.assertIn(f"image: {delegate.config()['image']}\n", compose)
+        self.assertIn(f":v{delegate.config()['version']}@sha256:", delegate.config()["image"])
 
     def test_other_router_version_is_refused(self):
         d = self.admitted()
@@ -119,10 +141,16 @@ class Gate(unittest.TestCase):
             with self.assertRaisesRegex(Denied, "config changed"):
                 d.ask("Hello", public=True)
         d.caps.retire("freellmapi", "disabled", "test")
-        with self.assertRaisesRegex(Denied, "not admitted"):
+        with self.assertRaisesRegex(Denied, "is disabled; do the task without it"):
             d.ask("Hello", public=True)
+        with self.assertRaisesRegex(Denied, "only the owner"):
+            d.admit()
+        with mock.patch.object(delegate, "config", lambda: {**c, "version": "9"}):
+            with self.assertRaisesRegex(Denied, "only the owner"):
+                d.admit()
+        d.admit(reenable=True)
         d.admit()
-        d.admit()
+        d.caps.retire("freellmapi", "disabled", "test")
         d.caps.retire("freellmapi", "revoked", "test")
         with self.assertRaisesRegex(Denied, "revoked"):
             d.admit()

@@ -281,7 +281,10 @@ class Capabilities:
         return sandbox([*m["argv"], *args], cap=d / "tree", src=src)
 
     def retire(self, cid, target, reason):
-        for _, version, _ in [r for r in self.registry.active(self.scope, 20) if r[0] == cid]:
+        states = ("active", "disabled") if target == "revoked" else ("active",)
+        with self.registry.tx() as t:
+            rows = t.execute("SELECT revision,status FROM capabilities WHERE project=? AND id=?", (self.scope.project, cid)).fetchall()
+        for version in [v for v, status in rows if status in states]:
             self.registry.transition(self.scope, cid, version, target, reason)
             return version
         raise Denied(f"{cid} is not active")

@@ -28,6 +28,7 @@
     "jarvis/runner.py",
     "jarvis/worker.py",
     "jarvis/capability.py",
+    "jarvis/delegate.py",
     "jarvis/report.py",
     "jarvis/skills.py",
     "docs/AUTHORIZATION.md"

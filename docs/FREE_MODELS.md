@@ -12,11 +12,11 @@ An answer is untrusted text. It is not evidence, a review verdict or a test resu
    - Cloudflare: a Workers Free account, and an API token limited to Workers AI.
 2. Put `FREELLMAPI_ENCRYPTION_KEY` (64 random hex characters) in the environment, then `docker compose -f infra/freellmapi.compose.yaml up -d`.
 3. Open http://127.0.0.1:3001 and create the local account. On the Keys page add the two provider keys there, never in a chat or a file in this repository. The Cloudflare key is `account_id:token`.
-4. On the same page remove every other provider, including any "no key" providers the router switched on by itself, and turn the MCP server on (Agent compatibility).
+4. Wait until the router has fetched its first model list (the Models page is filled). Then on the Keys page remove every other provider, including any "no key" providers the router switched on by itself, and turn the MCP server on (Agent compatibility).
 5. Put the router's own key in `FREELLMAPI_KEY`, then `python -m jarvis.delegate admit`.
 
 ## Use
-`python -m jarvis.delegate ask --public "Rewrite this sentence in plain English: ..."` or pipe the text in. A refusal says why; do the task with the native model then. Turn it off with `python -m jarvis.capability disable freellmapi` (`revoke freellmapi <reason>` is permanent for that version).
+`python -m jarvis.delegate ask --public "Rewrite this sentence in plain English: ..."` or pipe the text in. A refusal says why; do the task with the native model then. Turn it off with `python -m jarvis.capability disable freellmapi` (`revoke freellmapi <reason>` is permanent for that version). After a disable, only the owner turns it back on, with `python -m jarvis.delegate admit --reenable`. Leave the router's response cache off; cached answers are refused.
 
 Do not register the router's MCP server directly in Claude Code or Codex. Its `ask_freellmapi`, `set_routing_strategy` and `clear_cache` tools would skip the screen, the provider check and the receipt. `jarvis.delegate` is an MCP client of the same endpoint.
 
