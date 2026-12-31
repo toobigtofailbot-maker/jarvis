@@ -48,7 +48,7 @@ class Shared:
 
     def test_timeout_kills_the_whole_tree(self):
         t = time.time()
-        r = self.run_("HANG", timeout_s=2)
+        r = self.run_("HANG", timeout_s=5)        # time for the child to start on a busy machine
         self.assertEqual(r["state"], "timed_out")
         self.assertLess(time.time() - t, 20)
         self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
@@ -105,13 +105,18 @@ class Shared:
         caller.kill()
         caller.wait()
         time.sleep(3)           # on POSIX the worker outlives its caller and finishes
+        identity = w.attempt_dir(self.root / "runs", "o", 1) / "pid.json"
+        if os.name != "nt":     # it may have ended before its start time was read
+            identity.write_text(json.dumps({**json.loads(identity.read_text()), "born": None}))
         r = w.recover(self.p, self.root / "runs", "o", 1)
         self.assertEqual(r["state"], "unknown" if os.name == "nt" else "succeeded")
         self.assertFalse(alive(int((self.cwd / "child.pid").read_text() or 0)))
+        self.assertFalse(identity.exists(), "a later recovery must not look for this number again")
 
     def test_recovery_leaves_a_reused_pid_alone(self):
         self.run_("ok")
         d = w.attempt_dir(self.root / "runs", "j", 1)
+        self.assertFalse((d / "pid.json").exists())
         (d / "result.json").unlink()
         (d / "events.jsonl").write_text("")      # died before saying anything
         group = {} if os.name == "nt" else {"start_new_session": True}

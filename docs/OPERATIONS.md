@@ -38,7 +38,7 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 - Work rollback: accepted work is an ordinary branch until someone merges it.
 
 ## Dedicated server (prepared, not provisioned)
-The same compose file is the deployment unit. On Linux the runner stops a worker's process group; a background process that starts its own session escapes that (Windows has no such gap). Close it, for example with a cgroup per job, before real workers run there. Before first use:
+The same compose file is the deployment unit. On Linux the runner stops a worker's process group; a background process that starts its own session escapes that (on Windows a job object also holds such processes). Close it, for example with a cgroup per job, before real workers run there. Before first use:
 1. Supported Linux, Docker Engine, SSH keys only, firewall default-deny. No port needs to be public; reach the gateway over SSH forwarding.
 2. Use native Linux, not Docker Desktop: only there does the gateway network have no route out (`test_gateway_has_no_route_out`).
 3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation Codex runs commands as its own Windows sandbox user, but that one user serves every project. Claude Code has no such sandbox on Windows, so the runner refuses it here.

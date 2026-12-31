@@ -438,6 +438,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
                     break
         finally:
             _kill_tree(p, contained)
+            (d / "pid.json").unlink(missing_ok=True)       # its number may now go to an unrelated process
     return _finish(provider, d, state, p.returncode, time.time() - started)
 
 
@@ -482,12 +483,13 @@ def recover(provider, root, job_id, attempt):
         if left or old["born"] and born == old["born"]:
             _kill_group(old["pid"])
             for _ in range(100):
-                if _born(old["pid"]) != old["born"]:
+                if left or _born(old["pid"]) != old["born"]:
                     break
                 time.sleep(0.1)
             else:
                 raise RuntimeError(f"orphaned worker {old['pid']} could not be stopped")
             _await_group_end(old["pid"])
+        (d / "pid.json").unlink()
     return _finish(provider, d, None, None, None)
 
 
