@@ -1,0 +1,59 @@
+{
+ "commit": "7cdeb264383e9600445b1d86a6d5a4304a540ead",
+ "tool": "tokeneconomizer",
+ "source": "https://github.com/microsoft/TokenEconomizer",
+ "model_calls": 0,
+ "loop_guard": {
+  "note": "'changing-numbers' fails with new numbers each time (5 != 7, then 3 != 9); the tool drops digits before comparing",
+  "flagged_at_step_of_36": {
+   "same-failure": 20,
+   "wide": 20,
+   "changing-numbers": 20,
+   "changing-failures": null,
+   "slow-progress": null,
+   "steady": null
+  },
+  "expected_stuck": [
+   "same-failure",
+   "wide"
+  ],
+  "correct": false,
+  "incumbent": "JARVIS has a time limit and a three-review limit; neither looks inside a turn"
+ },
+ "pruning": {
+  "candidates": [
+   "collaboration",
+   "goals",
+   "image_media",
+   "interactive_guidance",
+   "request_user_input",
+   "skills",
+   "web"
+  ],
+  "sessions_reading_skills": {
+   "ever_masked_from_session": {
+    "collaboration": 1,
+    "web": 1,
+    "goals": 2,
+    "interactive_guidance": 2,
+    "image_media": 3,
+    "request_user_input": 3
+   },
+   "protected": [
+    "skills"
+   ]
+  },
+  "sessions_not_reading_skills": {
+   "ever_masked_from_session": {
+    "collaboration": 1,
+    "web": 1,
+    "goals": 2,
+    "interactive_guidance": 2,
+    "request_user_input": 3,
+    "skills": 3,
+    "image_media": 4
+   },
+   "protected": []
+  }
+ }
+}
