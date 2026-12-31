@@ -1,5 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -126,6 +126,20 @@ class CLI(unittest.TestCase):
 ## Lessons
 - [redacted]
 """)
+        self.assertEqual(self.stderr.getvalue(), "")
+
+    def test_strict_cp1252_stdout(self):
+        self.client.return_value.call.side_effect = [
+            {"tasks": [{"id": "a", "status": "ready"}]},
+            {"status": "ready", "title": "Café 工程"},
+            {"knowledge": []},
+        ]
+        output = BytesIO()
+        with TextIOWrapper(output, encoding="cp1252", errors="strict", newline="\n") as stream:
+            with redirect_stdout(stream):
+                self.assertEqual(report.main(["--token-file", str(self.path)]), 0)
+            stream.flush()
+            self.assertEqual(output.getvalue(), b"## In progress\n- Caf\xe9 \\u5de5\\u7a0b (ready)\n")
         self.assertEqual(self.stderr.getvalue(), "")
 
     def test_gateway_failure_after_successful_reads(self):

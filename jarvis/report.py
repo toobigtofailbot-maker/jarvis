@@ -85,7 +85,12 @@ def main(argv=None):
         print("Could not load the project report from the gateway.", file=sys.stderr)
         return 1
 
-    print(report.replace(_text(token), "[redacted]"))
+    output = report.replace(_text(token), "[redacted]")
+    try:
+        print(output)
+    except UnicodeEncodeError:
+        encoding = sys.stdout.encoding
+        print(output.encode(encoding, errors="backslashreplace").decode(encoding))
     return 0
 
 
