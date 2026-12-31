@@ -1,0 +1,409 @@
+{
+ "objective": "t_8109083b",
+ "tasks": [
+  {
+   "id": "t_8109083b",
+   "title": "Tell the owner when the runtime is unhealthy, without crying wolf",
+   "status": "todo",
+   "objective": true,
+   "parents": [
+    "t_013b1709",
+    "t_3bb4df10"
+   ],
+   "children": [],
+   "accepted_head": null,
+   "runs": [],
+   "handoffs": [],
+   "verdicts": []
+  },
+  {
+   "id": "t_3bb4df10",
+   "title": "Implement and independently verify the health evaluator",
+   "status": "done",
+   "objective": false,
+   "parents": [],
+   "children": [
+    "t_013b1709",
+    "t_8109083b"
+   ],
+   "accepted_head": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+   "runs": [
+    {
+     "id": 7,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798689355,
+     "ended_at": 1798689765
+    },
+    {
+     "id": 8,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798689765,
+     "ended_at": 1798689860
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 7,
+     "head": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "maker": "maker-a",
+     "at": 1798689765.0389926,
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "changed": [
+      "jarvis/health.py",
+      "tests/test_health.py"
+     ],
+     "changed_count": 2,
+     "job": "t_3bb4df10-r7"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 8,
+     "head": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798689860.7388265,
+     "tested_head": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2ca44-7c41-7a81-8c1b-5b98189ca09c",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  },
+  {
+   "id": "t_013b1709",
+   "title": "Build the restartable watchdog command using the accepted evaluator",
+   "status": "review",
+   "objective": false,
+   "parents": [
+    "t_3bb4df10"
+   ],
+   "children": [
+    "t_8109083b"
+   ],
+   "accepted_head": null,
+   "runs": [
+    {
+     "id": 9,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798689861,
+     "ended_at": 1798690081
+    },
+    {
+     "id": 10,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798690081,
+     "ended_at": 1798690178
+    },
+    {
+     "id": 11,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798690178,
+     "ended_at": 1798690349
+    },
+    {
+     "id": 12,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798690349,
+     "ended_at": 1798690468
+    },
+    {
+     "id": 13,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798690468,
+     "ended_at": 1798690591
+    },
+    {
+     "id": 14,
+     "profile": "checker",
+     "outcome": "reclaimed",
+     "started_at": 1798690592,
+     "ended_at": 1798690650
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 9,
+     "head": "43b3de0a34b451f2b368f20f3a1f791a46bd1fa7",
+     "maker": "maker-a",
+     "at": 1798690081.354655,
+     "base": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "changed": [
+      "jarvis/watchdog.py",
+      "tests/test_watchdog.py"
+     ],
+     "changed_count": 2,
+     "job": "t_013b1709-r9"
+    },
+    {
+     "run": 11,
+     "head": "21ae9e20b8a903bc5355d539a81f21668bb268eb",
+     "maker": "maker-a",
+     "at": 1798690349.2498446,
+     "base": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "changed": [
+      "jarvis/watchdog.py",
+      "tests/test_watchdog.py"
+     ],
+     "changed_count": 2,
+     "job": "t_013b1709-r11"
+    },
+    {
+     "run": 13,
+     "head": "b6e8a45427866d8eea4541d7cd9c819799a69eca",
+     "maker": "maker-a",
+     "at": 1798690591.5853095,
+     "base": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "changed": [
+      "jarvis/watchdog.py",
+      "tests/test_watchdog.py"
+     ],
+     "changed_count": 2,
+     "job": "t_013b1709-r13"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 10,
+     "head": "43b3de0a34b451f2b368f20f3a1f791a46bd1fa7",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798690178.5997536,
+     "tested_head": "43b3de0a34b451f2b368f20f3a1f791a46bd1fa7",
+     "base": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2ca49-6a5e-7061-90b2-9590950e0492",
+     "findings": 1,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 12,
+     "head": "21ae9e20b8a903bc5355d539a81f21668bb268eb",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798690468.4908686,
+     "tested_head": "21ae9e20b8a903bc5355d539a81f21668bb268eb",
+     "base": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2ca4d-8555-7251-ad9b-46dcef9736ec",
+     "findings": 1,
+     "probe_exit_codes": []
+    }
+   ]
+  }
+ ],
+ "order_violations": [],
+ "jobs": [
+  {
+   "job_id": "t_013b1709-c10",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 39.82,
+   "session_id": "01a2ca49-6a5e-7061-90b2-9590950e0492",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 45577,
+    "input_tokens": 65824,
+    "output_tokens": 708,
+    "reasoning_output_tokens": 86
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_013b1709-c12",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 60.44,
+   "session_id": "01a2ca4d-8555-7251-ad9b-46dcef9736ec",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 55274,
+    "input_tokens": 66468,
+    "output_tokens": 719,
+    "reasoning_output_tokens": 51
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_013b1709-r11",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 167.7,
+   "session_id": "01a2ca4a-0c73-7cf0-a758-9504749303c5",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 590959,
+    "input_tokens": 624192,
+    "output_tokens": 2217,
+    "reasoning_output_tokens": 28
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_013b1709-r13",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 120.27,
+   "session_id": "01a2ca4e-79c7-7f71-8df2-44efa907ab5d",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 278860,
+    "input_tokens": 301917,
+    "output_tokens": 1595,
+    "reasoning_output_tokens": 57
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_013b1709-r9",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 218.2,
+   "session_id": "01a2ca45-3453-7851-bdca-4325ac69af67",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 537558,
+    "input_tokens": 571526,
+    "output_tokens": 4592,
+    "reasoning_output_tokens": 131
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_3bb4df10-c8",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 45.12,
+   "session_id": "01a2ca44-7c41-7a81-8c1b-5b98189ca09c",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 41971,
+    "input_tokens": 58760,
+    "output_tokens": 515,
+    "reasoning_output_tokens": 6
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_3bb4df10-r7",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 402.22,
+   "session_id": "01a2ca3d-906c-7922-9da0-5a9c7e34000c",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 1277565,
+    "input_tokens": 1317839,
+    "output_tokens": 4964,
+    "reasoning_output_tokens": 264
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_8109083b-plan0",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 68.52,
+   "session_id": "01a2ca3c-6dd7-72c2-9266-685513c987a2",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 61365,
+    "input_tokens": 67425,
+    "output_tokens": 1681,
+    "reasoning_output_tokens": 7
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  }
+ ],
+ "usage": {
+  "checker": {
+   "attempts": 3,
+   "succeeded": 3,
+   "seconds": 145,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 142822,
+   "input_tokens": 191052,
+   "output_tokens": 1942,
+   "reasoning_output_tokens": 143,
+   "uncached_input_tokens": 48230
+  },
+  "maker": {
+   "attempts": 4,
+   "succeeded": 4,
+   "seconds": 908,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2684942,
+   "input_tokens": 2815474,
+   "output_tokens": 13368,
+   "reasoning_output_tokens": 480,
+   "uncached_input_tokens": 130532
+  },
+  "planner": {
+   "attempts": 1,
+   "succeeded": 1,
+   "seconds": 69,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 61365,
+   "input_tokens": 67425,
+   "output_tokens": 1681,
+   "reasoning_output_tokens": 7,
+   "uncached_input_tokens": 6060
+  }
+ },
+ "usage_total": {
+  "all": {
+   "attempts": 8,
+   "succeeded": 8,
+   "seconds": 1122,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2889129,
+   "input_tokens": 3073951,
+   "output_tokens": 16991,
+   "reasoning_output_tokens": 630,
+   "uncached_input_tokens": 184822
+  }
+ }
+}
