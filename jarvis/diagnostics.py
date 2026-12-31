@@ -3,7 +3,8 @@ import re
 
 
 _ESCAPES = re.compile(
-    r"(?:\x1b\]|\x9d|\x1b[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:\x07|\x1b\\|\x9c|$)"
+    r"(?:\x1b\]|\x9d).*?(?:\x07|\x1b\\|\x9c|$)"
+    r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:\x1b\\|\x9c|$)"
     r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
     r"|\x1b[ -/]*[0-~]",
     re.DOTALL,
@@ -11,6 +12,8 @@ _ESCAPES = re.compile(
 
 
 def _text(value):
+    # Remove ignored controls without losing escape delimiters or whitespace.
+    value = re.sub(r"[\x00-\x06\x08\x0e-\x1a\x7f]", "", value)
     value = _ESCAPES.sub("", value)
     value = "".join(char for char in value if char.isprintable() or char.isspace())
     value = " ".join(value.split())

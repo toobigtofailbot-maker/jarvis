@@ -112,6 +112,12 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual((step["cause"], step["detail"]), ("step-blocked", clean))
         self.assertEqual(step["attempts"], 1)
 
+    def test_controls_inside_terminal_sequences(self):
+        for title in ("A\x1bPqhidden\x07private\x1b\\B", "A\x1b[3\x001mB"):
+            with self.subTest(title=title):
+                entry, = diagnose({"tasks": [task("o", title=title)]})["objectives"]
+                self.assertEqual(entry["title"], "AB")
+
     def test_redaction_and_length_boundaries(self):
         token = "aB0_" * 7 + "xy-"
         commit = "0123456789abcdef" * 2 + "01234567"
