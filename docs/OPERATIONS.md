@@ -11,6 +11,13 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 6. `python -m jarvis.runner --base <branch> --model <model>`. It first proves that worker commands cannot read the control tokens or write runtime state, and refuses to run otherwise. Exit code 75 means "not now": quota or budget is used up, the CLI is signed out, or Docker or a capability is missing. Fix that and run the same command again. Accepted work is on branch `jarvis/<objective id>`; nothing is merged or pushed.
 7. `python -m jarvis.report` prints what needs you, what is in progress, what was accepted and the latest lessons. `python scripts/usage.py` prints tokens and time by role.
 
+## Skills for workers
+- `config/skills.json` lists what a worker may be offered: digest, roles, trigger. The files are in `.agents/skills` (Codex) and `.claude/skills` (Claude Code), byte-identical. A worker gets at most three names with purposes and opens the files itself.
+- Every job writes `.state/jobs/<job>/skills.json`. `loaded` is true only when a command of that session printed at least 80% of the skill's lines. It does not show that the advice was followed.
+- Change or revoke one: edit the file, set its new digest or `"status": "revoked"` in the registry, and merge. A changed file with an old digest is refused.
+- A checker may ask for up to three probe scripts. They run on the exact commit, without network, and cost one more worker job.
+- `python scripts/evidence.py <task id> <folder>` exports one objective's tasks, runs, verdicts, order, usage and skill receipts, without prompts or transcripts.
+
 ## Recover
 | Symptom | Action |
 |---|---|

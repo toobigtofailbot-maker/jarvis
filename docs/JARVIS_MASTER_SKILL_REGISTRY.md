@@ -1,5 +1,5 @@
 # JARVIS master skill registry
-**Version:** 1.0 candidate baseline • **As of:** 2026-12-30 • **Status:** Ready for review and incorporation after JARVIS-001; not yet committed.
+**Version:** 1.0 candidate baseline • **As of:** 2026-12-30 • **Status:** Baseline as received. Section 8 says what is true now and wins where they differ.
 
 ## 1. Evidence and status
 JARVIS PR [#1](https://github.com/toobigtofailbot-maker/jarvis/pull/1) was open/draft at the read-only snapshot of head `0abcece7aaef4683c33924748b315b6bd3f3197a`. The machine-generated [engineering manifest](https://github.com/toobigtofailbot-maker/jarvis/blob/0abcece7aaef4683c33924748b315b6bd3f3197a/config/engineering_capabilities.json) reports **37 installed skill entries** (1 project-scoped, 36 user-scoped), **1 active runtime tool** (Ruff), **5 deferred tool/pack candidates**. Eight installed entries have matching reported host folder hashes (objective-delivery, six Ponytail skills, security-review); 29 have differing hashes. A difference can be legitimate host adaptation; it is not proof of a defect. No fresh direct filesystem scan or per-skill invocation telemetry was accessible. Reported actual usage of Ruff is an 8/8 seeded-defect fixture compared with 5/8 pyflakes and 1/8 syntax checking; not a general quality or token benchmark. No other skill has an observed JARVIS utilization receipt in this snapshot. This does not imply it was not used. The final return may supersede this exact-head snapshot.
@@ -848,3 +848,24 @@ Recommended schema additions (reuse current field names where possible):
 - Official documentation checked 2026-12-30: https://code.claude.com/docs/en/claude-projects ; https://code.claude.com/docs/en/features-overview ; https://learn.chatgpt.com/docs/build-skills ; https://learn.chatgpt.com/docs/customization/overview ; https://github.com/microsoft/TokenEconomizer ; https://github.com/microsoft/SkillOpt .
 - Unknown original upstream URLs are intentionally marked unknown; missing original skill files and actual final invocation receipts are not reconstructed or fabricated.
 
+## 8. Status after recovery and activation (JARVIS-002)
+All 23 mandatory skills and Ponytail family members were found on the owner's workstation and copied unmodified to `skills/originals/`. Ponytail equals public commits byte for byte. The origin of the WP family is still unknown.
+
+| Obligation | What runs in JARVIS | Evidence level |
+|---|---|---|
+| objective-delivery | itself, loaded by the lead | V |
+| WP Predraft Inspector, WP Readiness Preflight, WP Minimum Test Plan, Spec-Kit tasks | `plan-dependent-steps`, planner | V: file read in a real planner job |
+| Spec-Kit specify, plan | the objective's event body holds outcome, contract and acceptance; originals not run | equivalent by document, no skill load |
+| Ponytail | original, maker | V |
+| Systematic Debugging, Post-Patch Validation | `repair-root-cause`, maker after feedback | V |
+| Verification Before Completion, Canonical Evidence Audit, WP One-Shot Review, PR Evidence Reconcile | `review-exact-head`, checker, together with the runner's own test, lint and head checks | V |
+| Ponytail Review | original, checker | V |
+| Runtime Authority Boundary Review | `review-boundaries`, checker, when the task mentions untrusted text, secrets or permissions | V |
+| ICM | small root files, detail opened on demand; the original aims at building new workspaces | equivalent by structure |
+| Session Handoff Compact, MIRROR, ADOPT LOOP 2.1-R | `docs/STATE.md`, `docs/MIRROR.md`, `docs/ADOPT_LOOP_2_1_R.md` | equivalent by document |
+| Prompt Optimizer, code-simplifier, Doc Coauthoring | recovered or available, not used: no measured need, and Ponytail Review covers simplification | skipped |
+| Ponytail audit, debt, gain, help | recovered, not used | skipped: only for tasks that ask for them |
+
+Why equivalents for WP: the originals call scripts and paths of the trading repositories. Running them here would mean reading those projects, which stay isolated.
+
+V means that a real worker's command printed the skill's text (`evidence/jarvis-002/*/skill-receipts.json`). It is not proof of benefit. A means a shown effect on an accepted result; no skill is claimed at A yet.

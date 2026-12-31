@@ -39,7 +39,7 @@ class Base(unittest.TestCase):
                str(self.principals), "--port", str(self.port)] if not crash else \
               [sys.executable, str(HERE / "crash_gateway.py"), crash, str(self.state), str(self.principals), str(self.port)]
         self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL)
-        for _ in range(200):
+        for _ in range(1200):       # a busy host took more than 10 s once; a gateway that died is noticed at once
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/healthz", timeout=1) as r:
                     return json.load(r)
