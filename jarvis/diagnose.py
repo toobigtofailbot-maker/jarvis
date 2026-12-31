@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        snapshot = json.loads(args.file.read_bytes(), parse_constant=_reject_constant)
+        snapshot = json.loads(args.file.read_text(encoding="utf-8"), parse_constant=_reject_constant)
         result = diagnose(snapshot)
     except (OSError, ValueError, RecursionError, AttributeError, TypeError, KeyError):
         print("Could not read a valid JSON snapshot.", file=sys.stderr)

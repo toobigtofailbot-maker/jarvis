@@ -66,10 +66,14 @@ class DiagnoseCommand(unittest.TestCase):
 
     def test_errors(self):
         invalid = json.dumps({"tasks": [task("a")], "rejected_plans": None})
-        for content in (None, "{", "{}", '{"tasks": {}}', '{"tasks":[NaN]}', invalid, "directory"):
+        malformed_utf8 = b'{"tasks": [], "extra": "\xed\xa0\x80"}'
+        for content in (None, "{", "{}", '{"tasks": {}}', '{"tasks":[NaN]}', invalid,
+                        malformed_utf8, "directory"):
             if content == "directory":
                 self.file.unlink()
                 self.file.mkdir()
+            elif isinstance(content, bytes):
+                self.file.write_bytes(content)
             elif content is not None:
                 self.file.write_text(content, encoding="utf-8")
             for options in ((), ("--json",)):
