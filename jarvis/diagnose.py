@@ -22,13 +22,18 @@ def render(objectives, unreadable):
     return "\n".join(lines) or "Nothing is stuck."
 
 
+def _reject_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path, metavar="FILE")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
-        result = diagnose(json.loads(args.file.read_bytes()))
+        snapshot = json.loads(args.file.read_bytes(), parse_constant=_reject_constant)
+        result = diagnose(snapshot)
     except (OSError, ValueError, RecursionError, AttributeError, TypeError, KeyError):
         print("Could not read a valid JSON snapshot.", file=sys.stderr)
         return 2

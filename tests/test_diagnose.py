@@ -66,7 +66,7 @@ class DiagnoseCommand(unittest.TestCase):
 
     def test_errors(self):
         invalid = json.dumps({"tasks": [task("a")], "rejected_plans": None})
-        for content in (None, "{", "{}", '{"tasks": {}}', invalid, "directory"):
+        for content in (None, "{", "{}", '{"tasks": {}}', '{"tasks":[NaN]}', invalid, "directory"):
             if content == "directory":
                 self.file.unlink()
                 self.file.mkdir()
