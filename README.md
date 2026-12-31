@@ -9,3 +9,5 @@ An objective goes in; JARVIS plans it, a worker builds it in its own worktree, f
 - What has been shown and what has not: [docs/VERIFICATION_LEDGER.md](docs/VERIFICATION_LEDGER.md)
 
 Test: `python scripts/verify.py` (needs Docker and Python 3.14). Not deployed to production.
+
+Third-party skill files keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
