@@ -9,6 +9,7 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 4. Set the day's cap on worker invocations (UTC date): `POST /v1/budget {"period": "YYYY-MM-DD", "cap": N}` with the operator token. Without a cap, no worker runs.
 5. Submit: `POST /v1/events {"source", "event", "payload": {"title", "body", "objective": true}}` with the ingress token.
 6. `python -m jarvis.runner --base <branch> --model <model>`. It first proves that worker commands cannot read the control tokens or write runtime state, and refuses to run otherwise. Exit code 75 means "not now": quota or budget is used up, the CLI is signed out, or Docker or a capability is missing. Fix that and run the same command again. Accepted work is on branch `jarvis/<objective id>`; nothing is merged or pushed.
+7. `python -m jarvis.report` prints what needs you, what is in progress, what was accepted and the latest lessons. `python scripts/usage.py` prints tokens and time by role.
 
 ## Recover
 | Symptom | Action |

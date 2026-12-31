@@ -9,6 +9,17 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | M4 engineering/self-build pilot | matched objective trials, autonomous planning and self-development routine | B13–15, B18, B19, B25 | objective accepted independently, quotas measured, fewer owner interventions |
 | M5 isolated VPS operation | dedicated instance, backup & restore, metrics, safe connectors | B04, B09, B10, B12, B22, B26 | 24h realistic soak, real recovery, per-project identity, provider failure |
 | M6 production scoped projects | one personal research project, then content/business/trading oversight only inside separate authorized scope | all relevant live gates | operational acceptance and ongoing monitor |
+## Status, 2026-12-30
+| Milestone | Status | Left |
+|---|---|---|
+| M0 foundation | completed and verified | |
+| M1 guarded native runtime | verified in containers, locally and on hosted Linux | Per-project isolation of real workers (B05), native fairness between projects (B17) |
+| M2 objective runner | partial: works with real Codex workers | Claude Code worker, branch protection |
+| M3 capability system | partial: adopt, admit, revoke and restore work, one tool adopted and used | Search accuracy, sharing between projects, token savings |
+| M4 self-build pilot | partial: one real objective accepted after one repair | Larger objectives, comparison with a baseline |
+| M5 isolated server | blocked by external prerequisite: a dedicated server | All of it |
+| M6 production projects | not started | Follows M5 |
+
 ## B01–B26 acceptance mapping
 | ID | Milestone | Acceptance / evidence |
 |---|---|---|
@@ -38,4 +49,4 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | B24 | M3 | actual prompt tokens and schema recall deferred vs eager with model/latency held constant |
 | B25 | M4 | matched baseline vs hierarchy with equal budget/acceptance/rework/quality/wall time |
 | B26 | M3/M5 | rotate token, disable/revoke, changed digest deny, cancel/resume/restore audit and budget |
-Prior results not overwritten. Current local control exercises subset of B01, B07, B21, B26 and scoped rows B05 but not OS identities; no B fully closed. M0 readiness yes; local isolated test yes; remote controlled integration not yet; production no.
+Status of each row is in [VERIFICATION_LEDGER.md](VERIFICATION_LEDGER.md).

@@ -36,4 +36,4 @@ Each review was done by a separate agent with a fresh context, on an exact commi
 | N8 Containers outlived a killed runner | Time limit inside the container, CPU limit |
 
 ## Not covered by any review
-Native Linux behaviour, and a second attempt inside a worktree whose `.codex/` folder an earlier attempt altered (Codex appears to protect that folder itself).
+A second attempt inside a worktree whose `.codex/` folder an earlier attempt altered (Codex appears to protect that folder itself).
