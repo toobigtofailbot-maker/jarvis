@@ -65,9 +65,17 @@ def _lines(text):
     return {s for s in (" ".join(x.split()) for x in text.splitlines()) if len(s) > 3}
 
 
+def _printed(text):
+    """Lines as printed, and again without the line numbers that `cat -n` or `rg -n` add."""
+    return _lines(text) | _lines(re.sub(r"(?m)^\s*\d+[\s:]", "", text))
+
+
 def receipt(role, provider, job, chosen, skipped, outputs):
-    """`loaded` means that a tool call returned the skill's text. What the worker claims does not count."""
-    seen = set().union(*map(_lines, outputs)) if outputs else set()
+    """`loaded` means that a command printed the skill's text. What the worker claims does not count.
+
+    It can miss a load, for example when the command also failed. It does not show that the advice was followed.
+    """
+    seen = set().union(*map(_printed, outputs))
     rows = []
     for r in chosen:
         want = _lines(r["text"])
@@ -81,7 +89,7 @@ def check(r, rows):
     missing = [k for k in ("role", "provider", "job", "selected", "skipped") if k not in r]
     if missing:
         return [f"missing {missing}"]
-    known, problems = {x["id"]: x for x in rows}, []
+    known, problems = {x["id"]: x for x in rows}, [f"not recorded: {r['error']}"] if "error" in r else []
     for s in r["selected"]:
         k = known.get(s["id"])
         if not k:

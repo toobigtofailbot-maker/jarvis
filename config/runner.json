@@ -29,6 +29,7 @@
     "jarvis/worker.py",
     "jarvis/capability.py",
     "jarvis/report.py",
+    "jarvis/skills.py",
     "docs/AUTHORIZATION.md"
   ],
   "protected_names": [
@@ -42,7 +43,8 @@
     ".gitignore",
     ".gitleaksignore",
     ".gitleaks.toml",
-    ".mcp.json"
+    ".mcp.json",
+    ".ignore"
   ],
   "max_rounds": 3,
   "timeout_s": 1500,

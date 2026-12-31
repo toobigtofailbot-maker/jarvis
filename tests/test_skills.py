@@ -89,6 +89,11 @@ class Receipts(Base):
         r = skills.receipt("maker", "codex", "j", chosen, skipped, ["a line the worker prints"])
         self.assertFalse(r["selected"][0]["loaded"])
 
+    def test_line_numbers_do_not_hide_a_load(self):
+        for form in ("{:6}\t{}", "{}:{}", "{} {}"):
+            text = "\n".join(form.format(i, x) for i, x in enumerate(BODY.format("lean").splitlines(), 1))
+            self.assertTrue(self.receipt(text)["selected"][0]["loaded"], form)
+
     def test_text_may_arrive_in_pieces(self):
         body = BODY.format("lean").splitlines(True)
         self.assertTrue(self.receipt("".join(body[:5]), "".join(body[5:]))["selected"][0]["loaded"])
@@ -116,7 +121,7 @@ class ToolOutputs(unittest.TestCase):
     def test_codex_counts_only_successful_commands(self):
         def item(code, text):
             return {"type": "item.completed", "item": {"type": "command_execution", "exit_code": code, "aggregated_output": text}}
-        events = [item(0, "yes"), item(1, "failed"), {"type": "item.completed", "item": {"type": "agent_message", "text": "claimed"}}]
+        events = [item(0, "yes"), item(1, "failed"), item(0, "x" * 10_001), item(0, ["not text"]), item(0, None), {"type": "item.completed", "item": {"type": "agent_message", "text": "claimed"}}]
         self.assertEqual(list(worker.Codex.outputs(events)), ["yes"])
 
     def test_claude_counts_only_tool_results(self):
@@ -140,11 +145,13 @@ class Shipped(unittest.TestCase):
                 for host in (".agents", ".claude"):
                     self.assertEqual(tree_digest(skills.ROOT / host / "skills" / r["id"]), r["digest"], (host, r["id"]))
 
-    def test_recorded_receipts_are_genuine(self):
-        rows = skills.load()
+    def test_recorded_receipts_match_the_registry_they_were_made_with(self):
         for f in sorted((skills.ROOT / "evidence").rglob("skill-receipts.json")):
-            for r in json.loads(f.read_text(encoding="utf-8")):
-                self.assertEqual([p for p in skills.check(r, rows) if "not loaded" not in p], [], f)
+            got = json.loads(f.read_text(encoding="utf-8"))
+            self.assertTrue(got["receipts"], f)
+            for r in got["receipts"]:
+                self.assertEqual(skills.check(r, got["registry"]), r["problems"], f)
+                self.assertEqual([p for p in r["problems"] if "not loaded" not in p], [], f)
 
 
 if __name__ == "__main__":

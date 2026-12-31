@@ -87,6 +87,11 @@ class Provider:
         raise IsolationUnavailable(f"{self.name} runs its tools as the current user, who can read {secrets[0]}; "
                                    "run it under a separate OS user or container")
 
+    @staticmethod
+    def plain(prompt):
+        """The prompt without anything the CLI itself would act on."""
+        return prompt
+
     def version(self):
         return self._query("--version").stdout.strip()
 
@@ -134,6 +139,7 @@ class Codex(Provider):
     def argv(self, job, run_dir):
         cmd = [*self.exe, "exec"]
         opts = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
+                "-c", "skills.include_instructions=false",      # the runner names the skills that fit, not the CLI
                 "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
                 "--effort", job.effort, "--web-search", "disabled",
                 "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
@@ -148,12 +154,19 @@ class Codex(Provider):
         return cmd + (["resume", *opts, job.session_id, "-"] if job.session_id else ["--no-subagents", *opts, "-"])
 
     @staticmethod
+    def plain(prompt):
+        """Codex pastes in any skill of the owner that a prompt names as $skill, so break the mention. $HOME stays."""
+        return re.sub(r"\$(?![A-Z0-9_]+\b)(?=\w)", "$ ", prompt)
+
+    @staticmethod
     def outputs(events):
-        """Text that commands really returned to the model."""
+        """What commands printed. Codex shows the model only part of a long output, so long ones do not count."""
         for e in events:
             item = e.get("item") or {}
             if e.get("type") == "item.completed" and item.get("type") == "command_execution" and item.get("exit_code") == 0:
-                yield item.get("aggregated_output") or ""
+                text = item.get("aggregated_output")
+                if isinstance(text, str) and len(text) <= 10_000:
+                    yield text
 
     def parse(self, events):
         r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
@@ -319,7 +332,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     fresh.mkdir(parents=True)
     _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
                                    "version": provider.version()})
-    (fresh / "prompt.txt").write_text(job.prompt, encoding="utf-8")
+    (fresh / "prompt.txt").write_text(provider.plain(job.prompt), encoding="utf-8")
     fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}

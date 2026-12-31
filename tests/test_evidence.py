@@ -1,5 +1,5 @@
 """The evidence export: totals that include failures, dependency order, and nothing private."""
-import pathlib, sys, unittest
+import json, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 import evidence, usage
@@ -27,6 +27,21 @@ class Usage(unittest.TestCase):
         self.assertEqual(list(usage.summarise([job("t_1-c3p", input_tokens=1)])), ["checker"])
 
 
+    def test_a_resumed_codex_session_reports_running_totals(self):
+        first, second = job("t_1-c3", input_tokens=200, cached_input_tokens=50), job("t_1-c3p", input_tokens=300, cached_input_tokens=140)
+        first["session_id"] = second["session_id"] = "same"
+        got = usage.summarise([first, second])["checker"]
+        self.assertEqual((got["input_tokens"], got["cached_input_tokens"], got["uncached_input_tokens"]), (300, 140, 160))
+
+    def test_an_interrupted_attempt_is_counted_as_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp) / "jobs/t_1-r1/a1"
+            d.mkdir(parents=True)
+            (d / "job.json").write_text(json.dumps({"job_id": "t_1-r1", "attempt": 1, "provider": "codex", "version": "v", "effort": "low", "model": None}))
+            got = usage.summarise(usage.load(pathlib.Path(tmp)))["maker"]
+            self.assertEqual((got["attempts"], got["unknown"], got["usage_unknown"]), (1, 1, 1))
+
+
 class Order(unittest.TestCase):
     def test_a_step_that_ran_before_its_parent_was_accepted_is_reported(self):
         early = {"a": task("a", end=10), "b": task("b", ["a"], start=9)}
@@ -38,7 +53,29 @@ class Order(unittest.TestCase):
         self.assertTrue(evidence.disorder({"a": task("a", outcome="blocked"), "b": task("b", ["a"], start=99)}))
 
 
+class Api:
+    """A gateway whose every free text is hostile."""
+    def call(self, path):
+        bad = "Tests fail: C:\\Users\\owner\\.state token LEAK"
+        if path.endswith("records"):
+            return {"handoffs": [{"run": 1, "head": "b" * 40, "maker": "maker-a", "at": 1, "evidence": {"base": "c" * 40, "changed": ["x.py"], "changed_count": 1,
+                                  "job": "t_1-r1", "usage": None, "note": bad}}],
+                    "verdicts": [{"run": 2, "head": "b" * 40, "verdict": "changes", "checker": "checker-a", "at": 2, "receipt": {
+                        "tests_passed": True, "test_log": bad, "findings": [{"path": bad, "problem": bad, "severity": bad, "line": 1}],
+                        "probes": [{"name": bad, "exit_code": 1, "output": bad}], "surprise": bad}}]}
+        return {**task("t_1"), "objective": True, "body": bad, "result": bad, "runs": [{"id": 1, "outcome": "blocked", "summary": bad, "started_at": 1, "ended_at": 2}]}
+
+
 class Export(unittest.TestCase):
+    def test_no_free_text_reaches_the_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record, _ = evidence.collect(Api(), pathlib.Path(tmp), "t_1")
+        got = json.dumps(record)
+        self.assertNotIn("LEAK", got)
+        self.assertNotIn("owner", got)
+        v = record["tasks"][0]["verdicts"][0]
+        self.assertEqual((v["findings"], v["probe_exit_codes"], v["tests_passed"]), (1, [1], True))
+
     def test_worker_text_and_local_paths_stay_out(self):
         got = str(evidence.job_row(job("t_1-r1", input_tokens=1)))
         self.assertIn("s-t_1-r1", got)

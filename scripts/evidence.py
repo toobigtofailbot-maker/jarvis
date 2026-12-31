@@ -1,14 +1,19 @@
 """Export one objective's record: python scripts/evidence.py <task id> <output folder> [--state DIR] [--url URL]
 
-Writes objective.json (native tasks, runs, verdicts, order, usage) and skill-receipts.json. Prompts, worker
-prose, transcripts, credentials and local paths are left out.
+Writes objective.json (native tasks, runs, verdicts, order, usage) and skill-receipts.json. Only the fields named here
+are exported. Apart from task titles and changed file names, no text written by a worker or a tool is among them.
 """
 import argparse, json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from jarvis.client import Client
-from usage import summarise
+from jarvis import skills
+from usage import load, spent, summarise
+
+RUN = ("id", "profile", "outcome", "started_at", "ended_at")
+HANDOFF = ("base", "changed", "changed_count", "job")
+RECEIPT = ("tested_head", "base", "tests_passed", "lint_passed", "original_tests_pass", "altered_existing_tests", "reviewer", "session", "probes_not_run")
 
 
 def owner(job_id):
@@ -42,18 +47,20 @@ def collect(api, state, root):
         if tid not in tasks:
             tasks[tid] = api.call(f"tasks/{tid}")
             todo += tasks[tid]["parents"]
-    results = [r for f in sorted((state / "jobs").glob("*/a*/result.json"))
-               if owner((r := json.loads(f.read_text(encoding="utf-8")))["job_id"]) in tasks]
+    results = [r for r in load(state) if owner(r["job_id"]) in tasks]
+    registry = [{k: r[k] for k in ("id", "version", "digest", "status", "roles")} for r in skills.load()]
     receipts = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((state / "jobs").glob("*/skills.json")) if owner(f.parent.name) in tasks]
+    receipts = {"registry": registry, "receipts": [{**r, "problems": skills.check(r, registry)} for r in receipts]}
     rows = []
     for t in tasks.values():
         rec = api.call(f"tasks/{t['id']}/records")
-        for v in rec["verdicts"]:
-            v["receipt"] = {k: x for k, x in v["receipt"].items() if k not in ("test_log", "skills")}
-        for h in rec["handoffs"]:
-            h["evidence"].pop("skills", None)
-        rows.append({**{k: t[k] for k in ("id", "title", "body", "status", "objective", "parents", "children", "accepted_head", "runs")}, **rec})
-    return {"objective": root, "tasks": rows, "order_violations": disorder(tasks), "jobs": [job_row(r) for r in results],
+        rows.append({**{k: t[k] for k in ("id", "title", "status", "objective", "parents", "children", "accepted_head")},
+                     "runs": [{k: r.get(k) for k in RUN} for r in t["runs"]],
+                     "handoffs": [{**{k: h[k] for k in ("run", "head", "maker", "at")}, **{k: h["evidence"].get(k) for k in HANDOFF}} for h in rec["handoffs"]],
+                     "verdicts": [{**{k: v[k] for k in ("run", "head", "verdict", "checker", "at")},
+                                   **{k: v["receipt"][k] for k in RECEIPT if k in v["receipt"]}, "findings": len(v["receipt"].get("findings", [])),
+                                   "probe_exit_codes": [p["exit_code"] for p in v["receipt"].get("probes", [])]} for v in rec["verdicts"]]})
+    return {"objective": root, "tasks": rows, "order_violations": disorder(tasks), "jobs": [job_row(r) for r in spent(results)],
             "usage": summarise(results), "usage_total": summarise(results, by_role=False)}, receipts
 
 
@@ -69,7 +76,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     for name, data in (("objective.json", record), ("skill-receipts.json", receipts)):
         (a.out / name).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(record['tasks'])} tasks, {len(record['jobs'])} jobs, {len(receipts)} receipts, order violations: {record['order_violations']}")
+    print(f"{len(record['tasks'])} tasks, {len(record['jobs'])} jobs, {len(receipts['receipts'])} receipts, order violations: {record['order_violations']}")
 
 
 if __name__ == "__main__":

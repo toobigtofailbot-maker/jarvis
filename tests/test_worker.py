@@ -173,6 +173,59 @@ class ProtectedPaths(unittest.TestCase):
             self.assertFalse(r.banned(path), path)
 
 
+class TrustedCode(unittest.TestCase):
+    def test_everything_the_runner_imports_is_protected(self):
+        code = "import sys, jarvis.runner, jarvis.report; print(*[m for m in sys.modules if m.startswith('jarvis')])"
+        r = runner.Runner.__new__(runner.Runner)
+        r.config = json.loads((runner.ROOT / "config/runner.json").read_text(encoding="utf-8"))
+        for m in subprocess.run([sys.executable, "-c", code], cwd=runner.ROOT, capture_output=True, text=True, check=True).stdout.split():
+            path = m.replace(".", "/") + (".py" if "." in m else "/__init__.py")
+            self.assertTrue(r.banned(path), path)
+        self.assertTrue(r.banned(".ignore"))        # it could hide files from the checker's search
+
+
+class SkillsOfTheHost(unittest.TestCase):
+    """Codex would otherwise list every skill of the owner, and paste in any that a task names with a dollar sign."""
+    def test_codex_is_told_not_to_list_them(self):
+        argv = w.Codex(["codex"]).argv(w.Job("j", "p", "."), pathlib.Path("."))
+        self.assertIn("skills.include_instructions=false", argv)
+
+    def test_a_mention_in_untrusted_text_is_not_a_mention_any_more(self):
+        got = w.Codex.plain("use $skill-installer, [$x](y), $Mixed-Case; keep $HOME, $5 and US$ 3")
+        self.assertEqual(got, "use $ skill-installer, [$ x](y), $ Mixed-Case; keep $HOME, $5 and US$ 3")
+
+    def test_the_cli_receives_the_plain_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            w.run(w.Codex([sys.executable, FAKE, "codex"]), w.Job("j", "go $imagegen", tmp), pathlib.Path(tmp) / "runs")
+            self.assertEqual((pathlib.Path(tmp) / "runs/j/a1/prompt.txt").read_text(encoding="utf-8"), "go $ imagegen")
+
+
+class ReceiptsNeverDecide(unittest.TestCase):
+    def test_a_failing_receipt_is_recorded_and_the_work_goes_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.maker = r.checker = w.Codex(["codex"])
+            (r.jobs / "j").mkdir()
+            with mock.patch.object(runner.skills, "receipt", side_effect=AttributeError("odd output")):
+                got = r.equip("maker", "", pathlib.Path(tmp))[1]("s", "j")
+            self.assertIn("AttributeError", got["error"])
+
+    def test_only_the_session_that_succeeded_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.maker = r.checker = w.Codex(["codex"])
+            for job, attempt, session in (("j", "a1", "dead"), ("j", "a2", "live"), ("jp", "a1", "live")):
+                (r.jobs / job / attempt).mkdir(parents=True)
+                (r.jobs / job / attempt / "events.jsonl").write_text("\n".join(json.dumps(e) for e in (
+                    {"type": "thread.started", "thread_id": session},
+                    {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0, "aggregated_output": job + attempt}})))
+            with mock.patch.object(runner.skills, "receipt", return_value={"selected": [], "skipped": []}) as seen:
+                r.equip("checker", "", pathlib.Path(tmp))[1]("live", "j", "jp")
+            self.assertEqual(seen.call_args.args[-1], ["ja2", "jpa1"])
+
+
 class HostProblems(unittest.TestCase):
     def test_cpu_limit_is_never_unlimited(self):
         self.addCleanup(capability.cpus.cache_clear)
