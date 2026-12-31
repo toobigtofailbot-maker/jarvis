@@ -22,6 +22,7 @@ SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
     # name, then optionally a closing quote or bracket and a type annotation, then a quoted or a long bare value
     ("secret assignment", r"(?i)(password|passwd|passphrase|pwd|_pass(?![a-z])|secret|token|credential|api[_-]?key|(access|encryption|private|signing|auth|client)[_-]?key)"
                           r"[A-Za-z0-9_]*[\"']?\]?(\s*:\s*[A-Za-z_][\w\[\]|. ]*?)?\s*[=:]\s*([\"'][^\"'\n]{4,}[\"']|[^\s\"']{6,})"),
+    ("secret default", r"(?i)(getenv|environ\.get)\(\s*[\"'][^\"']*(key|token|secret|passw|pwd)[^\"']*[\"']\s*,\s*[\"'][^\"'\n]{4,}"),
     ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]*:[^/\s@]+@"),
     ("long opaque string", r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}"),
     ("email address", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
@@ -39,9 +40,12 @@ def dotenv():
     """The ignored .env beside this checkout, if there is one."""
     try:
         lines = (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines()
-    except (OSError, UnicodeError):
+    except FileNotFoundError:
         return {}
-    return {k.strip(): v.strip().strip("\"'") for k, sep, v in (x.partition("=") for x in lines) if sep and not k.lstrip().startswith("#")}
+    except (OSError, UnicodeError):     # unread values could not be refused, so nothing is sent
+        raise Denied(".env exists but cannot be read as UTF-8") from None
+    pairs = (x.partition("=") for x in lines)
+    return {k.strip(): re.split(r"\s+#", v.strip())[0].strip("\"'") for k, sep, v in pairs if sep and not k.lstrip().startswith("#")}
 
 
 def router_key():

@@ -82,14 +82,17 @@ class Gate(unittest.TestCase):
         self.assertEqual(d.report()["sent"], 2)
 
     def test_values_held_on_this_host_never_leave(self):
-        d = self.admitted()
+        self.admitted()
         with tempfile.TemporaryDirectory() as root:
-            (pathlib.Path(root) / ".env").write_text("# note\nSOMETHING=plain words here\n", encoding="utf-8")
+            (pathlib.Path(root) / ".env").write_text("# note\nSOMETHING=plain words here  # why\n", encoding="utf-8")
             with mock.patch.object(delegate, "ROOT", pathlib.Path(root)):
                 with mock.patch.dict(os.environ, {"MY_TOKEN": "quiet-badger-7"}):
                     for text in ("see plain words here", "the value quiet-badger-7 works", "key test-router-key"):
                         with self.subTest(text=text), self.assertRaisesRegex(Denied, "held on this host"):
                             delegate.screen(text, 100)
+                (pathlib.Path(root) / ".env").write_text("A=b", encoding="utf-16")
+                with self.assertRaisesRegex(Denied, "cannot be read"):
+                    delegate.screen("harmless", 100)
         self.assertEqual(self.router.seen, [])
 
     def test_key_comes_from_the_ignored_env_file_when_unset(self):
@@ -117,7 +120,7 @@ class Gate(unittest.TestCase):
                      "/root/.ssh/config", "the Polymarket strategy", 'password: str = "Tr0ub4dor&3xyz"', 'api_key: str = "Zx9Kq2Lm8Pw4"',
                      'os.environ["API_KEY"] = "Zx9Kq2Lm8Pw4"', "DB_PASS=Zx9Kq2Lm8", "PWD=Zx9Kq2Lm8", "SIGNING_KEY=Zx9Kq2Lm8",
                      'password = "correct horse battery"', "redis://:Zx9Kq2Lm8@localhost", "curl -u admin:Zx9Kq2Lm8Pw4",
-                     "glpat-" + "a1B2" * 5, "C:\\\\Users\\\\name\\\\notes", "write down the seed phrase", "bad \udcff byte"):
+                     "glpat-" + "a1B2" * 5, 'os.getenv("API_KEY", "Zx9Kq2Lm8Pw4")', "C:\\\\Users\\\\name\\\\notes", "write down the seed phrase", "bad \udcff byte"):
             with self.subTest(text=text[:30]), self.assertRaises(Denied):
                 d.ask(text, shareable=True)
         self.assertEqual(self.router.seen, [])
