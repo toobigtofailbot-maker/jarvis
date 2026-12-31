@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, tempfile, threading, time
+import json, os, re, shutil, signal, subprocess, tempfile, time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -110,27 +110,29 @@ class Codex(Provider):
         return "chatgpt-subscription"
 
     def quota(self, timeout_s=20):
-        """Codex's own account report. `included` turns False when more use would have to be paid for."""
+        """Codex's own account report, or None. `included` turns False when more use would have to be paid for."""
         ask = ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "jarvis", "version": "0"}}},
                {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"})
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd:
-            p = subprocess.Popen([*self.exe, "app-server"], cwd=cwd, env=worker_env(), stdin=subprocess.PIPE,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
-            stop = threading.Timer(timeout_s, p.kill)
-            stop.start()
-            try:
-                p.stdin.write("".join(json.dumps(m) + "\n" for m in ask))
-                p.stdin.flush()
-                r = next((m["result"] for m in _parse(p.stdout) if m.get("id") == 2), None)
-                full = [x for x in (r["rateLimits"].get("primary"), r["rateLimits"].get("secondary")) if x]
-                top = max(full, key=lambda x: x["usedPercent"], default={})
-                return {"percent": top.get("usedPercent"), "resets_at": top.get("resetsAt"), "included": r.get("ordinaryUsageAllowed")}
-            except (OSError, KeyError, TypeError):
-                return None
+        p = contained = None
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd, open(Path(cwd) / "out", "wb") as out:
+            try:        # to a file, because a child that keeps a pipe open would hold us up
+                p = subprocess.Popen([*self.exe, "app-server"], cwd=cwd, env=worker_env(), stdin=subprocess.PIPE, stdout=out,
+                                     stderr=subprocess.DEVNULL, bufsize=0, **_group())
+                contained = _contain(p)
+                p.stdin.write("".join(json.dumps(m) + "\n" for m in ask).encode())
+                deadline = time.monotonic() + timeout_s
+                while time.monotonic() < deadline and os.path.getsize(out.name) < 1_000_000:
+                    over = p.poll() is not None
+                    r = next((e for e in _events(Path(out.name)) if e.get("id") == 2), None)
+                    if r or over:
+                        return _quota(r["result"])
+                    time.sleep(0.1)
+            except (OSError, LookupError, TypeError, AttributeError, RecursionError):
+                pass            # no answer, or not one we understand
             finally:
-                stop.cancel()
-                p.kill()
-                p.communicate()
+                if p:
+                    _kill_tree(p, contained)
+                    p.stdin.close()
 
     def check_isolation(self, secrets, no_write):
         nt = os.name == "nt"
@@ -280,6 +282,20 @@ def _parse(lines):
             yield e
 
 
+def _quota(r):
+    def number(x, top):
+        return x if type(x) is int and 0 <= x <= top else None
+    windows = [x for x in map(r["rateLimits"].get, ("primary", "secondary")) if isinstance(x, dict)]
+    known = [(number(x.get("usedPercent"), 1000), number(x.get("resetsAt"), 10**10)) for x in windows]
+    percent, resets_at = max((k for k in known if k[0] is not None), key=lambda k: k[0], default=(None, None))
+    included = r.get("ordinaryUsageAllowed")
+    return {"percent": percent, "resets_at": resets_at, "included": included if isinstance(included, bool) else None}
+
+
+def _group():
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+
+
 def _events(path):
     if not path.exists():
         return []
@@ -364,9 +380,8 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     (fresh / "prompt.txt").write_text(provider.plain(job.prompt), encoding="utf-8")
     fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
-    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
-        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **group)
+        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **_group())
         contained = None
         try:
             contained = _contain(p)

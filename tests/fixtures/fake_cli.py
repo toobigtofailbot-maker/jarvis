@@ -7,14 +7,21 @@ if args == ["--version"]:
 elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")
 elif args == ["app-server"]:
+    if "stuck" in style or "child" in style:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        pathlib.Path(style.split("@")[1]).write_text(str(child.pid))
     if "stuck" in style:
         time.sleep(60)
+    if "gone" in style:
+        sys.exit(1)
+    while "flood" in style:
+        sys.stdout.write("x" * 65536)
     for line in sys.stdin:
         if json.loads(line).get("id") == 2:
             print('{"method": "configWarning", "params": {}}\nnot json')
             reply = {"error": {"code": -32600, "message": "authentication required"}} if "silent" in style else {"result": {
                 "ordinaryUsageAllowed": "spent" not in style, "rateLimits": {
-                    "primary": {"usedPercent": 31, "resetsAt": 1798700000}, "secondary": {"usedPercent": 96, "resetsAt": 1798790000}}}}
+                    "primary": 7 if "odd" in style else {"usedPercent": 31, "resetsAt": 1798700000}, "secondary": {"usedPercent": "96" if "odd" in style else 96, "resetsAt": 10**18 if "far" in style else 1798790000}}}}
             print(json.dumps({"id": 2, **reply}), flush=True)
             break
     time.sleep(60)      # the real one stays up until it is stopped

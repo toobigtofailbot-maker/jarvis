@@ -65,7 +65,11 @@ NOT_READY = (worker.AuthUnavailable, worker.IsolationUnavailable, Denied, Sandbo
 
 
 class Paused(RuntimeError):
-    """Nothing is wrong with the task; the provider or the budget is exhausted for now."""
+    """Nothing is wrong with the task; the provider is exhausted for now."""
+
+
+class Spent(RuntimeError):
+    """This objective used its own job budget. Others may go on."""
 
 
 class ClaimLost(RuntimeError):
@@ -96,6 +100,7 @@ class Runner:
         self.heartbeat_s, self.name = heartbeat_s, name
         self.jobs = self.state / "jobs"
         self._planned = set()
+        self._admitted = set()      # jobs cleared by this runner
         self._lock = self._exclusive()
 
     def _exclusive(self):
@@ -149,15 +154,19 @@ class Runner:
             return r
         return skills.prompt(chosen), receipt
 
-    def refusal(self, client, provider, objective, job):
-        """Why this job may not start now, or None. Reserves it when it may."""
+    def admit(self, client, provider, objective, job):
+        """Reserve this job, or say why it may not start now."""
+        if job in self._admitted:
+            return
         q = provider.quota()
         self.log("quota", job=job, **(q or {"percent": None}))
         if q and (q["included"] is False or (q["percent"] or 0) >= self.config["pause_at_percent"]):
             until = time.strftime("; resets %Y-%m-%d %H:%M UTC", time.gmtime(q["resets_at"])) if q["resets_at"] else ""
-            return f"{q['percent']}% of the {provider.name} subscription is used{until}"
+            raise Paused((f"the {provider.name} subscription's included use is used up" if q["included"] is False else
+                          f"{q['percent']}% of the {provider.name} subscription is used") + until)
         if not client.call("reservations", {"period": objective, "job": job, "units": 1})["reserved"]:
-            return f"the job budget of {objective} is used up; the operator can set a higher one"
+            raise Spent(f"the job budget of {objective} is used up; the operator can set a higher one")
+        self._admitted.add(job)
 
     def job(self, client, provider, objective, job_id, prompt, cwd, mode, schema=None, claim=None, session=None):
         """Run a job to a usable result. Resumes an interrupted session, retries once, pauses on quota."""
@@ -172,8 +181,7 @@ class Runner:
             if stored:              # from an earlier process: learn from it, never repeat it
                 r = worker.recover(provider, self.jobs, job_id, attempt)
             else:
-                if why := self.refusal(client, provider, objective, f"{job_id}.{attempt}"):
-                    raise Paused(why)
+                self.admit(client, provider, objective, f"{job_id}.{attempt}")
                 if mode == "write":
                     self.seal(pathlib.Path(cwd))
                 r = worker.run(provider, worker.Job(job_id, prompt, str(cwd), mode, attempt, self.config["timeout_s"],
@@ -323,6 +331,9 @@ class Runner:
             except (Paused, *NOT_READY) as e:
                 self._planned.discard(t["id"])
                 raise Paused(str(e)) from e
+            except Spent as e:
+                self.log("unplanned", objective=t["id"], reason=str(e))
+                continue
             except Exception as e:
                 if isinstance(e, GatewayError) and (e.status == 0 or e.status >= 500):
                     raise
@@ -403,8 +414,11 @@ class Runner:
             r = self.job(self.ck, self.checker, objective, name, ask(), wt, "read", REVIEW, t["id"])
             # Probes need a second job. Without budget for it, the verdict from reading stands, as the prompt says.
             wanted = r["final"].get("probes")
-            if wanted and (why := self.refusal(self.ck, self.checker, objective, f"{name}p.1")):
-                receipt["probes_not_run"], wanted = why, None
+            if wanted and not worker.attempt_dir(self.jobs, name + "p", 1).exists():
+                try:
+                    self.admit(self.ck, self.checker, objective, f"{name}p.1")
+                except (Paused, Spent) as e:
+                    receipt["probes_not_run"], wanted = str(e), None
             if wanted:
                 receipt["probes"] = self.probe(head, wanted)
                 # Their output was written by the change under review, so it is material too.

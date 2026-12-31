@@ -154,22 +154,40 @@ class CodexTest(Shared, unittest.TestCase):
         self.assertEqual(quota("codex"), {"percent": 96, "resets_at": 1798790000, "included": True})
         self.assertIs(quota("codex-spent")["included"], False)
         self.assertIsNone(quota("codex-silent"))
-        self.assertIsNone(quota("codex-stuck"))
+        self.assertIsNone(quota("codex-odd")["percent"])
+        self.assertEqual(quota("codex-far"), {"percent": 96, "resets_at": None, "included": True})
+        self.assertIsNone(quota("codex-gone"))
+        self.assertIsNone(w.Codex([str(self.root / "no-such-cli")]).quota(5))
+
+    def test_quota_never_outlives_its_limit_or_leaves_a_process(self):
+        pid = self.root / "pid"
+        for style, limit in (("codex-child", 20), ("codex-stuck", 5), ("codex-flood", 20)):
+            t = time.time()
+            got = w.Codex([sys.executable, FAKE, f"{style}@{pid}"]).quota(limit)
+            self.assertEqual(got is None, style != "codex-child", style)
+            self.assertLess(time.time() - t, 12, style)
+            self.assertFalse(alive(int(pid.read_text())), style)
 
 
 class Affordable(unittest.TestCase):
     def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
         r = runner.Runner.__new__(runner.Runner)
         r.config, r.log = {"pause_at_percent": 95}, lambda *a, **k: None
-        for quota, reserved, why in ((None, True, None), ({"percent": 94, "resets_at": 1, "included": None}, True, None),
-                                     ({"percent": 95, "resets_at": 1798790000, "included": True}, True, "95%.*2027-01-01"),
-                                     ({"percent": None, "resets_at": None, "included": False}, True, "subscription"),
-                                     (None, False, "job budget of t_1")):
-            client, provider = mock.Mock(), mock.Mock(**{"quota.return_value": quota})
+        for quota, reserved, error, why in (
+                (None, True, None, ""), ({"percent": 94, "resets_at": 1, "included": None}, True, None, ""),
+                ({"percent": 95, "resets_at": 1798790000, "included": True}, True, runner.Paused, "95%.*2027-01-01"),
+                ({"percent": 40, "resets_at": None, "included": False}, True, runner.Paused, "included .* used up"),
+                (None, False, runner.Spent, "job budget of t_1")):
+            r._admitted, client, provider = set(), mock.Mock(), mock.Mock(**{"quota.return_value": quota})
             client.call.return_value = {"reserved": reserved}
-            got = r.refusal(client, provider, "t_1", "t_2-r1.1")
-            self.assertRegex(got, why) if why else self.assertIsNone(got)
-            self.assertEqual(client.call.called, not why or not reserved)    # nothing is reserved for a job that waits
+            if not error:
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+                self.assertEqual((provider.quota.call_count, client.call.call_count), (1, 1))   # cleared once, not asked again
+                continue
+            with self.assertRaisesRegex(error, why):
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+            self.assertEqual(client.call.called, not reserved)      # nothing is reserved for a job that waits
 
 
 class ClaudeTest(Shared, unittest.TestCase):

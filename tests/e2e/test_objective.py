@@ -6,7 +6,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import stack
 from unittest import mock
 from jarvis import capability, runner, skills, worker
-from jarvis.client import Client
+from jarvis.client import Client, GatewayError
 from jarvis.capability import LOCK, Capabilities, load_need
 import json
 
@@ -110,6 +110,30 @@ class Objective(unittest.TestCase):
         v = self.api["operator"].call(f"tasks/{t}/records")["verdicts"][0]
         self.assertEqual([(p["name"], p["exit_code"]) for p in v["receipt"]["probes"]], [("wrong", 1), ("network", 0)])
         self.assertIn("probe showed 18", self.task(t)["runs"][1]["summary"])
+
+    def test_0_a_finished_follow_up_counts_although_the_quota_ran_out_since(self):
+        t, real = self.submit("probe double"), self.r.ck.call
+
+        def lost(path, *a):
+            if path.endswith("/verdict"):
+                raise GatewayError(0, "unreachable", "gone")
+            return real(path, *a)
+        with mock.patch.object(self.r.ck, "call", lost), self.assertRaises(GatewayError):
+            self.r.run()
+        full = {"percent": 96, "resets_at": None, "included": True}
+        with mock.patch.object(self.r.checker, "quota", lambda: full), self.assertRaises(runner.Paused):
+            self.r.run()
+        self.assertEqual(self.outcomes(t)[1], "changes_requested")
+
+    def test_0_a_spent_objective_does_not_hold_up_the_others(self):
+        spent, plan, other = self.submit("add nothing"), self.submit("stopped", objective=True), self.submit("slow and ordinary")
+        (self.marks / "slow").touch()
+        for t in (spent, plan):
+            self.api["operator"].call("budget", {"period": t, "cap": 0})
+        self.assertEqual(self.r.run(), "idle")
+        self.assertEqual([self.task(t)["status"] for t in (spent, plan, other)], ["blocked", "triage", "done"])
+        self.assertIn("job budget", self.task(spent)["runs"][-1]["summary"])
+        self.assertFalse((self.r.jobs / f"{plan}.rejected-plans").exists())
 
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")
