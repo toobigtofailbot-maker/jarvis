@@ -18,3 +18,15 @@ These widen the table above only where they say so. Workers and models gain no a
 | Continue all feasible work and complete objectives without approval for routine steps | Ask for more money, irreversible actions and genuine blockers |
 
 Not allowed by this: buying a server (see [ROADMAP](ROADMAP.md) for when one is justified), paid API use, rewriting published history, or merging one's own work.
+
+### What enforces it
+| Rule | Enforced while running by | Shown by |
+|---|---|---|
+| Workers may not change policy, checks, skills, evidence or licences | The runner refuses the change (`protected` in `config/runner.json`) | `test_3_protected_paths_are_refused_then_escalated`, `test_workers_cannot_switch_off_the_checks_on_their_own_change` |
+| Workers may not read control tokens or write runtime state | Proven before every run, or the runner refuses to start | `test_isolation_is_proven_or_refused` |
+| No paid use by workers | API-key logins refused, API keys removed from the environment, pause at 95% or when included use ends, job budget per objective | `test_flags_and_metered_login_refused`, `test_no_api_keys_reach_the_worker`, `test_a_job_starts_only_with_subscription_room_and_a_reservation` |
+| Tools are pinned, screened and can be withdrawn | Capability gateway | `tests/e2e/test_capability.py` |
+| Only registered, unchanged skills reach workers | Digest check before each job | `test_changed_content_is_refused`, `test_absent_revoked_and_foreign_skills_are_refused` |
+| A maker cannot accept its own work | Separate credentials and exact-head check in the gateway | `test_objective_to_acceptance_with_repair`, `test_credentials_and_roles` |
+
+Not enforced by code, only by instruction and review: what a person's own Claude or Codex session installs, buys, merges or sends; and, until GitHub protects `main`, a direct push to it. A job that starts just below the 95% limit can also pass it, so paid credits stay switched off in the provider's account.

@@ -238,7 +238,8 @@ class ProtectedPaths(unittest.TestCase):
         r = runner.Runner.__new__(runner.Runner)
         r.config = json.loads((runner.ROOT / "config/runner.json").read_text())
         for path in (".gitleaksignore", "sub/.gitleaksignore", ".GITLEAKS.toml", ".gitattributes", ".github/workflows/ci.yml",
-                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py"):
+                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py",
+                     "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/ponytail-MIT.txt"):
             self.assertTrue(r.banned(path), path)
         for path in ("jarvis/new.py", "tests/test_report.py", "docs/STATE.md"):
             self.assertFalse(r.banned(path), path)

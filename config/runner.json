@@ -20,6 +20,7 @@
     "evidence/",
     "experiments/",
     "objectives/",
+    "licenses/",
     "jarvis/__init__.py",
     "jarvis/client.py",
     "jarvis/gateway.py",
@@ -33,6 +34,8 @@
     "docs/AUTHORIZATION.md"
   ],
   "protected_names": [
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "AGENTS.md",
     "AGENTS.override.md",
     "CLAUDE.md",
