@@ -73,9 +73,24 @@ class Gate(unittest.TestCase):
         d.rate(first, "used")
         self.assertEqual(d.report(), {"sent": 1, "failed": 0, "providers": {"groq": {"answered": 1, "tokens": 3}},
                                       "rated": {"used": 1, "edited": 0, "redone": 0}})
-        for unknown in ("", "0000000000", first[:4]):
+        for unknown in ("", None, "0000000000", first[:8]):
             with self.assertRaisesRegex(Denied, "no answered call"):
                 d.rate(unknown, "used")
+        with self.assertRaisesRegex(Denied, "what became"):
+            d.rate(first, None)
+        d.ask("Name three HTTP verbs.", shareable=True)        # the same text again is its own call
+        self.assertEqual(d.report()["sent"], 2)
+
+    def test_values_held_on_this_host_never_leave(self):
+        d = self.admitted()
+        with tempfile.TemporaryDirectory() as root:
+            (pathlib.Path(root) / ".env").write_text("# note\nSOMETHING=plain words here\n", encoding="utf-8")
+            with mock.patch.object(delegate, "ROOT", pathlib.Path(root)):
+                with mock.patch.dict(os.environ, {"MY_TOKEN": "quiet-badger-7"}):
+                    for text in ("see plain words here", "the value quiet-badger-7 works", "key test-router-key"):
+                        with self.subTest(text=text), self.assertRaisesRegex(Denied, "held on this host"):
+                            delegate.screen(text, 100)
+        self.assertEqual(self.router.seen, [])
 
     def test_key_comes_from_the_ignored_env_file_when_unset(self):
         with tempfile.TemporaryDirectory() as root:
@@ -99,7 +114,10 @@ class Gate(unittest.TestCase):
                      '{"api_key": "abcdef1234567890"}', '{"password": "hunter2hunter2"}', "AWS_SECRET_ACCESS_KEY=abcd/efgh1234",
                      "FREELLMAPI_ENCRYPTION_KEY=" + "0a" * 32, "0a" * 16 + ":" + "Ab1_" * 10, "eyJhbGciOiJI.eyJzdWIiOiIx.sig",
                      "Authorization: Basic dXNlcjpwYXNz", "-----BEGIN PGP PRIVATE KEY BLOCK-----", "postgres://u:pw@localhost/db",
-                     "/root/.ssh/config", "the Polymarket strategy", "write down the seed phrase", "bad \udcff byte"):
+                     "/root/.ssh/config", "the Polymarket strategy", 'password: str = "Tr0ub4dor&3xyz"', 'api_key: str = "Zx9Kq2Lm8Pw4"',
+                     'os.environ["API_KEY"] = "Zx9Kq2Lm8Pw4"', "DB_PASS=Zx9Kq2Lm8", "PWD=Zx9Kq2Lm8", "SIGNING_KEY=Zx9Kq2Lm8",
+                     'password = "correct horse battery"', "redis://:Zx9Kq2Lm8@localhost", "curl -u admin:Zx9Kq2Lm8Pw4",
+                     "glpat-" + "a1B2" * 5, "C:\\\\Users\\\\name\\\\notes", "write down the seed phrase", "bad \udcff byte"):
             with self.subTest(text=text[:30]), self.assertRaises(Denied):
                 d.ask(text, shareable=True)
         self.assertEqual(self.router.seen, [])

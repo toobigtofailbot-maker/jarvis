@@ -5,7 +5,7 @@ admit -> (every call) registry status, pinned config, data screen, provider pref
 Speaks only the router's own MCP endpoint, on loopback. The router holds the provider keys; this holds
 none of them. What it returns is untrusted text: advice for a session, never evidence or a verdict.
 """
-import argparse, hashlib, http.client, json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, http.client, json, os, re, sys, urllib.error, urllib.parse, urllib.request, uuid
 
 from .capability import ROOT, Capabilities, Denied, outside_scope
 from .control import digest
@@ -17,14 +17,16 @@ VERDICTS = ("used", "edited", "redone")
 # A backstop for mistakes, not proof that text may be shared: the caller's declaration is the first control.
 SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
     ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----"),
-    ("access token", r"\b(sk-|gsk_|ghp_|gho_|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
-    ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}"),
-    ("secret assignment", r"(?i)(password|passwd|secret|api[_-]?key|token|(access|encryption|private)[_-]?key)[A-Za-z0-9_]*[\"']?\s*[=:]\s*[\"']?[^\s\"']{8,}"),
-    ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
+    ("access token", r"\b(sk-|gsk_|ghp_|gho_|glpat-|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+    ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}|(^|\s)(-u|--user)[\s=]+[\"']?[^\s:\"']+:[^\s\"']+"),
+    # name, then optionally a closing quote or bracket and a type annotation, then a quoted or a long bare value
+    ("secret assignment", r"(?i)(password|passwd|passphrase|pwd|_pass(?![a-z])|secret|token|credential|api[_-]?key|(access|encryption|private|signing|auth|client)[_-]?key)"
+                          r"[A-Za-z0-9_]*[\"']?\]?(\s*:\s*[A-Za-z_][\w\[\]|. ]*?)?\s*[=:]\s*([\"'][^\"'\n]{4,}[\"']|[^\s\"']{6,})"),
+    ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]*:[^/\s@]+@"),
     ("long opaque string", r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}"),
     ("email address", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
     ("trading or wallet material", r"(?i)\bpolymarket|\bseed phrase\b|\bmnemonic phrase\b"),
-    ("user home path", r"(?i)([a-z]:\\users\\|/home/|/users/|/root/)[A-Za-z0-9._\-]+"),
+    ("user home path", r"(?i)([a-z]:\\+users\\+|/home/|/users/|/root/)[A-Za-z0-9._\-]+"),
 )]
 
 
@@ -33,15 +35,20 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def router_key():
-    """The router's own key: from the environment, else from the ignored .env beside this checkout."""
-    if "FREELLMAPI_KEY" in os.environ:
-        return os.environ["FREELLMAPI_KEY"]
+def dotenv():
+    """The ignored .env beside this checkout, if there is one."""
     try:
         lines = (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeError):
-        return ""
-    return next((v.strip().strip("\"'") for k, _, v in (x.partition("=") for x in lines) if k.strip() == "FREELLMAPI_KEY"), "")
+        return {}
+    return {k.strip(): v.strip().strip("\"'") for k, sep, v in (x.partition("=") for x in lines) if sep and not k.lstrip().startswith("#")}
+
+
+def router_key():
+    """The router's own key: from the environment, else from .env."""
+    if "FREELLMAPI_KEY" in os.environ:
+        return os.environ["FREELLMAPI_KEY"]
+    return dotenv().get("FREELLMAPI_KEY", "")
 
 
 def mcp(tool, arguments, timeout=150):
@@ -93,6 +100,13 @@ def preflight(c):
     return sorted(have)
 
 
+def local_secrets():
+    """Values this host holds: the checkout's .env and variables named like secrets. Refused whatever their shape."""
+    values = [v for k, v in os.environ.items() if re.search(r"(?i)key|token|secret|passw|_pass$|credential", k)]
+    values += dotenv().values()
+    return [v for v in values if len(v) >= 8]
+
+
 def screen(prompt, limit):
     if not prompt.strip() or len(prompt) > limit:
         raise Denied(f"prompt must hold 1 to {limit} characters")
@@ -101,6 +115,8 @@ def screen(prompt, limit):
     except UnicodeError:
         raise Denied("prompt is not valid text") from None
     found = [name for name, pattern in SENSITIVE if pattern.search(prompt)]
+    if any(value in prompt for value in local_secrets()):
+        found.append("a secret held on this host")
     if found:
         raise Denied(f"looks confidential: {', '.join(found)}")
 
@@ -165,7 +181,7 @@ class Delegate:
         screen(prompt, c["max_prompt_chars"])
         preflight(c)
         # Recorded before the send: an outcome nobody saw must still show that text left.
-        sent = {"version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(), "chars": len(prompt)}
+        sent = {"id": uuid.uuid4().hex[:12], "version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(), "chars": len(prompt)}
         self.caps.registry.audit(scope, "delegate-send", sent)
         try:
             got = complete(c, prompt)
@@ -173,13 +189,15 @@ class Delegate:
             self.caps.registry.audit(scope, "delegate-failed", {**sent, "reason": str(e)[:300]})
             raise
         self.caps.registry.audit(scope, "delegate", {**sent, "routed_via": got["routed_via"], "usage": got.get("usage")})
-        return {**got, "id": sent["prompt_sha256"][:12]}
+        return {**got, "id": sent["id"]}
 
     def rate(self, send_id, verdict):
         """What became of an answer. Without it a call shows that a model replied, not that work was saved."""
-        if not any(d["prompt_sha256"].startswith(send_id) for a, d in self._log() if a == "delegate") or len(send_id) < 8:
+        if verdict not in VERDICTS:
+            raise Denied(f"say what became of the answer: {', '.join(VERDICTS)}")
+        if not any(d.get("id") == send_id for a, d in self._log() if a == "delegate"):
             raise Denied("no answered call with that id")
-        self.caps.registry.audit(self.caps.scope, "delegate-rated", {"id": send_id[:12], "verdict": verdict})
+        self.caps.registry.audit(self.caps.scope, "delegate-rated", {"id": send_id, "verdict": verdict})
 
     def report(self):
         """Totals from the receipts. Tokens are what free models spent, not what the native model saved."""
@@ -217,7 +235,7 @@ def main():
         elif a.action == "report":
             print(json.dumps(d.report(), indent=1))
         elif a.action == "rate":
-            d.rate(a.prompt or "", a.verdict or "used")
+            d.rate(a.prompt, a.verdict)
         else:
             prompt = sys.stdin.read() if a.prompt in (None, "-") else a.prompt
             got = d.ask(prompt, a.shareable)
