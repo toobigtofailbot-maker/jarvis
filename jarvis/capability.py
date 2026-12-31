@@ -41,7 +41,7 @@ def cpus():
 def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
     """Run untrusted code. Raises subprocess.TimeoutExpired; the container never outlives the call."""
     name = "jarvis-box-" + uuid.uuid4().hex[:12]
-    cmd = ["docker", "run", "--rm", "--name", name, "--init", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+    cmd = ["docker", "run", "--rm", "--pull", "never", "--name", name, "--init", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
            "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--cpus", cpus(), "--log-driver", "none", "--user", "12001:12001"]
     for host, inside, mode in ((cap, "/cap", "ro"), (src, "/src", "ro"), (out, "/out", "rw")):
         if host:

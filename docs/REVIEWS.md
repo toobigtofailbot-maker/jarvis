@@ -44,6 +44,7 @@ Each review was done by a separate agent with a fresh context, on an exact commi
 | Workers could edit the report, which the owner runs with the operator token | Protected |
 | A missing CLI or Docker gave a crash, not a pause | Pauses |
 | Wrong reason written beside the secret-scan exception | Corrected |
+| Found by our own full run: with the test image missing, Docker tried to download it, and a slow network was blamed on the change | Docker never downloads that image |
 
 Left as is: the report shows Markdown escapes in a terminal, and a rejected plan appears only as `triage`.
 
