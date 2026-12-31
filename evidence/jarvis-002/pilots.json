@@ -81,5 +81,18 @@
    "the brief itself favours several steps",
    "Run A had more repair rounds"
   ]
+ },
+ "budget_code_decision": {
+  "decision": "use the per-objective budget code for the rest of Run A and for Runs B, C and D, at exactly f09c222390a10e929689859ea3a209b841dea648",
+  "evidence": [
+   "independent review of 491ce1a..f09c222 (budget, quota and recovery code): changes required at 0ab718b, approved at f09c222",
+   "live signed-in quota reading before every real job since then, never above the 95% pause limit, included use only"
+  ],
+  "effect_on_comparability": [
+   "worker prompts, skills, model, effort and worker-visible base are the same in both harness revisions",
+   "the first 13 jobs of Run A ran under the older harness at 491ce1a, the rest of Run A and all of Run B under f09c222",
+   "Run B had its own cap of 8 jobs and did not reach it, so the budget rule did not decide its outcome",
+   "an unblocked objective keeps its finished repairs only at f09c222"
+  ]
  }
 }

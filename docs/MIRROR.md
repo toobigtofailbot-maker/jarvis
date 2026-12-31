@@ -19,3 +19,13 @@ Expected against actual, and what changes because of it.
 
 ## Would do differently
 Get hosted checks running on day one with a trivial change, and do the hostile review before building features on top of the worker boundary.
+
+# MIRROR: JARVIS-002
+| Expected | Actual | Lesson, and where it now lives |
+|---|---|---|
+| Repair rounds converge | Two objectives were not accepted. Every round found a new, rarer defect, in the end a delay of 2000.0000000000001 ms rounded down to a 2000 ms limit | A "must fix" should name a situation that can happen in the described use. Proposed for the next objective; not changed during the measured runs |
+| The comparison of several steps with one worker gives an answer | Neither run was accepted, and the brief wants the first part accepted before the second is built, which one worker cannot show | Before a comparison, check the brief for criteria that one side cannot meet |
+| The harness tests are reliable | Killing a process group is not immediate, so a test failed at random, and a worker then loosened that test | The runner waits until the processes are gone. Running the original tests against the change exposed the loosening |
+| A daily job cap paces the work | The subscription window filled first | The runner reads the real quota before every job and pauses at 95% |
+| A clean local secret scan predicts the hosted one | The hosted scan reads every branch and failed on invented test values of another one | Scan all remote branches before pushing; exceptions are the same on every open branch |
+| The runtime stays up | A person restarted the computer. Every task and record was there afterwards, but the runtime did not start by itself | Start it again by hand; a server or a restart policy fixes this later |
