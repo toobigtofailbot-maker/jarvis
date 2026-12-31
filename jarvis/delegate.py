@@ -69,7 +69,7 @@ def preflight(c):
     version = health.get("router_version")
     if version != c["version"]:
         raise Denied(f"router is version {version}, reviewed version is {c['version']}")
-    # A new router switches no-key providers on by itself after its first catalog fetch, never later.
+    # A new router switches no-key providers on by itself once its first catalog fetch succeeds.
     if not (health.get("catalog") or {}).get("version"):
         raise Denied("the router has not fetched its first model list yet")
     have = {p["platform"] for p in mcp("provider_list", {})}

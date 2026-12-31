@@ -155,6 +155,23 @@ class Gate(unittest.TestCase):
         with self.assertRaisesRegex(Denied, "revoked"):
             d.admit()
 
+    def test_disable_and_revoke_reach_every_version(self):
+        d = self.admitted()
+        c = delegate.config()
+        newer = {**c, "version": "9"}
+        self.router.version = "9"
+        with mock.patch.object(delegate, "config", lambda: newer):
+            d.admit()
+            d.caps.retire("freellmapi", "disabled", "test")
+        self.router.version = c["version"]
+        with self.assertRaisesRegex(Denied, "disabled"):
+            d.ask("Hello", public=True)
+        self.router.version = "9"
+        with mock.patch.object(delegate, "config", lambda: newer):
+            d.admit(reenable=True)          # one version stays disabled, one is active
+            d.caps.retire("freellmapi", "revoked", "test")
+            self.assertEqual([d.caps.status("freellmapi", v) for v in (c["version"], "9")], ["revoked", "revoked"])
+
     def test_service_stays_out_of_the_sandbox_lock(self):
         d = self.admitted()
         self.assertEqual(d.caps.export(), [])

@@ -284,10 +284,12 @@ class Capabilities:
         states = ("active", "disabled") if target == "revoked" else ("active",)
         with self.registry.tx() as t:
             rows = t.execute("SELECT revision,status FROM capabilities WHERE project=? AND id=?", (self.scope.project, cid)).fetchall()
-        for version in [v for v, status in rows if status in states]:
+        versions = [v for v, status in rows if status in states]
+        for version in versions:        # a kill switch leaves no version running
             self.registry.transition(self.scope, cid, version, target, reason)
-            return version
-        raise Denied(f"{cid} is not active")
+        if not versions:
+            raise Denied(f"{cid} is not active")
+        return ", ".join(versions)
 
     def export(self):
         """Lock entries that let another machine reproduce the active set."""
