@@ -335,6 +335,18 @@ def _kill_group(pid):
             pass
 
 
+def _group_alive(pgid):
+    """Whether a process of this POSIX group can still run. A zombie cannot."""
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _, group = stat.read_text(errors="replace").rpartition(")")[2].split()[:3]
+        except (OSError, ValueError):
+            continue            # it ended while we looked
+        if int(group) == pgid and state not in "ZX":
+            return True
+    return False
+
+
 def _contain(p):
     """Windows: tie the whole tree to this process, so it cannot outlive a crashed runner."""
     if os.name != "nt":
@@ -356,6 +368,10 @@ def _kill_tree(p, contained):
     else:
         _kill_group(p.pid)
     p.wait(30)
+    # The kernel kills the rest of a POSIX group in its own time, and the caller commits the worktree next.
+    deadline = time.monotonic() + 5
+    while not contained and _group_alive(p.pid) and time.monotonic() < deadline:
+        time.sleep(0.01)
 
 
 def attempt_dir(root, job_id, attempt):
