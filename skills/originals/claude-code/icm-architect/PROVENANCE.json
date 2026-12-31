@@ -35,5 +35,5 @@
   "SKILL.md": "f655cd999ab3181ed04e00ad5eaa2733b69481765d5231b6cfe79a9b6222e96a"
  },
  "installed_by": "Claude Code, WP-EDGEPATH-U01 finality, 2026-12-28",
- "rollback": "delete C:\\Users\\dersu\\.claude\\skills\\icm-architect"
+ "rollback": "delete %USERPROFILE%\\.claude\\skills\\icm-architect"
 }

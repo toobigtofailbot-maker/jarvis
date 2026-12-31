@@ -849,7 +849,11 @@ Recommended schema additions (reuse current field names where possible):
 - Unknown original upstream URLs are intentionally marked unknown; missing original skill files and actual final invocation receipts are not reconstructed or fabricated.
 
 ## 8. Status after recovery and activation (JARVIS-002)
-All 23 mandatory skills and Ponytail family members were found on the owner's workstation and copied unmodified to `skills/originals/`. Ponytail equals public commits byte for byte. The origin of the WP family is still unknown.
+All 23 mandatory skills and Ponytail family members were found on the owner's workstation. Those with a known source and license are in `skills/originals/`. Ponytail equals public commits byte for byte.
+
+The eight WP skills (canonical-evidence-audit, pr-evidence-reconcile, runtime-authority-boundary-review, session-handoff-compact and the four named `wp-`) have no recorded author or license, so they stay private on the workstation, with the digests in `config/engineering_capabilities.json`. The table names what runs in their place; no text was taken from them.
+
+Two groups differ from the installed files and their digests: a personal folder name was removed from the `PROVENANCE.json` of `icm-architect` and the three Spec-Kit skills, and the Codex copies of `code-simplifier` and `prompt-optimizer` now say that they were modified, as Apache-2.0 asks.
 
 | Obligation | What runs in JARVIS | Evidence level |
 |---|---|---|

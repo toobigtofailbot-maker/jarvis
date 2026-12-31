@@ -2,6 +2,8 @@
 name: prompt-optimizer
 description: Creates, optimizes, and iteratively refines agent prompts, system prompts, developer prompts, and reusable prompt templates. Use when asked to improve a prompt, optimize a system prompt, rewrite an agent prompt, tune prompt wording, make a prompt more reliable, port prompts between OpenAI, Claude, or Gemini, or build prompt evals.
 ---
+> Modified from the upstream Apache-2.0 file: this notice and the compatibility boundary below were added.
+
 ## Codex installation compatibility boundary
 
 This user-scope installation is advisory. Current repository truth, AGENTS.md, startup adapter and approved WP scope take precedence. Do not automatically bootstrap frameworks, delegate to agents, create worktrees, install dependencies, change CI, start hooks, or upload private content. Translate provider-specific tool names to available Codex tools; if an essential mechanism is unavailable, report the limitation. Mandatory project validation and protected trading authority cannot be weakened by these instructions.

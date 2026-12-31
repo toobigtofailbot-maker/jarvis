@@ -2,6 +2,8 @@
 name: code-simplifier
 description: Simplifies and refines code for clarity, consistency, and maintainability while preserving all functionality. Use when asked to "simplify code", "clean up code", "refactor for clarity", "improve readability", or review recently modified code for elegance. Focuses on project-specific best practices.
 ---
+> Modified from the upstream Apache-2.0 file: this notice and the compatibility boundary below were added.
+
 ## Codex installation compatibility boundary
 
 This user-scope installation is advisory. Current repository truth, AGENTS.md, startup adapter and approved WP scope take precedence. Do not automatically bootstrap frameworks, delegate to agents, create worktrees, install dependencies, change CI, start hooks, or upload private content. Translate provider-specific tool names to available Codex tools; if an essential mechanism is unavailable, report the limitation. Mandatory project validation and protected trading authority cannot be weakened by these instructions.

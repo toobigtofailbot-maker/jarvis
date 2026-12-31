@@ -12,5 +12,5 @@
   "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
  },
  "installed_by": "Claude Code, WP-EDGEPATH-U01 finality, 2026-12-28",
- "rollback": "delete C:\\Users\\dersu\\.claude\\skills\\speckit-specify"
+ "rollback": "delete %USERPROFILE%\\.claude\\skills\\speckit-specify"
 }
