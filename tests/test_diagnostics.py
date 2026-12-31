@@ -78,6 +78,11 @@ class Diagnostics(unittest.TestCase):
             with self.subTest(snapshot=snapshot), self.assertRaises(ValueError):
                 diagnose(snapshot)
 
+    def test_invalid_rejected_plans(self):
+        for rejected in (None, [], {1: []}, {"o": "retry"}, {"unused": [None, "retry"]}):
+            with self.subTest(rejected=rejected), self.assertRaises(ValueError):
+                diagnose({"tasks": [], "rejected_plans": rejected})
+
     def test_unreadable_tasks(self):
         base = task("bad")
         bad = [None, [], "bad"]

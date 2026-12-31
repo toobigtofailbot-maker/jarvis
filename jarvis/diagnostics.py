@@ -64,9 +64,17 @@ def diagnose(snapshot) -> dict:
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get("tasks"), list):
         raise ValueError("Expected a snapshot with a tasks list")
 
+    rejected = snapshot.get("rejected_plans", {})
+    if not isinstance(rejected, dict) or any(
+        not isinstance(task_id, str)
+        or not isinstance(reasons, list)
+        or not all(isinstance(reason, str) for reason in reasons)
+        for task_id, reasons in rejected.items()
+    ):
+        raise ValueError("Expected rejected_plans to map task IDs to lists of strings")
+
     valid = [task for task in snapshot["tasks"] if _valid(task)]
     tasks = {task["id"]: task for task in valid}
-    rejected = snapshot.get("rejected_plans", {})
     objectives = []
     for task in sorted(valid, key=lambda task: task["id"]):
         reasons = rejected.get(task["id"], [])

@@ -68,6 +68,8 @@ class DiagnoseCommand(unittest.TestCase):
         invalid = json.dumps({"tasks": [task("a")], "rejected_plans": None})
         malformed_utf8 = b'{"tasks": [], "extra": "\xed\xa0\x80"}'
         for content in (None, "{", "{}", '{"tasks": {}}', '{"tasks":[NaN]}', invalid,
+                        json.dumps({"tasks": [task("o")], "rejected_plans": {"o": "retry"}}),
+                        '{"tasks": [], "rejected_plans": null}',
                         malformed_utf8, "directory"):
             if content == "directory":
                 self.file.unlink()
