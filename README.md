@@ -9,3 +9,6 @@ An objective goes in; JARVIS plans it, a worker builds it in its own worktree, f
 - What has been shown and what has not: [docs/VERIFICATION_LEDGER.md](docs/VERIFICATION_LEDGER.md)
 
 Test: `python scripts/verify.py` (needs Docker and Python 3.14). Not deployed to production.
+
+## License
+Project-owned material is licensed under [Apache-2.0](LICENSE). Third-party material keeps its own license, and some material is not covered at all: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
