@@ -1,0 +1,248 @@
+{
+ "objective": "t_37e647e5",
+ "tasks": [
+  {
+   "id": "t_37e647e5",
+   "title": "Tell the owner when the runtime is unhealthy, without crying wolf",
+   "status": "blocked",
+   "objective": false,
+   "parents": [],
+   "children": [],
+   "accepted_head": null,
+   "runs": [
+    {
+     "id": 38,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798737713,
+     "ended_at": 1798738168
+    },
+    {
+     "id": 39,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798738169,
+     "ended_at": 1798738290
+    },
+    {
+     "id": 40,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798738290,
+     "ended_at": 1798738586
+    },
+    {
+     "id": 41,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798738586,
+     "ended_at": 1798738734
+    },
+    {
+     "id": 42,
+     "profile": "maker",
+     "outcome": "blocked",
+     "started_at": 1798738734,
+     "ended_at": 1798738985
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 38,
+     "head": "1fd04adbf3ce5b4a96e0d7cc8c331ad402014ecf",
+     "maker": "maker-a",
+     "at": 1798738168.4251542,
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "changed": [
+      "jarvis/health.py",
+      "jarvis/watchdog.py",
+      "tests/test_health.py",
+      "tests/test_watchdog.py"
+     ],
+     "changed_count": 4,
+     "job": "t_37e647e5-r38"
+    },
+    {
+     "run": 40,
+     "head": "92e07eccf2c89f97f61da5bbbba57668550ba533",
+     "maker": "maker-a",
+     "at": 1798738586.465638,
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "changed": [
+      "jarvis/health.py",
+      "jarvis/watchdog.py",
+      "tests/test_health.py",
+      "tests/test_watchdog.py"
+     ],
+     "changed_count": 4,
+     "job": "t_37e647e5-r40"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 39,
+     "head": "1fd04adbf3ce5b4a96e0d7cc8c331ad402014ecf",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798738290.411875,
+     "tested_head": "1fd04adbf3ce5b4a96e0d7cc8c331ad402014ecf",
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cd27-65a3-7620-859b-3740be921d93",
+     "findings": 3,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 41,
+     "head": "92e07eccf2c89f97f61da5bbbba57668550ba533",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798738734.541664,
+     "tested_head": "92e07eccf2c89f97f61da5bbbba57668550ba533",
+     "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cd2e-0bd3-7100-9d13-44db3a574690",
+     "findings": 2,
+     "probe_exit_codes": []
+    }
+   ]
+  }
+ ],
+ "order_violations": [],
+ "jobs": [
+  {
+   "job_id": "t_37e647e5-c39",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 49.18,
+   "session_id": "01a2cd27-65a3-7620-859b-3740be921d93",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 77801,
+    "input_tokens": 90017,
+    "output_tokens": 1067,
+    "reasoning_output_tokens": 123
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_37e647e5-c41",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 58.01,
+   "session_id": "01a2cd2e-0bd3-7100-9d13-44db3a574690",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 76391,
+    "input_tokens": 89588,
+    "output_tokens": 949,
+    "reasoning_output_tokens": 122
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_37e647e5-r38",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 450.24,
+   "session_id": "01a2cd1f-677f-7582-ae88-955232339794",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 1070727,
+    "input_tokens": 1108983,
+    "output_tokens": 6779,
+    "reasoning_output_tokens": 363
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_37e647e5-r40",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 290.85,
+   "session_id": "01a2cd28-396f-75c1-b8bb-b89be98c0e4e",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 674984,
+    "input_tokens": 707045,
+    "output_tokens": 4629,
+    "reasoning_output_tokens": 326
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_37e647e5-r42",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 247.06,
+   "session_id": "01a2cd2e-fbc7-7372-aeb8-a402692cfbe5",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 538884,
+    "input_tokens": 571697,
+    "output_tokens": 2185,
+    "reasoning_output_tokens": 160
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  }
+ ],
+ "usage": {
+  "checker": {
+   "attempts": 2,
+   "succeeded": 2,
+   "seconds": 107,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 154192,
+   "input_tokens": 179605,
+   "output_tokens": 2016,
+   "reasoning_output_tokens": 245,
+   "uncached_input_tokens": 25413
+  },
+  "maker": {
+   "attempts": 3,
+   "succeeded": 3,
+   "seconds": 988,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2284595,
+   "input_tokens": 2387725,
+   "output_tokens": 13593,
+   "reasoning_output_tokens": 849,
+   "uncached_input_tokens": 103130
+  }
+ },
+ "usage_total": {
+  "all": {
+   "attempts": 5,
+   "succeeded": 5,
+   "seconds": 1095,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2438787,
+   "input_tokens": 2567330,
+   "output_tokens": 15609,
+   "reasoning_output_tokens": 1094,
+   "uncached_input_tokens": 128543
+  }
+ }
+}

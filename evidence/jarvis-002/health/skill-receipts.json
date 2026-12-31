@@ -126,6 +126,36 @@
    "problems": []
   },
   {
+   "job": "t_013b1709-c15",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
    "job": "t_013b1709-r11",
    "provider": "codex",
    "role": "maker",
@@ -227,6 +257,216 @@
    "problems": []
   },
   {
+   "job": "t_8109083b-c17",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c19",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c26",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c28",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c31",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c33",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-c36",
+   "provider": "codex",
+   "role": "checker",
+   "selected": [
+    {
+     "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+     "id": "review-exact-head",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+     "id": "review-boundaries",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    },
+    {
+     "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+     "id": "ponytail-review",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "79c099b752c86096126b7a7105cf756458d4c535"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
    "job": "t_8109083b-plan0",
    "provider": "codex",
    "role": "planner",
@@ -234,6 +474,144 @@
     {
      "digest": "d6f46a11df65787748f3fee40c0b7040dea251e515a612510c3e989c39eec2a7",
      "id": "plan-dependent-steps",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r18",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r20",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r25",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r27",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r32",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "1"
+    }
+   ],
+   "skipped": [],
+   "problems": []
+  },
+  {
+   "job": "t_8109083b-r34",
+   "provider": "codex",
+   "role": "maker",
+   "selected": [
+    {
+     "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+     "id": "ponytail",
+     "lines_seen": 1.0,
+     "loaded": true,
+     "version": "84740e3d344b69b4a133201fa519eb37a62a2b2a"
+    },
+    {
+     "digest": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+     "id": "repair-root-cause",
      "lines_seen": 1.0,
      "loaded": true,
      "version": "1"
