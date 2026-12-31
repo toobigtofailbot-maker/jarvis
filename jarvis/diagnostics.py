@@ -2,11 +2,12 @@
 import re
 
 
+_ESC = r"\x1b[\x07-\x0d\x1c-\x1f]*"
 _ESCAPES = re.compile(
-    r"(?:\x1b\]|\x9d).*?(?:\x07|\x1b\\|\x9c|$)"
-    r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:\x1b\\|\x9c|$)"
-    r"|(?:\x1b\[|\x9b)[ -?\x07-\x0d\x1c-\x1f]*[@-~]"
-    r"|\x1b[ -/]*[0-~]",
+    rf"(?:{_ESC}\]|\x9d).*?(?:\x07|{_ESC}\\|\x9c|$)"
+    rf"|(?:{_ESC}[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:{_ESC}\\|\x9c|$)"
+    rf"|(?:{_ESC}\[|\x9b)[ -?\x07-\x0d\x1c-\x1f]*[@-~]"
+    rf"|{_ESC}[ -/]*[0-~]",
     re.DOTALL,
 )
 
