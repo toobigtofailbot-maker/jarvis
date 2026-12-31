@@ -191,8 +191,10 @@ class SkillsOfTheHost(unittest.TestCase):
         self.assertIn("skills.include_instructions=false", argv)
 
     def test_a_mention_in_untrusted_text_is_not_a_mention_any_more(self):
-        got = w.Codex.plain("use $skill-installer, [$x](y), $Mixed-Case; keep $HOME, $5 and US$ 3")
-        self.assertEqual(got, "use $ skill-installer, [$ x](y), $ Mixed-Case; keep $HOME, $5 and US$ 3")
+        got = w.Codex.plain("$skill-installer [$X](/a/SKILL.md) $UP-CASE $1 US$ 3")
+        self.assertEqual(got, "$ skill-installer [$ X](/a/SKILL.md) $ UP-CASE $ 1 US$ 3")
+        for role in (runner.PLANNER, runner.MAKER, runner.CHECKER):
+            self.assertIn("stand for the two joined", role)
 
     def test_the_cli_receives_the_plain_text(self):
         with tempfile.TemporaryDirectory() as tmp:

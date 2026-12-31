@@ -69,8 +69,8 @@ class Api:
 class Export(unittest.TestCase):
     def test_no_free_text_reaches_the_export(self):
         with tempfile.TemporaryDirectory() as tmp:
-            record, _ = evidence.collect(Api(), pathlib.Path(tmp), "t_1")
-        got = json.dumps(record)
+            record, receipts = evidence.collect(Api(), pathlib.Path(tmp), "t_1")
+        got = json.dumps([record, receipts])
         self.assertNotIn("LEAK", got)
         self.assertNotIn("owner", got)
         v = record["tasks"][0]["verdicts"][0]

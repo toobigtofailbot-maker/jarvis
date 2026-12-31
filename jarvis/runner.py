@@ -28,16 +28,17 @@ REVIEW = _object(verdict={"type": "string", "enum": ["accept", "changes"]}, summ
                  findings={"type": "array", "items": _object(path=TEXT, line={"type": "integer"}, severity=TEXT, problem=TEXT)},
                  probes={"type": "array", "maxItems": 3, "items": _object(name=TEXT, code=TEXT)})
 
+DOLLAR = "In this message a dollar sign, a space and a name stand for the two joined, as in shell variables.\n"
 PLANNER = """ROLE: planner. Read this repository, starting with AGENTS.md, then split the objective into the
 fewest independently verifiable tasks (one is fine). Each body must stand alone: files, behaviour, constraints.
 `parents` lists indices of earlier tasks that must finish first. Do not edit anything.
-{skills}{knowledge}
+{skills}""" + DOLLAR + """{knowledge}
 OBJECTIVE: {title}
 {body}"""
 MAKER = """ROLE: maker. Read AGENTS.md. Complete this task in the current worktree with the smallest correct change,
 including tests. Do not commit; the runner commits. Paths you may not change: {protected}.
 Tests run with: {test}
-{skills}{feedback}
+{skills}""" + DOLLAR + """{feedback}
 TASK: {title}
 {body}"""
 CHECKER = """ROLE: checker. You did not write this change. Review commit {head} against its base {base} for the task
@@ -49,7 +50,7 @@ You cannot run Python yourself. To settle a doubt by running code, return up to 
 run on this exact commit, from its root, without network, and exit non-zero when the defect is real. You then get
 their output and give the final verdict. If they cannot be run, the verdict you give now stands. Return no probes when
 reading is enough.
-{skills}{probes}
+{skills}""" + DOLLAR + """{probes}
 TASK: {title}
 {body}"""
 
@@ -142,7 +143,7 @@ class Runner:
                 r = skills.receipt(role, provider.name, job_id, chosen, skipped, outputs)
             except Exception as e:
                 r = {"role": role, "provider": provider.name, "job": job_id, "selected": [], "skipped": skipped,
-                     "error": f"{type(e).__name__}: {e}"[:300]}
+                     "error": type(e).__name__}
             worker._write_atomic(self.jobs / job_id / "skills.json", r)
             self.log("skills", job=job_id, loaded=[s["id"] for s in r["selected"] if s["loaded"]],
                      ignored=[s["id"] for s in r["selected"] if not s["loaded"]], refused=[s["id"] for s in skipped])

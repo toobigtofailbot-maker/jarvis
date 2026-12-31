@@ -155,8 +155,8 @@ class Codex(Provider):
 
     @staticmethod
     def plain(prompt):
-        """Codex pastes in any skill of the owner that a prompt names as $skill, so break the mention. $HOME stays."""
-        return re.sub(r"\$(?![A-Z0-9_]+\b)(?=\w)", "$ ", prompt)
+        """Codex pastes in any skill of the owner that a prompt names as $skill, so break every mention. The role prompts explain."""
+        return re.sub(r"\$(?=\w)", "$ ", prompt)
 
     @staticmethod
     def outputs(events):
