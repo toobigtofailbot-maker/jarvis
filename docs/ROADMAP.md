@@ -20,6 +20,15 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | M5 isolated server | blocked by external prerequisite: a dedicated server | All of it |
 | M6 production projects | not started | Follows M5 |
 
+## When a dedicated server is justified
+The owner's long-term choice is a dedicated AlphaVPS server, separate from the trading server. Do not recommend buying it before all of these hold:
+1. At least two real objectives in a row are accepted without repairing the harness meanwhile. In JARVIS-002, Run A and Run B were not accepted.
+2. The remaining gates that matter next need a server: a 24-hour soak (B10), recovery on another host (B09), a real network boundary and one operating-system user per project (B05), an independent monitor (B12).
+3. The official unattended Codex login has been checked against the provider's current terms for a server, and a worker boundary for Linux exists (a cgroup per job, see [OPERATIONS](OPERATIONS.md)).
+4. Memory, disk and processor use of a full day on the workstation is measured, so the size is chosen from numbers.
+
+Then tell the owner: the recommended configuration, the monthly cost at that date, the purpose, and what is ready to deploy. Status 2026-12-31: the first, third and fourth are not met, so nothing should be bought.
+
 ## B01–B26 acceptance mapping
 | ID | Milestone | Acceptance / evidence |
 |---|---|---|
