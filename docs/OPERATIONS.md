@@ -26,7 +26,7 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 | `503 unknown` from ingress | Send the same event again. |
 | `409 ambiguous`, or an event stays unknown | Several native tasks carry one key, so something bypassed the gateway. Inspect with the operator token, archive the extras, then restart. |
 | Task `blocked` | Read its last run summary: the repair limit was reached, a worker failed three times, or it made something that is not allowed. `POST /v1/tasks/<id>/unblock` with the operator token gives it a fresh repair budget. |
-| `blocked`: the job budget is used up | Raise this objective's cap (step 4 above), then unblock the task. Other objectives go on meanwhile. Restarting many times while the subscription is exhausted also uses it up when Codex does not report its usage. |
+| `blocked`: the job budget is used up | Raise this objective's cap (step 4 above), then unblock the task; feedback from reviews is kept. After a second such stop Hermes files the task under `triage`, and unblocking sends it to the maker. Other objectives go on meanwhile. Restarting many times while the subscription is exhausted also uses it up when Codex does not report its usage. |
 | Objective stays in `triage` | Its plan was rejected; the reasons are in `.state/jobs/<id>.rejected-plans`. Each start of the runner tries one new plan. |
 | `all predefined address pools have been fully subnetted` | Docker has about 30 networks in all and a full test run needs 15. Remove unused stacks. |
 | Token exposed | `stack.py rotate maker-a`. The old token stops working when the gateway restarts. |

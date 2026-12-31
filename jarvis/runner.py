@@ -76,6 +76,17 @@ class ClaimLost(RuntimeError):
     """Hermes gave the task to someone else or closed it. Drop our copy quietly."""
 
 
+def rounds_since_unblock(runs):
+    """Review feedback that still counts. An operator's unblock starts afresh, except after a spent job budget."""
+    rounds = []
+    for r in runs:
+        if r["outcome"] == "blocked" and not (r["summary"] or "").startswith("Spent: "):
+            rounds = []
+        elif r["outcome"] == "changes_requested":
+            rounds.append(r["summary"])
+    return rounds
+
+
 def _force_delete(fn, path, _):
     os.chmod(path, 0o700)
     fn(path)
@@ -355,9 +366,7 @@ class Runner:
         run = me["run_id"]
         if any(self.mk.call(f"tasks/{p}")["status"] != "done" for p in t["parents"]):
             raise RuntimeError("a step this task depends on was archived, not accepted")
-        rounds = []
-        for r in t["runs"]:         # an operator unblock starts a fresh repair budget
-            rounds = [] if r["outcome"] == "blocked" else rounds + [r["summary"]] * (r["outcome"] == "changes_requested")
+        rounds = rounds_since_unblock(t["runs"])
         if len(rounds) >= self.config["max_rounds"]:
             raise RuntimeError(f"still not accepted after {len(rounds)} reviews: {rounds[-1]}")
         objective = self.objective_of(t)

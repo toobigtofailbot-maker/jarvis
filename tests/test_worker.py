@@ -190,6 +190,15 @@ class Affordable(unittest.TestCase):
             self.assertEqual(client.call.called, not reserved)      # nothing is reserved for a job that waits
 
 
+class RepairHistory(unittest.TestCase):
+    def test_a_spent_budget_keeps_the_feedback_and_other_blocks_clear_it(self):
+        runs = [{"outcome": "review_requested", "summary": "x"}, {"outcome": "changes_requested", "summary": "fix it"}]
+        spent = {"outcome": "blocked", "summary": f"{runner.Spent.__name__}: the job budget of t_1 is used up"}
+        self.assertEqual(runner.rounds_since_unblock([*runs, spent]), ["fix it"])
+        self.assertEqual(runner.rounds_since_unblock([*runs, {"outcome": "blocked", "summary": "still not accepted"}]), [])
+        self.assertEqual(runner.rounds_since_unblock([*runs, {"outcome": "blocked", "summary": None}, *runs]), ["fix it"])
+
+
 class ClaudeTest(Shared, unittest.TestCase):
     cls = w.Claude
 
