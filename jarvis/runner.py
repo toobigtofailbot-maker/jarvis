@@ -371,7 +371,8 @@ class Runner:
             raise RuntimeError(f"still not accepted after {len(rounds)} reviews: {rounds[-1]}")
         objective = self.objective_of(t)
         base = self.start_of(objective) if t["objective"] else self.tip(objective)
-        start = prior["head"] if prior and rounds else self.tip(objective)
+        # A whole-objective check starts from what was last handed off, so an unblock does not drop finished repairs.
+        start = prior["head"] if prior and (rounds or t["objective"]) else self.tip(objective)
         name = f"{t['id']}-r{run}"
         wt, usage, used = self.worktree(name, start), None, None
         if not t["objective"] or rounds:

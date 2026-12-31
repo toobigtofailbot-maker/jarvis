@@ -135,6 +135,22 @@ class Objective(unittest.TestCase):
         self.assertIn("job budget", self.task(spent)["runs"][-1]["summary"])
         self.assertFalse((self.r.jobs / f"{plan}.rejected-plans").exists())
 
+    def test_0_unblocking_an_objective_keeps_its_repairs(self):
+        root, real = self.submit("slow arithmetic", objective=True), self.r.verify
+        (self.marks / "slow").touch()
+
+        def flaky(head, base, tip):
+            whole = base == self.r.start_of(root) and "triple.py" in self.r.git("ls-tree", "--name-only", head)
+            return (["Tests fail on this commit"], {}) if whole else real(head, base, tip)
+        with mock.patch.object(self.r, "verify", flaky):
+            self.r.run()
+        self.assertEqual((self.task(root)["status"], self.outcomes(root).count("changes_requested")), ("blocked", 3))
+        self.api["operator"].call(f"tasks/{root}/unblock", {})
+        self.assertEqual(self.r.run(), "idle")
+        got = self.task(root)
+        self.assertEqual((got["status"], self.outcomes(root)[-2:]), ("done", ["review_requested", "completed"]))
+        self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", got["accepted_head"]))
+
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")
         p = subprocess.Popen([sys.executable, "-c", DRIVER.format(root=str(ROOT), here=str(pathlib.Path(__file__).parent)),

@@ -95,6 +95,20 @@ class Shared:
             time.sleep(0.1)
         self.fail("the worker's child outlived its caller")
 
+    def test_recovery_stops_what_a_finished_worker_left_running(self):
+        code = ("import sys; from jarvis import worker as w; "
+                f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
+                f"w.Job('o', 'SPAWN LATER', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
+        caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
+        while not (self.cwd / "child.pid").exists():
+            time.sleep(0.05)
+        caller.kill()
+        caller.wait()
+        time.sleep(3)           # on POSIX the worker outlives its caller and finishes
+        r = w.recover(self.p, self.root / "runs", "o", 1)
+        self.assertEqual(r["state"], "unknown" if os.name == "nt" else "succeeded")
+        self.assertFalse(alive(int((self.cwd / "child.pid").read_text() or 0)))
+
     def test_recovery_leaves_a_reused_pid_alone(self):
         self.run_("ok")
         d = w.attempt_dir(self.root / "runs", "j", 1)
@@ -156,12 +170,14 @@ class CodexTest(Shared, unittest.TestCase):
         self.assertIsNone(quota("codex-silent"))
         self.assertIsNone(quota("codex-odd")["percent"])
         self.assertEqual(quota("codex-far"), {"percent": 96, "resets_at": None, "included": True})
+        self.assertEqual(quota("codex-part")["percent"], 95.5)
+        self.assertIs(quota("codex-bare")["included"], False)       # no windows, but a clear no
         self.assertIsNone(quota("codex-gone"))
         self.assertIsNone(w.Codex([str(self.root / "no-such-cli")]).quota(5))
 
     def test_quota_never_outlives_its_limit_or_leaves_a_process(self):
         pid = self.root / "pid"
-        for style, limit in (("codex-child", 20), ("codex-stuck", 5), ("codex-flood", 20)):
+        for style, limit in (("codex-child", 20), ("codex-stuck", 5), ("codex-flood", 20), ("codex-lines", 5)):
             t = time.time()
             got = w.Codex([sys.executable, FAKE, f"{style}@{pid}"]).quota(limit)
             self.assertEqual(got is None, style != "codex-child", style)

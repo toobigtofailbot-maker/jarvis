@@ -123,7 +123,9 @@ class Codex(Provider):
                 deadline = time.monotonic() + timeout_s
                 while time.monotonic() < deadline and os.path.getsize(out.name) < 1_000_000:
                     over = p.poll() is not None
-                    r = next((e for e in _events(Path(out.name)) if e.get("id") == 2), None)
+                    with open(out.name, "rb") as f:     # a flood must not keep us reading
+                        lines = f.read(1_000_000).decode("utf-8", "replace").splitlines()
+                    r = next((e for e in _parse(lines) if e.get("id") == 2), None)
                     if r or over:
                         return _quota(r["result"])
                     time.sleep(0.1)
@@ -284,8 +286,9 @@ def _parse(lines):
 
 def _quota(r):
     def number(x, top):
-        return x if type(x) is int and 0 <= x <= top else None
-    windows = [x for x in map(r["rateLimits"].get, ("primary", "secondary")) if isinstance(x, dict)]
+        return x if type(x) in (int, float) and 0 <= x <= top else None
+    limits = r.get("rateLimits")        # may be missing while `ordinaryUsageAllowed` still says no
+    windows = [x for x in map(limits.get, ("primary", "secondary")) if isinstance(x, dict)] if isinstance(limits, dict) else []
     known = [(number(x.get("usedPercent"), 1000), number(x.get("resetsAt"), 10**10)) for x in windows]
     percent, resets_at = max((k for k in known if k[0] is not None), key=lambda k: k[0], default=(None, None))
     included = r.get("ordinaryUsageAllowed")
@@ -325,6 +328,13 @@ def _born(pid):
         k.CloseHandle(h)
 
 
+def _boot():
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return None
+
+
 def _kill_group(pid):
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
@@ -345,6 +355,15 @@ def _group_alive(pgid):
         if int(group) == pgid and state not in "ZX":
             return True
     return False
+
+
+def _await_group_end(pgid):
+    """The kernel kills a group in its own time, and the caller commits the worktree next."""
+    deadline = time.monotonic() + 10
+    while _group_alive(pgid):
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"processes of worker {pgid} could not be stopped")
+        time.sleep(0.01)
 
 
 def _contain(p):
@@ -368,10 +387,8 @@ def _kill_tree(p, contained):
     else:
         _kill_group(p.pid)
     p.wait(30)
-    # The kernel kills the rest of a POSIX group in its own time, and the caller commits the worktree next.
-    deadline = time.monotonic() + 5
-    while not contained and _group_alive(p.pid) and time.monotonic() < deadline:
-        time.sleep(0.01)
+    if not contained:
+        _await_group_end(p.pid)
 
 
 def attempt_dir(root, job_id, attempt):
@@ -401,7 +418,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
         contained = None
         try:
             contained = _contain(p)
-            _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid)})
+            _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid), "boot": _boot()})
             beat = time.monotonic()
             deadline = beat + job.timeout_s
             while p.poll() is None:
@@ -459,7 +476,10 @@ def recover(provider, root, job_id, attempt):
         return json.loads((d / "result.json").read_text(encoding="utf-8"))
     if (d / "pid.json").exists():       # an orphaned worker must not keep editing the worktree
         old = json.loads((d / "pid.json").read_text(encoding="utf-8"))
-        if old["born"] and _born(old["pid"]) == old["born"]:
+        born = _born(old["pid"])
+        # On POSIX a finished worker can leave its group behind. Until the group ends, no new process gets its number.
+        left = born is None and old.get("boot") and old["boot"] == _boot() and _group_alive(old["pid"])
+        if left or old["born"] and born == old["born"]:
             _kill_group(old["pid"])
             for _ in range(100):
                 if _born(old["pid"]) != old["born"]:
@@ -467,6 +487,7 @@ def recover(provider, root, job_id, attempt):
                 time.sleep(0.1)
             else:
                 raise RuntimeError(f"orphaned worker {old['pid']} could not be stopped")
+            _await_group_end(old["pid"])
     return _finish(provider, d, None, None, None)
 
 
