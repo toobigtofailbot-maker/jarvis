@@ -2,3 +2,6 @@
 ebc368c3d3226d213a2a6e9710a610f93b47e553:scripts/skills_manifest.py:generic-api-key:23
 # Reviewed false positive: invented secrets that the delegation screen must refuse (tests/test_delegate.py).
 d504cadb5fb34b2fc703ede1ed7dd9853cf7b916:tests/test_delegate.py:generic-api-key:80
+# Reviewed false positives, same kind: invented values in tests/test_delegate.py.
+5103e13c6cb5edf6aad5035f16ed712ab6dcc137:tests/test_delegate.py:generic-api-key:89
+6d69f4a19a6ddee6113474825e1ea8219becc992:tests/test_delegate.py:generic-api-key:123
