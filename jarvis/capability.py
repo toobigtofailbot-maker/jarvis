@@ -28,11 +28,14 @@ class SandboxUnavailable(RuntimeError):
 @functools.cache
 def cpus():
     """At most 4. Docker refuses to start a container that asks for more than the host has."""
-    r = subprocess.run(["docker", "info", "--format", "{{.NCPU}}"], capture_output=True, text=True)
     try:
-        return str(min(4, int(r.stdout)))
-    except ValueError:
-        raise SandboxUnavailable(r.stderr.strip()[-400:]) from None
+        r = subprocess.run(["docker", "info", "--format", "{{.NCPU}}"], capture_output=True, text=True, timeout=60)
+        count = int(r.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        raise SandboxUnavailable(f"docker does not answer: {e}"[:400]) from None
+    if r.returncode or count < 1:       # an unreachable daemon reports 0, which `docker run` reads as no limit
+        raise SandboxUnavailable(f"docker does not answer: {r.stderr.strip()}"[:400])
+    return str(min(4, count))
 
 
 def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
@@ -69,7 +72,7 @@ def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
             f.seek(0)
             texts.append(f.read(MAX_OUTPUT).decode("utf-8", "replace").replace("\r\n", "\n"))
     if p.returncode == 125 and subprocess.run([*cmd[:cmd.index(IMAGE)], IMAGE, "true"], capture_output=True).returncode:
-        raise SandboxUnavailable(texts[1].strip()[-400:])
+        raise SandboxUnavailable(texts[1].strip()[:400])
     return subprocess.CompletedProcess(argv, 1 if note else p.returncode, texts[0], texts[1] + note)
 
 

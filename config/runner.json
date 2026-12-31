@@ -24,6 +24,7 @@
     "jarvis/runner.py",
     "jarvis/worker.py",
     "jarvis/capability.py",
+    "jarvis/report.py",
     "docs/AUTHORIZATION.md"
   ],
   "protected_names": [

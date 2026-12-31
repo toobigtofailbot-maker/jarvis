@@ -59,6 +59,10 @@ class Render(unittest.TestCase):
 ## Accepted
 - No head (head unavailable)""")
 
+    def test_triage_after_a_block_needs_the_owner(self):
+        tasks = [{"status": "triage", "title": "Deploy", "runs": [{"outcome": "blocked", "summary": "needs a login"}]}]
+        self.assertEqual(report.render(tasks, []), "## Needs you\n- Deploy (needs a login)")
+
     def test_empty(self):
         for tasks in ([], [{"status": "cancelled", "title": "Ignore"}]):
             self.assertEqual(report.render(tasks, []), "There is nothing to report.")

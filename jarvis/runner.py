@@ -477,16 +477,16 @@ def main():
     a.add_argument("--effort", default="medium")
     a.add_argument("--model")
     a = a.parse_args()
-    r = Runner(a.url, a.state / "tokens", a.repo, a.state, worker.PROVIDERS[a.maker](), worker.PROVIDERS[a.checker](),
-               capabilities=Capabilities(a.state, "jarvis"), base=a.base, effort=a.effort, model=a.model)
     try:
+        r = Runner(a.url, a.state / "tokens", a.repo, a.state, worker.PROVIDERS[a.maker](), worker.PROVIDERS[a.checker](),
+                   capabilities=Capabilities(a.state, "jarvis"), base=a.base, effort=a.effort, model=a.model)
         for provider in {type(p): p for p in (r.maker, r.checker)}.values():
             provider.check_auth()
             provider.check_isolation([a.state.resolve() / f"tokens/{role}-a" for role in ("operator", "maker", "checker", "ingress")],
                                      [a.state.resolve(), pathlib.Path(r.git("rev-parse", "--path-format=absolute", "--git-common-dir"))])
         r.log("finished", result=r.run())
     except (Paused, *NOT_READY) as e:
-        r.log("paused", reason=str(e))
+        Runner.log(None, "paused", reason=str(e))
         sys.exit(75)        # EX_TEMPFAIL: run the same command later
 
 

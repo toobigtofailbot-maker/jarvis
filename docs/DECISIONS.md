@@ -9,4 +9,4 @@
 | API-key logins are refused | No paid fallback without a preset budget | The owner sets a budget |
 | ruff adopted, pyflakes rejected | 8 of 8 seeded defects against 5 of 8, no false alarms, 45 ms per file against 716 ms | A better candidate wins the same test |
 | Standard library only | Fewer dependencies to trust | A capability passes adoption |
-| One reviewed exception in the secret scan | The match was a public repository name; the exception names one line of one commit | |
+| One reviewed exception in the secret scan | The match was a public commit id; the exception names one line of one commit | |

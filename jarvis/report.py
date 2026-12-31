@@ -41,8 +41,10 @@ def render(tasks, knowledge) -> str:
         if status not in SECTIONS:
             continue
         title = _text(task["title"])
-        if status == "blocked":
-            runs = task.get("runs") or []
+        runs = task.get("runs") or []
+        # Hermes returns a repeatedly blocked task to triage for a person; the runner leaves it there.
+        waiting = status == "blocked" or status == "triage" and runs
+        if waiting:
             summary = (runs[-1].get("summary") or "") if runs else ""
             detail = _text(summary.splitlines()[0]) if summary else ""
             detail = detail or "summary unavailable"
@@ -51,7 +53,7 @@ def render(tasks, knowledge) -> str:
             detail = _text(head[:7]) or "head unavailable"
         else:
             detail = status
-        sections[SECTIONS[status]].append(f"- {title} ({detail})")
+        sections["Needs you" if waiting else SECTIONS[status]].append(f"- {title} ({detail})")
 
     for entry in knowledge[:5]:
         lesson = _text(entry["lesson"])

@@ -7,6 +7,7 @@ Each review was done by a separate agent with a fresh context, on an exact commi
 | 1 | `c2489b0` | Changes required: 1 critical, 6 high, 12 medium |
 | 2 | `0abcece` | Changes required: 2 high, 1 medium-high, 2 medium, 3 low |
 | 2, recheck | `39fef66` | Approved for real Codex workers on this host, private repository, a person merges |
+| 3, changes since then | `ad997f2` | Changes required: 3 medium, 2 low. No new way past a gate, nothing hidden in the worker-written report |
 
 ## Round 1
 | Finding | Resolution |
@@ -34,6 +35,17 @@ Each review was done by a separate agent with a fresh context, on an exact commi
 | N6 The isolation check could pass without proving anything | Files must exist, all tokens are checked, and writes to runtime state must fail too |
 | N7 An interrupted adoption was never continued | It resumes |
 | N8 Containers outlived a killed runner | Time limit inside the container, CPU limit |
+
+## Round 3
+| Finding | Resolution |
+|---|---|
+| The CPU limit became "none" when Docker did not answer | An answer below 1 or a failed call pauses the runner; tested |
+| The report listed tasks waiting for the owner as in progress. Two Codex checks had missed it | Listed under "Needs you" with the reason; tested |
+| Workers could edit the report, which the owner runs with the operator token | Protected |
+| A missing CLI or Docker gave a crash, not a pause | Pauses |
+| Wrong reason written beside the secret-scan exception | Corrected |
+
+Left as is: the report shows Markdown escapes in a terminal, and a rejected plan appears only as `triage`.
 
 ## Not covered by any review
 A second attempt inside a worktree whose `.codex/` folder an earlier attempt altered (Codex appears to protect that folder itself).

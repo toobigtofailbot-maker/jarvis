@@ -1,6 +1,6 @@
 import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
-from jarvis import runner, worker as w
+from jarvis import capability, runner, worker as w
 
 FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
 SCHEMA = {"type": "object"}
@@ -79,7 +79,7 @@ class Shared:
         self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
 
     def test_no_worker_survives_a_killed_caller(self):
-        code = ("import sys; from jarvis import runner, worker as w; "
+        code = ("import sys; from jarvis import worker as w; "
                 f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
                 f"w.Job('o', 'HANG', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
         caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
@@ -167,10 +167,34 @@ class ProtectedPaths(unittest.TestCase):
         r = runner.Runner.__new__(runner.Runner)
         r.config = json.loads((runner.ROOT / "config/runner.json").read_text())
         for path in (".gitleaksignore", "sub/.gitleaksignore", ".GITLEAKS.toml", ".gitattributes", ".github/workflows/ci.yml",
-                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "scripts/verify.py"):
+                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py"):
             self.assertTrue(r.banned(path), path)
-        for path in ("jarvis/report.py", "tests/test_report.py", "docs/STATE.md"):
+        for path in ("jarvis/new.py", "tests/test_report.py", "docs/STATE.md"):
             self.assertFalse(r.banned(path), path)
+
+
+class HostProblems(unittest.TestCase):
+    def test_cpu_limit_is_never_unlimited(self):
+        self.addCleanup(capability.cpus.cache_clear)
+        def answer(code, out):
+            capability.cpus.cache_clear()
+            return mock.patch.object(capability.subprocess, "run", return_value=subprocess.CompletedProcess([], code, out, "no daemon"))
+        for code, out in ((1, "0"), (0, "0"), (1, "8"), (0, "")):
+            with answer(code, out), self.assertRaises(capability.SandboxUnavailable):
+                capability.cpus()
+        for out, limit in (("2", "2"), ("22", "4")):
+            with answer(0, out):
+                self.assertEqual(capability.cpus(), limit)
+        capability.cpus.cache_clear()
+        for problem in (FileNotFoundError("docker"), subprocess.TimeoutExpired("docker", 60)):
+            with mock.patch.object(capability.subprocess, "run", side_effect=problem), self.assertRaises(capability.SandboxUnavailable):
+                capability.cpus()
+
+    def test_missing_cli_pauses_the_runner(self):
+        absent = mock.Mock(side_effect=w.AuthUnavailable("not installed"))
+        with mock.patch.dict(w.PROVIDERS, codex=absent), mock.patch.object(sys, "argv", ["runner"]), self.assertRaises(SystemExit) as e:
+            runner.main()
+        self.assertEqual(e.exception.code, 75)
 
 
 if __name__ == "__main__":
