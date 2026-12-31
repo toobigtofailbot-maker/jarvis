@@ -13,7 +13,7 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | Milestone | Status | Left |
 |---|---|---|
 | M0 foundation | completed and verified | |
-| M1 guarded native runtime | verified in containers, locally and on hosted Linux | Per-project isolation of real workers (B05), native fairness between projects (B17) |
+| M1 guarded native runtime | partial: gateway, crash and container isolation tests pass locally and on hosted Linux | Provider outages (B04), per-project isolation of real workers (B05), restore on another host (B09), fairness between projects (B17), owner channel (B20) |
 | M2 objective runner | partial: works with real Codex workers | Claude Code worker, branch protection |
 | M3 capability system | partial: adopt, admit, revoke and restore work, one tool adopted and used | Search accuracy, sharing between projects, token savings |
 | M4 self-build pilot | partial: one real objective accepted after one repair | Larger objectives, comparison with a baseline |

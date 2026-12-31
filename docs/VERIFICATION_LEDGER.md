@@ -21,7 +21,7 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 | B08 same skill on both runtimes | partial | One objective-delivery skill, byte-identical for both hosts | Measured benefit on a holdout |
 | B09 backup and restore | partial | Online backup restored into an empty stack (`test_zz_backup_restores_into_an_empty_stack`) | Encrypted, on another host, with measured RPO and RTO |
 | B10 24 h soak | not started | | Needs the dedicated server |
-| B11 official unattended accounts | partial | Codex: six real jobs ran unattended on a ChatGPT subscription, all succeeded, login type checked before each | Claude Code: standalone CLI is not signed in, and this host cannot isolate it |
+| B11 official unattended accounts | partial | Codex: all six pilot jobs ran unattended on a ChatGPT subscription, login type checked before each. Two earlier attempts failed (model unavailable, usage limit) and led to the pause behaviour | Claude Code: standalone CLI is not signed in, and this host cannot isolate it |
 | B12 independent monitor | not started | `/healthz` exists; hung workers time out and expired claims return to the queue | External watchdog and notification |
 | B13 unfamiliar briefs | not started | | |
 | B14 research comparison | not started | | |

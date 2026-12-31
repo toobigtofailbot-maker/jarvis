@@ -49,4 +49,4 @@ Each review was done by a separate agent with a fresh context, on an exact commi
 Left as is: the report shows Markdown escapes in a terminal, and a rejected plan appears only as `triage`.
 
 ## Not covered by any review
-A second attempt inside a worktree whose `.codex/` folder an earlier attempt altered (Codex appears to protect that folder itself).
+Native Linux is covered by hosted tests only. A second attempt inside a worktree whose `.codex/` folder an earlier attempt altered (Codex appears to protect that folder itself).
