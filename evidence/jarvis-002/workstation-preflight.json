@@ -1,0 +1,1322 @@
+{
+ "schema": 1,
+ "objective": "JARVIS-002",
+ "phase": "workstation preflight",
+ "at": "2026-12-31T03:25:30+00:00",
+ "worker_jobs_started": 0,
+ "repository": {
+  "name": "toobigtofailbot-maker/jarvis",
+  "owner_checkout": {
+   "path": "C:/GitHub/JARVIS/jarvis",
+   "branch": "objective/jarvis-001",
+   "head": "2519ff6d7de4ef2951988c709f76ac794f46a44f",
+   "dirty": false,
+   "behind_main": true
+  },
+  "preflight_worktree": {
+   "path": "C:/GitHub/JARVIS/jarvis-002-workstation",
+   "local_branch": "jarvis-002-workstation",
+   "based_on": "2a9af4fe187f4d7de37e9ba7516c5685550e2870"
+  },
+  "main": "7bbc5c72906abcaaf140cf51e437639cd96c6b2c"
+ },
+ "host": {
+  "os": "Windows 11 Home 10.0.26300",
+  "python": "3.14.3",
+  "docker": {
+   "server": "29.10.2",
+   "running": true,
+   "ncpu": 22
+  }
+ },
+ "stack": {
+  "up": true,
+  "services": [
+   "gateway (healthy)",
+   "worker-a",
+   "worker-b",
+   "verifier-a"
+  ],
+  "healthz_status": 200,
+  "healthz_ok": true,
+  "images": "built from the JARVIS-001 checkout, about 5 hours before this preflight"
+ },
+ "codex": {
+  "pinned": "0.180.0",
+  "pinned_installed_in": "owner checkout only",
+  "global": "0.142.0",
+  "login_type": "ChatGPT",
+  "runner_auth_check": "pass",
+  "runner_isolation_check": "pass (18.9 s, no model call)"
+ },
+ "claude": {
+  "version": "2.1.193",
+  "loggedIn": false,
+  "authMethod": "none",
+  "runner_auth_check": "fails: not signed in"
+ },
+ "worker_budget": {
+  "unit": "worker invocations",
+  "period_timezone": "UTC",
+  "read_at": "2026-12-31T03:24:47Z",
+  "2026-12-31": {
+   "cap": 14,
+   "reserved": 6,
+   "left": 8
+  },
+  "2026-12-30": {
+   "cap": 14,
+   "reserved": 0
+  }
+ },
+ "documents": {
+  "JARVIS_MASTER_SKILL_REGISTRY.md": {
+   "found": "~/Downloads",
+   "sha256": "1c33cf78f660fafa5ecc6678835b409280a933dacf85c6ac792df5b0d8cc356f",
+   "copied_to": "docs/JARVIS_MASTER_SKILL_REGISTRY.md",
+   "secret_or_personal_pattern_hits": 0
+  },
+  "JARVIS_PROJECTS_OPERATING_MODEL.md": {
+   "found": null,
+   "searched": [
+    "C:/GitHub/JARVIS",
+    "~/Downloads"
+   ]
+  },
+  "JARVIS_001_IMPLEMENTATION_RETURN.zip": {
+   "found": [
+    "C:/GitHub/JARVIS",
+    "~/Downloads"
+   ],
+   "sha256": "710a4bfe86f150af61ebbcdfd6aab3cc8771f8e7b6d5b1dba386750104d75f85",
+   "copies_identical": true
+  }
+ },
+ "skills": {
+  "digest_function": "scripts/skills_manifest.py digest()",
+  "mismatches": [],
+  "requested_names_copied": 23,
+  "folders_copied": 40,
+  "notes": [
+   "Originals are stored byte for byte; skills/originals/.gitattributes turns line-ending conversion off, otherwise the digests would change.",
+   "Copied once under claude-code because both hosts are identical: ponytail, ponytail-review, ponytail-audit, ponytail-debt, ponytail-gain, ponytail-help.",
+   "The pattern hits in copied skills were read: post_patch_validation.py:797 is a marker variable and viz.py:143-144 are package versions, not credentials or addresses.",
+   "Pattern hits in skills that were not copied were located by pattern only and not reviewed.",
+   "personal_path_at marks PROVENANCE files that contain the Windows user folder of the owner; they were kept unmodified."
+  ],
+  "entries": [
+   {
+    "name": "wp-predraft-inspector",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "a759a92c694c5b8c54ace8097ba97e1bb77caf7a7986c05eedfe6632749969b9",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "c009e5a8bade04028832edfca9228b8883bf64a1e55cebfc6950beed6b69cea2",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "wp-minimum-test-plan",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "c2a77a1296b0d1d74907dbbd1efc8e2640f6eb1daa96e30478f4343d820a7c52",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "c73629e89e92996e7759290ce876783044c13b6489ed5fcd300185b65fcff1f6",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "wp-one-shot-review",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "298ca6e8f6e8370933ba0f753e637a719ba4e0b6216551ac7fe3541c976e191b",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "30bd851457b8fbe67b77d5b823ad46a2abec8f164098f68a91e51678cefe48b4",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "wp-readiness-preflight",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "6837d4583a78ee45657353df27c849265e77ba1f4dc284fbdafe71ed6433aa8e",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "576ad0a36a3468e359f63bbf0032d7d5e3d38edfd97c48f44452bb0c5f3f55c8",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "prompt-optimizer",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "66eaddda651afc87581fa1f31ca910f7b97b2fd3ca6e3c4c3ea81d6db83d1748",
+      "matches_manifest": true,
+      "files": 8,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "74866f8cfae4f0934a415b1f5d987bbade6c7d3864d16210d71a33f904e5481f",
+      "matches_manifest": true,
+      "files": 8,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "pr-evidence-reconcile",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "2addbda98fc951b45e99e47862e49d612b79f55db967456b143370018ed418f4",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "e930e59b43cb47a65701dc1df13fadf5e51268782ab99244f561a05f8451b269",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "verification-before-completion",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "08c83dfa8ebee9d741f991e670bfcfc6ea628c0fd53fc62faa836f2ba8e4c9a7",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "4ea732b07e7160525d694ec3a850add43ca05e2778f147ad98c8247640c1c413",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "session-handoff-compact",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "86adbb499b1ff93aad1c36ae1c861ad6aea4eac21eeba707949dda2f8a2c640a",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "3055120cdb7f8ec1045c7ac5ad606f1383c0f041dc8235b6fe45604ec21e6d4b",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "doc-coauthoring",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "ed4dde024da2be1540c546444b6a6de86efd4db6ebb3e0d7d8156640bfcea255",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "85fbad48d3c229db5f97b064829205ffb782768c2462c452755ebcbdeefc18c2",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "speckit-specify",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "a43ca794edae102ad989b5f5dbd8053fe6eccbaf847c5a1b1176f3d5e02b76d7",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [],
+      "personal_path_at": [
+       "PROVENANCE.json:15"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "3253feeb22371be4865df62749d89c961bc540602b35c83d6f1bd6c82b94627e",
+      "matches_manifest": true,
+      "files": 4,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "speckit-plan",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "1420214ca27e7ff980f088de22e00477280ee1a704a794012a1d256cb9c579ac",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [],
+      "personal_path_at": [
+       "PROVENANCE.json:15"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "98936534e97f647c67dfb06b9874c6b5b6d6acca033f931d205b2f5e12a67254",
+      "matches_manifest": true,
+      "files": 4,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "speckit-tasks",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "81176bd51a8b19bc9b07a3eaae55436426e6fe16060b3e11e51c4079a360e91e",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [],
+      "personal_path_at": [
+       "PROVENANCE.json:15"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "0d124dc3108fbaa0d9106c447511f24c9f2d1c45ebf41a307e5a4e85f18fac5b",
+      "matches_manifest": true,
+      "files": 4,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "speckit-implement",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "745ac6a172619c17b003c7d35b4825b8977feb791b4599e3c91180abeb900ece",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [],
+      "personal_path_at": [
+       "PROVENANCE.json:15"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "9cbcd24b2585b55b458ebb08bf73e51dffe8edd7e4cc2819fd56cf0bdcb5b350",
+      "matches_manifest": true,
+      "files": 4,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "speckit-analyze",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "52b6b11703cd84cbb04cfa8c4e1df000b1466c1a3dfbecc8608173c3c120681e",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [],
+      "personal_path_at": [
+       "PROVENANCE.json:15"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "152bbbf745946f585153aa88282091e1545adb96e46a1907eacc02e360d8898c",
+      "matches_manifest": true,
+      "files": 4,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "icm-architect",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "b3f433972a70a25662fd9382efd768b7c9d59d99373b31a79d53e9f9882640e8",
+      "matches_manifest": true,
+      "files": 26,
+      "scripts": [
+       "scripts/index.py",
+       "scripts/links.py",
+       "scripts/quotes.py",
+       "scripts/viz.py"
+      ],
+      "personal_path_at": [
+       "PROVENANCE.json:38"
+      ],
+      "secret_pattern_at": [],
+      "email_pattern_at": [
+       "scripts/viz.py:143",
+       "scripts/viz.py:144"
+      ]
+     },
+     "codex": {
+      "present": true,
+      "digest": "8da82d58c6a37bbc330d53ad719ef83cb06feeab6cbe159dfb56fcd27997de18",
+      "matches_manifest": true,
+      "files": 26,
+      "scripts": [
+       "scripts/index.py",
+       "scripts/links.py",
+       "scripts/quotes.py",
+       "scripts/viz.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": [
+       "scripts/viz.py:143",
+       "scripts/viz.py:144"
+      ]
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "ponytail",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "ponytail-review",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "ponytail-audit",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "d42624701c82bb128c4718f3117fa07bedad906883eda8a864b1b5d1141aa672",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "d42624701c82bb128c4718f3117fa07bedad906883eda8a864b1b5d1141aa672",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "ponytail-debt",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "5bd73308df6909a4458a880c5db663be9aedea83e9f559781830dedfd82a5769",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "5bd73308df6909a4458a880c5db663be9aedea83e9f559781830dedfd82a5769",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "ponytail-gain",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "7d62d315ed1f6c50280c5002c5c45603ca7cf4e3cf7e7f23b26ec464b77fa0a2",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "7d62d315ed1f6c50280c5002c5c45603ca7cf4e3cf7e7f23b26ec464b77fa0a2",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "ponytail-help",
+    "copied": [
+     "claude-code"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "625790f1f8b8a01f81b6039d374dc3517c2a9db79a1dbdc6b4a9b9f3a7f86fd7",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "625790f1f8b8a01f81b6039d374dc3517c2a9db79a1dbdc6b4a9b9f3a7f86fd7",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": true
+   },
+   {
+    "name": "code-simplifier",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "c7366a669d2d51d123b9e7fd60574cee7208d57e052ffe1c67aa374375d9f261",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "289fc2f3dd3e6ccefa04a6f0c71e20f4c22388cd9e37f17858566a1d227500ef",
+      "matches_manifest": true,
+      "files": 2,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "systematic-debugging",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "1f44389fcf2024836da756ff897300261874515c56d2f62bd73da3b3ce8ecb5c",
+      "matches_manifest": true,
+      "files": 12,
+      "scripts": [
+       "condition-based-waiting-example.ts",
+       "find-polluter.sh"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "ba4938bd428378ec8d2de3f43f7487beaf24c52403428dc95e4e0b5c30431afc",
+      "matches_manifest": true,
+      "files": 12,
+      "scripts": [
+       "condition-based-waiting-example.ts",
+       "find-polluter.sh"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "property-based-testing",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "3fd6360fd17823fe34179b153901623f9f455d69634526143db1aecd6a3e1a83",
+      "matches_manifest": true,
+      "files": 10,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "fdc824317c2c382d2a5bc97c575ec5c7d4eec68bca8ace2272bcae6b32baabf8",
+      "matches_manifest": true,
+      "files": 10,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "mutation-testing",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "96017caf19c3fbdc7506c02f17ccd8983668f113ecdd2e0ccb578ed5e3d718db",
+      "matches_manifest": true,
+      "files": 13,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "workflows/bug-hunter.md:102"
+      ],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "624ec65ad04db9734c0eec2a23cc6da731cad35821fa0a0f80b59efef49e6af4",
+      "matches_manifest": true,
+      "files": 13,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "workflows/bug-hunter.md:102"
+      ],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "differential-review",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "a26b8d889d8d1c3aa8d65ee1cac5f68862b238675f95b1cef2886c61ed6756da",
+      "matches_manifest": true,
+      "files": 8,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "e90ef34c09d87977141109fd9bb3e1a265e2cdeb0eef0ff4836efa2a38a0f172",
+      "matches_manifest": true,
+      "files": 8,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "post-patch-validation",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "697e4d436743534d33d85d2a0a992e6390b9874acebb887f9293c7f3aa29bf87",
+      "matches_manifest": true,
+      "files": 6,
+      "scripts": [
+       "scripts/post_patch_validation.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "scripts/post_patch_validation.py:797"
+      ],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "b74a7accce3d2ea54ccfea36490effde41f2e09c8c6b6a0ea4b3dfc292b7a9ed",
+      "matches_manifest": true,
+      "files": 6,
+      "scripts": [
+       "scripts/post_patch_validation.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "scripts/post_patch_validation.py:797"
+      ],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "canonical-evidence-audit",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "d71e2b0086501ce249687333b096862541bb18b725b9553e2f2fe4bd011a71b6",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "9282e0919b49b5eefc80cf3ad9afc69e8fa39a890986092896f994c4d9c394ad",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "spec-to-code-compliance",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "d1f9300b9b1ed04b8e8c656b9a5a2fb250b887e5b7b5508d10c751ba56919ade",
+      "matches_manifest": true,
+      "files": 8,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "e7217969ae2025286bbadab9e0eb414ed672c03b4fc39c7168b3390f47c1a021",
+      "matches_manifest": true,
+      "files": 11,
+      "scripts": [
+       "upstream/workflows/spec-compliance.js"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "runtime-authority-boundary-review",
+    "copied": [
+     "claude-code",
+     "codex"
+    ],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "5cc80324b217561577b1ba4cb2e1b44072eed8327b8a0bb8a457c03cc55ef50e",
+      "matches_manifest": true,
+      "files": 1,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "2783bea79956b38bfb2d0f7dd87239a08e8b4b9e117a2eaa5a193fd5f0fe0b78",
+      "matches_manifest": true,
+      "files": 3,
+      "scripts": [
+       "scripts/inspect.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "security-review",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": false,
+      "manifest_digest": null
+     },
+     "codex": {
+      "present": true,
+      "digest": "5918ebbfdd7164b8952738acf6c76efb8df1b32d32a04a2bb144663a1da2f611",
+      "matches_manifest": true,
+      "files": 23,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "languages/javascript.md:160",
+       "references/api-security.md:230",
+       "references/api-security.md:48",
+       "references/api-security.md:54",
+       "references/cryptography.md:80",
+       "references/csrf.md:146",
+       "references/csrf.md:172",
+       "references/csrf.md:210",
+       "references/csrf.md:36",
+       "references/csrf.md:42",
+       "references/csrf.md:52",
+       "references/csrf.md:53",
+       "references/injection.md:107",
+       "references/logging.md:23",
+       "references/modern-threats.md:149",
+       "references/modern-threats.md:409",
+       "references/supply-chain.md:149"
+      ],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "supply-chain-risk-auditor",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "0047967351521d076c6170a418a95715fdb2b889ebd073cdf7abb3dd9d86c3d2",
+      "matches_manifest": true,
+      "files": 14,
+      "scripts": [
+       "scripts/collect.py",
+       "scripts/model.py",
+       "scripts/render.py",
+       "scripts/sources.py",
+       "scripts/test_collect.py",
+       "scripts/test_model.py",
+       "scripts/test_render.py",
+       "scripts/test_sources.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "scripts/collect.py:1431"
+      ],
+      "email_pattern_at": [
+       "scripts/test_collect.py:129",
+       "scripts/test_collect.py:190",
+       "scripts/test_collect.py:229",
+       "scripts/test_collect.py:426",
+       "scripts/test_collect.py:471",
+       "scripts/test_sources.py:41",
+       "scripts/test_sources.py:42"
+      ]
+     },
+     "codex": {
+      "present": true,
+      "digest": "13392bf2b5567caa0c6baab5d993cda471fab2b4c7926cb0fdb483bca1b5ffe9",
+      "matches_manifest": true,
+      "files": 17,
+      "scripts": [
+       "scripts/collect.py",
+       "scripts/model.py",
+       "scripts/render.py",
+       "scripts/sources.py",
+       "scripts/test_collect.py",
+       "scripts/test_model.py",
+       "scripts/test_render.py",
+       "scripts/test_sources.py"
+      ],
+      "personal_path_at": [
+       "scripts/__pycache__/model.cpython-311.pyc:18",
+       "scripts/__pycache__/model.cpython-313.pyc:18",
+       "scripts/__pycache__/sources.cpython-311.pyc:30"
+      ],
+      "secret_pattern_at": [
+       "scripts/collect.py:1431"
+      ],
+      "email_pattern_at": [
+       "scripts/test_collect.py:129",
+       "scripts/test_collect.py:190",
+       "scripts/test_collect.py:229",
+       "scripts/test_collect.py:426",
+       "scripts/test_collect.py:471",
+       "scripts/test_sources.py:41",
+       "scripts/test_sources.py:42"
+      ]
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "secret-serialization",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "7d8d17a7104eab7d924b925ae8c1d97d4586a5a771094c935057bfc26e1289a2",
+      "matches_manifest": true,
+      "files": 6,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "references/javascript-typescript.md:54",
+       "references/python.md:182",
+       "references/python.md:55"
+      ],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "d718b0b12af26cd82ffe942a66a3f73b0da51bb16667b21d1aba32b1068337f4",
+      "matches_manifest": true,
+      "files": 6,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "references/javascript-typescript.md:54",
+       "references/python.md:182",
+       "references/python.md:55"
+      ],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "gha-security-review",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "68dd4327fd221b91a65bee6b9737af7a75004b138b0e4ff69f673f6b80977c3a",
+      "matches_manifest": true,
+      "files": 11,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "references/expression-injection.md:284"
+      ],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "d7cacb7388e12369d3249036f2ccd91163356c5a18ddd34b2146679b33d0ae59",
+      "matches_manifest": true,
+      "files": 12,
+      "scripts": [],
+      "personal_path_at": [],
+      "secret_pattern_at": [
+       "references/expression-injection.md:284"
+      ],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "semgrep",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "98c9bce12ca8b5264a7c2e72246e62e1fd640d4fea38296aeb477e6c57b7dba4",
+      "matches_manifest": true,
+      "files": 10,
+      "scripts": [
+       "scripts/merge_sarif.py",
+       "scripts/run-scans.sh",
+       "scripts/test_merge_sarif.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "c0d781e8c6fd6066f15d5c4f6b437c8435670c11fb853701fa3586a2112b3328",
+      "matches_manifest": true,
+      "files": 10,
+      "scripts": [
+       "scripts/merge_sarif.py",
+       "scripts/run-scans.sh",
+       "scripts/test_merge_sarif.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   },
+   {
+    "name": "codeql",
+    "copied": [],
+    "hosts": {
+     "claude-code": {
+      "present": true,
+      "digest": "24cb4d5dcedf75e8ab1bf1ad570adb06e8b076a5b21181c3367f2af2339c5099",
+      "matches_manifest": true,
+      "files": 35,
+      "scripts": [
+       "scripts/build_log.sh",
+       "scripts/check_db_quality.py",
+       "scripts/find_databases.sh",
+       "scripts/generate_suite.sh",
+       "scripts/test_build_log.py",
+       "scripts/test_build_mode_claims.py",
+       "scripts/test_check_db_quality.py",
+       "scripts/test_find_databases.py",
+       "scripts/test_generation_scripts.py",
+       "scripts/test_script_flags.py",
+       "scripts/test_section_pointers.py",
+       "scripts/test_shell_blocks.py",
+       "scripts/test_suite_templates.py",
+       "scripts/test_verify_query_suite.py",
+       "scripts/verify_query_suite.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     },
+     "codex": {
+      "present": true,
+      "digest": "673f8df27880a6dfca312dd8860a2f3332ee14813629d946a3682b0690bd643b",
+      "matches_manifest": true,
+      "files": 35,
+      "scripts": [
+       "scripts/build_log.sh",
+       "scripts/check_db_quality.py",
+       "scripts/find_databases.sh",
+       "scripts/generate_suite.sh",
+       "scripts/test_build_log.py",
+       "scripts/test_build_mode_claims.py",
+       "scripts/test_check_db_quality.py",
+       "scripts/test_find_databases.py",
+       "scripts/test_generation_scripts.py",
+       "scripts/test_script_flags.py",
+       "scripts/test_section_pointers.py",
+       "scripts/test_shell_blocks.py",
+       "scripts/test_suite_templates.py",
+       "scripts/test_verify_query_suite.py",
+       "scripts/verify_query_suite.py"
+      ],
+      "personal_path_at": [],
+      "secret_pattern_at": [],
+      "email_pattern_at": []
+     }
+    },
+    "hosts_identical": false
+   }
+  ]
+ },
+ "phase_2_prerequisites": [
+  "Install tools/workers in the checkout that runs the runner; without it the runner falls back to the global Codex 0.142.0.",
+  "Pass --state and token paths of the owner checkout, or create a new stack; a new worktree has no .state.",
+  "Rebuild and restart the stack from the reviewed harness head: gateway.py, control.py and hermes_bridge.py changed after the running images were built.",
+  "Raise the budget or wait for the next UTC day if more than 8 worker invocations are needed.",
+  "Use Codex as maker and checker; the Claude CLI is not signed in and has no accepted isolation on this host."
+ ]
+}

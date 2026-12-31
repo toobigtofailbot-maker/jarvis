@@ -1,0 +1,24 @@
+{
+  "repo_only": null,
+  "routes": {
+    "polymarket": [
+      "AGENTS.md",
+      "AI_CODING_AGENT_START_HERE.md",
+      "CODEX_START_HERE.md",
+      "docs/project_status.md",
+      "docs/ai/codex/WP_EXECUTION_STATE_MACHINE.md",
+      "docs/ai/codex/PROTECTED_PATHS.md"
+    ],
+    "cpw": [
+      "AGENTS.md",
+      "docs/project_status.md",
+      "CLAUDE_START_HERE.md",
+      "docs/runbook.md",
+      "docs/ai/codex/COMPACT_WP_TEMPLATE.md"
+    ]
+  },
+  "native_checks": {
+    "polymarket": "Resolve active WP inputs, then python -B tools/wp/wp_readiness_gate.py --wp <actual-prompt> --spec <actual-spec> --repo-root <actual-root> --format json; use required independent certificate per native source. This locator executes none.",
+    "cpw": "Read active WP and native startup/template requirements; identify its exact validation commands. No universal CPW WP-readiness validator was identified. This locator executes none."
+  }
+}

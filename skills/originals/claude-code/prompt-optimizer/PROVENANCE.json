@@ -1,0 +1,14 @@
+{
+ "id": "01",
+ "installed_name": "prompt-optimizer",
+ "source_repo": "https://github.com/getsentry/skills",
+ "source_path": "skills/prompt-optimizer",
+ "pinned_commit": "d18b7aa8ba878354e5c348310230e652f7690f9c",
+ "license": "Apache-2.0",
+ "modifications": [
+  "none (verbatim copy of audited skill directory)"
+ ],
+ "excluded": "plugin hooks, agents/commands outside skill dir, tests, evals",
+ "installed_by": "Claude Code local, 2026-10-10",
+ "file_count": 7
+}

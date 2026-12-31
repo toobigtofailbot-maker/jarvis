@@ -1,0 +1,15 @@
+{
+  "skill": "speckit-tasks",
+  "source_repo": "https://github.com/github/spec-kit",
+  "source_path": "templates/commands/tasks.md",
+  "pinned_commit": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+  "license": "MIT",
+  "upstream_sha256_lf": "34a8bd288de6985c796cfc7b4615139d1042e536ea58321489948596c4a7315c",
+  "copied_files": {
+    "SKILL.md": "412f885cc29fb92cef6f917b728fd14f391a2db9d9f5a46ab5eb61e470fbedf9",
+    "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+  },
+  "adaptation": "In Codex, invoke as `$speckit-tasks`. Treat the current user request as the arguments. If a mandatory extension hook requires another skill/tool, invoke it only when available; otherwise report the unresolved hook and stop before dependent work. Never claim `EXECUTE_COMMAND` ran without executing it.",
+  "scope": "Codex user",
+  "provenance_basis": "verified supplied U01 register plus source-file hash match"
+}

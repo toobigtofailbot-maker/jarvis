@@ -1,0 +1,14 @@
+{
+ "id": "02",
+ "installed_name": "systematic-debugging",
+ "source_repo": "https://github.com/obra/superpowers",
+ "source_path": "skills/systematic-debugging",
+ "pinned_commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3",
+ "license": "MIT",
+ "modifications": [
+  "none (verbatim copy of audited skill directory)"
+ ],
+ "excluded": "plugin hooks, agents/commands outside skill dir, tests, evals",
+ "installed_by": "Claude Code local, 2026-10-10",
+ "file_count": 11
+}

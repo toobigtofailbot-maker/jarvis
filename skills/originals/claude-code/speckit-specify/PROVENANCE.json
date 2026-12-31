@@ -1,0 +1,16 @@
+{
+ "installed_name": "speckit-specify",
+ "source_repo": "https://github.com/github/spec-kit",
+ "source_path": "templates/commands/specify.md",
+ "pinned_commit": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+ "license": "MIT",
+ "modifications": [
+  "rendered by the official Claude integration at this commit, script type py; .specify support in ~/.claude/agent-skill-support/spec-kit"
+ ],
+ "sha256": {
+  "SKILL.md": "4af76d356187b4abd6328d485320039c52f632c1d124460ae341e2eec23117df",
+  "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+ },
+ "installed_by": "Claude Code, WP-EDGEPATH-U01 finality, 2026-12-28",
+ "rollback": "delete C:\\Users\\dersu\\.claude\\skills\\speckit-specify"
+}

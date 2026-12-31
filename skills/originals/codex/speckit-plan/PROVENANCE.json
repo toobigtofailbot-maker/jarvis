@@ -1,0 +1,15 @@
+{
+  "skill": "speckit-plan",
+  "source_repo": "https://github.com/github/spec-kit",
+  "source_path": "templates/commands/plan.md",
+  "pinned_commit": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+  "license": "MIT",
+  "upstream_sha256_lf": "f3bc0eaf215d4eb3199a8eaf947d56bc3e99fd416dcaf164123e95b332e35784",
+  "copied_files": {
+    "SKILL.md": "7424412f588133409352dec266fa7782dc1bd39f092119550cf6055d35d40c81",
+    "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+  },
+  "adaptation": "In Codex, invoke as `$speckit-plan`. Treat the current user request as the arguments. If a mandatory extension hook requires another skill/tool, invoke it only when available; otherwise report the unresolved hook and stop before dependent work. Never claim `EXECUTE_COMMAND` ran without executing it.",
+  "scope": "Codex user",
+  "provenance_basis": "verified supplied U01 register plus source-file hash match"
+}
