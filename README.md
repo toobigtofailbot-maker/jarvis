@@ -5,7 +5,7 @@ An objective goes in; JARVIS plans it, a worker builds it in its own worktree, f
 
 - What is true now and what is next: [docs/STATE.md](docs/STATE.md)
 - Run it: [docs/OPERATIONS.md](docs/OPERATIONS.md)
-- Delegating small public tasks to free models: [docs/FREE_MODELS.md](docs/FREE_MODELS.md)
+- Delegating small tasks to free models: [docs/FREE_MODELS.md](docs/FREE_MODELS.md)
 - How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AUTHORIZATION.md](docs/AUTHORIZATION.md)
 - What has been shown and what has not: [docs/VERIFICATION_LEDGER.md](docs/VERIFICATION_LEDGER.md)
 

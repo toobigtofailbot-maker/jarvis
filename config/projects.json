@@ -1,8 +1,7 @@
 {
   "jarvis": {
     "data_classes": [
-      "project-source",
-      "public"
+      "project-source"
     ],
     "egress": [
       "freellmapi-loopback"

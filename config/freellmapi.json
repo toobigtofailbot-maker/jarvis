@@ -8,7 +8,7 @@
  "kind": "service",
  "need": "low-complexity-delegation",
  "tags": ["delegation", "free-models"],
- "data_class": "public",
+ "data_class": "project-source",
  "egress": ["freellmapi-loopback"],
  "credentials": ["freellmapi-router-key"],
  "cost_units": 0,

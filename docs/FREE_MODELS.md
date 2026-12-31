@@ -1,10 +1,17 @@
 # Free models
-Small public tasks can go to a free model through [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT, the project behind freellmapi.co), self-hosted and pinned in `config/freellmapi.json`. The paid Premium catalog is not used.
+Small tasks can go to a free model through [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT, the project behind freellmapi.co), self-hosted and pinned in `config/freellmapi.json`. The paid Premium catalog is not used.
 
 ## What may be sent
-Assume a provider may keep the text and train on it. Only text the sender declares public: general questions, wording, summaries of public material, throwaway examples about public code. Never personal or private data, credentials, private repositories, trading material, raw logs or transcripts. A pattern screen catches obvious mistakes; it cannot tell that text is public.
+Public text, and JARVIS source code and technical project context (the owner's authorization of 2026-12-31). Assume a provider may keep it, read it and train on it.
 
-An answer is untrusted text. It is not evidence, a review verdict or a test result, and it grants nothing. Hermes workers have no network and do not use this; benchmark runs never do.
+Never: credentials, tokens or keys; personal data; anything from another project, above all trading material; raw logs or transcripts. A pattern screen refuses common secret shapes, addresses, home paths and a few trading words. It cannot tell whose a text is or find every secret, so the sender declares with `--shareable` and answers for it. The screen also refuses some harmless code, such as a line that assigns something named `token`; do that work natively and do not edit text to get it through.
+
+An answer is untrusted text. It is not evidence, a review verdict or a test result, and it grants nothing. Hermes workers have no network and do not use this; controlled benchmark runs never do.
+
+## Worth delegating
+Worth it when the input or the draft is long and a rough result is cheap to check: first drafts of documentation or commit and PR text, summaries of a long file, boilerplate and test-case ideas, a second opinion on wording or an approach.
+
+Not worth it for one-line questions (checking costs as much as answering), or for anything that decides acceptance: design authority, security judgement, review verdicts.
 
 ## Set up (owner, once per machine)
 1. Create the free accounts yourself. Add no payment method or credits to any of them; that is what keeps them free.
@@ -18,7 +25,9 @@ An answer is untrusted text. It is not evidence, a review verdict or a test resu
 5. Put the router's own key in `FREELLMAPI_KEY`, then `python -m jarvis.delegate admit`.
 
 ## Use
-`python -m jarvis.delegate ask --public "Rewrite this sentence in plain English: ..."` or pipe the text in. A refusal says why; do the task with the native model then. Turn it off with `python -m jarvis.capability disable freellmapi` (`revoke freellmapi <reason>` is permanent for that version). After a disable, only the owner turns it back on, with `python -m jarvis.delegate admit --reenable`. Leave the router's response cache off; cached answers are refused.
+`python -m jarvis.delegate ask --shareable "Rewrite this sentence in plain English: ..."` or pipe the text in. Then record what became of the answer with `python -m jarvis.delegate rate <id> used|edited|redone`. `python -m jarvis.delegate report` totals calls, free tokens per provider and ratings; it does not measure native tokens saved.
+
+Run it from the checkout that was admitted, which holds the registry and reads `FREELLMAPI_KEY` from its ignored `.env`. On the owner's workstation every thread uses that one checkout, so the record stays in one place. A refusal says why; do the task with the native model then. Turn it off with `python -m jarvis.capability disable freellmapi` (`revoke freellmapi <reason>` is permanent for that version). After a disable, only the owner turns it back on, with `python -m jarvis.delegate admit --reenable`. Leave the router's response cache off; cached answers are refused.
 
 Leave the router's routing strategy off `decision`, which can show part of a prompt to a second model that the route does not name.
 

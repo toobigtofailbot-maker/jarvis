@@ -1,4 +1,4 @@
-"""Send a small, public task to a free model through a self-hosted FreeLLMAPI router.
+"""Send a small task on public or JARVIS project text to a free model through a self-hosted FreeLLMAPI router.
 
 admit -> (every call) registry status, pinned config, data screen, provider preflight -> answer -> receipt.
 
@@ -12,8 +12,9 @@ from .control import digest
 
 CONFIG = ROOT / "config/freellmapi.json"
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+VERDICTS = ("used", "edited", "redone")
 
-# A backstop for mistakes, not proof that text is public: the caller's declaration is the first control.
+# A backstop for mistakes, not proof that text may be shared: the caller's declaration is the first control.
 SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
     ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----"),
     ("access token", r"\b(sk-|gsk_|ghp_|gho_|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
@@ -22,6 +23,7 @@ SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
     ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:[^/\s@]+@"),
     ("long opaque string", r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}"),
     ("email address", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
+    ("trading or wallet material", r"(?i)\bpolymarket|\bseed phrase\b|\bmnemonic phrase\b"),
     ("user home path", r"(?i)([a-z]:\\users\\|/home/|/users/|/root/)[A-Za-z0-9._\-]+"),
 )]
 
@@ -31,10 +33,21 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def router_key():
+    """The router's own key: from the environment, else from the ignored .env beside this checkout."""
+    if "FREELLMAPI_KEY" in os.environ:
+        return os.environ["FREELLMAPI_KEY"]
+    try:
+        lines = (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return ""
+    return next((v.strip().strip("\"'") for k, _, v in (x.partition("=") for x in lines) if k.strip() == "FREELLMAPI_KEY"), "")
+
+
 def mcp(tool, arguments, timeout=150):
     """One tools/call on the router. Never proxied and never redirected: the prompt stays on this host."""
     url = os.environ.get("FREELLMAPI_URL", "http://127.0.0.1:3001").rstrip("/")
-    key = os.environ.get("FREELLMAPI_KEY", "")
+    key = router_key()
     if urllib.parse.urlparse(url).scheme != "http" or urllib.parse.urlparse(url).hostname not in LOOPBACK:
         raise Denied("the router must be on this host")
     if not key:
@@ -135,10 +148,10 @@ class Delegate:
         caps._move(c, "active", proof)
         return proof
 
-    def ask(self, prompt, public=False):
+    def ask(self, prompt, shareable=False):
         c, scope = config(), self.caps.scope
-        if not public:
-            raise Denied("only work declared public may leave this host")
+        if not shareable:
+            raise Denied("declare that this is public or JARVIS project text before it may leave this host")
         status = self.caps.status(c["id"], c["version"])
         if status in ("disabled", "revoked"):
             raise Denied(f"freellmapi is {status}; do the task without it")
@@ -160,14 +173,40 @@ class Delegate:
             self.caps.registry.audit(scope, "delegate-failed", {**sent, "reason": str(e)[:300]})
             raise
         self.caps.registry.audit(scope, "delegate", {**sent, "routed_via": got["routed_via"], "usage": got.get("usage")})
-        return got
+        return {**got, "id": sent["prompt_sha256"][:12]}
+
+    def rate(self, send_id, verdict):
+        """What became of an answer. Without it a call shows that a model replied, not that work was saved."""
+        if not any(d["prompt_sha256"].startswith(send_id) for a, d in self._log() if a == "delegate") or len(send_id) < 8:
+            raise Denied("no answered call with that id")
+        self.caps.registry.audit(self.caps.scope, "delegate-rated", {"id": send_id[:12], "verdict": verdict})
+
+    def report(self):
+        """Totals from the receipts. Tokens are what free models spent, not what the native model saved."""
+        rows, providers, rated = self._log(), {}, {}
+        for action, d in rows:
+            if action == "delegate":
+                p = providers.setdefault(d["routed_via"].split("/", 1)[0], {"answered": 0, "tokens": 0})
+                p["answered"] += 1
+                p["tokens"] += (d.get("usage") or {}).get("total_tokens") or 0
+            elif action == "delegate-rated":
+                rated[d["id"]] = d["verdict"]        # the latest rating of an answer counts
+        return {"sent": sum(a == "delegate-send" for a, _ in rows), "failed": sum(a == "delegate-failed" for a, _ in rows),
+                "providers": providers, "rated": {v: list(rated.values()).count(v) for v in VERDICTS}}
+
+    def _log(self):
+        with self.caps.registry.tx() as t:
+            return [(a, json.loads(d)) for a, d in t.execute(
+                "SELECT action,detail FROM audit WHERE project=? AND action LIKE 'delegate%' ORDER BY seq", (self.caps.scope.project,))]
 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    a.add_argument("action", choices=["admit", "ask"])
-    a.add_argument("prompt", nargs="?", help="'-' or nothing reads standard input")
-    a.add_argument("--public", action="store_true", help="declare that the prompt holds nothing confidential")
+    a.add_argument("action", choices=["admit", "ask", "rate", "report"])
+    a.add_argument("prompt", nargs="?", help="ask: '-' or nothing reads standard input; rate: the id of the call")
+    a.add_argument("verdict", nargs="?", choices=VERDICTS, help="rate only")
+    a.add_argument("--shareable", "--public", action="store_true",
+                   help="declare the text public or JARVIS source or technical context, with no secrets or personal or trading material")
     a.add_argument("--reenable", action="store_true", help="owner only: admit again after a disable")
     a.add_argument("--state", default=str(ROOT / ".state"))
     a = a.parse_args()
@@ -175,11 +214,15 @@ def main():
         d = Delegate(a.state)
         if a.action == "admit":
             print(json.dumps(d.admit(a.reenable)))
+        elif a.action == "report":
+            print(json.dumps(d.report(), indent=1))
+        elif a.action == "rate":
+            d.rate(a.prompt or "", a.verdict or "used")
         else:
             prompt = sys.stdin.read() if a.prompt in (None, "-") else a.prompt
-            got = d.ask(prompt, a.public)
+            got = d.ask(prompt, a.shareable)
             print(got["answer"])
-            print(f"[untrusted answer from {got['routed_via']}]", file=sys.stderr)
+            print(f"[untrusted answer from {got['routed_via']}; id {got['id']}]", file=sys.stderr)
     except Denied as e:
         sys.exit(f"refused: {e}")
 

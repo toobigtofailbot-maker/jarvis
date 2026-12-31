@@ -60,29 +60,48 @@ class Gate(unittest.TestCase):
 
     def test_answers_and_records_no_prompt_text(self):
         d = self.admitted()
-        self.assertEqual(d.ask("Name three HTTP verbs.", public=True)["answer"], "ready")
+        self.assertEqual(d.ask("Name three HTTP verbs.", shareable=True)["answer"], "ready")
         rows = self.audit(d)
         self.assertEqual([a for a, _ in rows], ["delegate-send", "delegate"])
         self.assertEqual(rows[1][1]["routed_via"], "groq/openai/gpt-oss-120b")
         self.assertNotIn("HTTP verbs", json.dumps(rows))
 
+    def test_report_and_ratings(self):
+        d = self.admitted()
+        first = d.ask("Name three HTTP verbs.", shareable=True)["id"]
+        d.rate(first, "edited")
+        d.rate(first, "used")
+        self.assertEqual(d.report(), {"sent": 1, "failed": 0, "providers": {"groq": {"answered": 1, "tokens": 3}},
+                                      "rated": {"used": 1, "edited": 0, "redone": 0}})
+        for unknown in ("", "0000000000", first[:4]):
+            with self.assertRaisesRegex(Denied, "no answered call"):
+                d.rate(unknown, "used")
+
+    def test_key_comes_from_the_ignored_env_file_when_unset(self):
+        with tempfile.TemporaryDirectory() as root:
+            (pathlib.Path(root) / ".env").write_text("OTHER=1\nFREELLMAPI_KEY=from-file\n", encoding="utf-8")
+            with mock.patch.object(delegate, "ROOT", pathlib.Path(root)):
+                self.assertEqual(delegate.router_key(), "test-router-key")
+                del os.environ["FREELLMAPI_KEY"]
+                self.assertEqual(delegate.router_key(), "from-file")
+
     def test_nothing_is_sent_before_admission(self):
         with self.assertRaisesRegex(Denied, "not admitted"):
-            delegate.Delegate(self.state).ask("Hello", public=True)
+            delegate.Delegate(self.state).ask("Hello", shareable=True)
         self.assertEqual(self.router.seen, [])
 
     def test_nothing_is_sent_unless_declared_public_and_clean(self):
         d = self.admitted()
-        with self.assertRaisesRegex(Denied, "declared public"):
+        with self.assertRaisesRegex(Denied, "declare that"):
             d.ask("Hello")
         for text in ("-----BEGIN RSA PRIVATE KEY-----", "use gsk_abcdefghijklmnop1234", "password = hunter2hunter2",
                      "mail someone@example.org", r"open C:\Users\someone\notes", "see /home/someone/x", "x" * 20001, " ",
                      '{"api_key": "abcdef1234567890"}', '{"password": "hunter2hunter2"}', "AWS_SECRET_ACCESS_KEY=abcd/efgh1234",
                      "FREELLMAPI_ENCRYPTION_KEY=" + "0a" * 32, "0a" * 16 + ":" + "Ab1_" * 10, "eyJhbGciOiJI.eyJzdWIiOiIx.sig",
                      "Authorization: Basic dXNlcjpwYXNz", "-----BEGIN PGP PRIVATE KEY BLOCK-----", "postgres://u:pw@localhost/db",
-                     "/root/.ssh/config", "bad \udcff byte"):
+                     "/root/.ssh/config", "the Polymarket strategy", "write down the seed phrase", "bad \udcff byte"):
             with self.subTest(text=text[:30]), self.assertRaises(Denied):
-                d.ask(text, public=True)
+                d.ask(text, shareable=True)
         self.assertEqual(self.router.seen, [])
 
     def test_unreviewed_provider_in_the_router_stops_the_send(self):
@@ -90,20 +109,20 @@ class Gate(unittest.TestCase):
         for providers in (["groq", "mistral"], ["custom"], []):
             self.router.providers = providers
             with self.subTest(providers=providers), self.assertRaises(Denied):
-                d.ask("Hello", public=True)
+                d.ask("Hello", shareable=True)
         self.assertEqual(self.prompts(), [])
 
     def test_answer_from_an_unreviewed_route_is_discarded(self):
         d = self.admitted()
         self.router.providers = ["groq", "openrouter"]
         self.router.routed = "openrouter/z-ai/glm-5.3:free"
-        self.assertEqual(d.ask("Hello", public=True)["answer"], "ready")
+        self.assertEqual(d.ask("Hello", shareable=True)["answer"], "ready")
         with d.caps.registry.tx() as t:
             t.execute("DELETE FROM audit")
         for route in ("mistral/large", "openrouter/z-ai/glm-5.3", "cache", None):
             self.router.routed = route
             with self.subTest(route=route), self.assertRaisesRegex(Denied, "discarded"):
-                d.ask("Hello", public=True)
+                d.ask("Hello", shareable=True)
         self.assertEqual([a for a, _ in self.audit(d)], ["delegate-send", "delegate-failed"] * 4)
 
     def test_a_paid_looking_route_does_not_get_admitted(self):
@@ -117,7 +136,7 @@ class Gate(unittest.TestCase):
         d = self.admitted()
         self.router.catalog = None
         with self.assertRaisesRegex(Denied, "model list"):
-            d.ask("Hello", public=True)
+            d.ask("Hello", shareable=True)
         self.assertEqual(self.prompts(), [])
 
     def test_compose_runs_the_reviewed_image(self):
@@ -129,17 +148,17 @@ class Gate(unittest.TestCase):
         d = self.admitted()
         self.router.version = "9.9.9"
         with self.assertRaisesRegex(Denied, "reviewed version"):
-            d.ask("Hello", public=True)
+            d.ask("Hello", shareable=True)
         self.assertEqual(self.prompts(), [])
 
     def test_router_must_be_local_and_may_not_redirect(self):
         d = self.admitted()
         with mock.patch.dict(os.environ, {"FREELLMAPI_URL": "http://192.0.2.1:3001"}):
             with self.assertRaisesRegex(Denied, "on this host"):
-                d.ask("Hello", public=True)
+                d.ask("Hello", shareable=True)
         self.router.redirect = "http://192.0.2.1/mcp"
         with self.assertRaisesRegex(Denied, "HTTP 307"):
-            d.ask("Hello", public=True)
+            d.ask("Hello", shareable=True)
 
     def test_other_project_has_no_grant(self):
         with self.assertRaisesRegex(Denied, "not granted"):
@@ -151,10 +170,10 @@ class Gate(unittest.TestCase):
         c = delegate.config()
         with mock.patch.object(delegate, "config", lambda: {**c, "max_prompt_chars": 1}):
             with self.assertRaisesRegex(Denied, "config changed"):
-                d.ask("Hello", public=True)
+                d.ask("Hello", shareable=True)
         d.caps.retire("freellmapi", "disabled", "test")
         with self.assertRaisesRegex(Denied, "is disabled; do the task without it"):
-            d.ask("Hello", public=True)
+            d.ask("Hello", shareable=True)
         with self.assertRaisesRegex(Denied, "only the owner"):
             d.admit()
         with mock.patch.object(delegate, "config", lambda: {**c, "version": "9"}):
@@ -177,7 +196,7 @@ class Gate(unittest.TestCase):
             d.caps.retire("freellmapi", "disabled", "test")
         self.router.version = c["version"]
         with self.assertRaisesRegex(Denied, "disabled"):
-            d.ask("Hello", public=True)
+            d.ask("Hello", shareable=True)
         self.router.version = "9"
         with mock.patch.object(delegate, "config", lambda: newer):
             d.admit(reenable=True)          # one version stays disabled, one is active
