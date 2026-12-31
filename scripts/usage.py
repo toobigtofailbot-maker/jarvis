@@ -2,7 +2,7 @@
 import collections, json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-KINDS = {"plan": "planner", "r": "maker", "c": "checker"}
+KINDS = {"p": "planner", "r": "maker", "c": "checker"}      # -plan0, -r5, -c6
 
 
 def summarise(results):
@@ -10,7 +10,7 @@ def summarise(results):
     rows = collections.defaultdict(collections.Counter)
     for r in results:
         tail = r["job_id"].rsplit("-", 1)[-1]
-        row = rows[KINDS.get(tail) or KINDS.get(tail[0], "other")]
+        row = rows[KINDS.get(tail[0], "other")]
         row["attempts"] += 1
         row[r["state"]] += 1
         row["seconds"] += round(r["duration_s"] or 0)
