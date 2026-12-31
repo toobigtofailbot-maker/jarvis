@@ -31,7 +31,7 @@
    "terms": "https://openrouter.ai/terms",
    "data": "https://openrouter.ai/docs/guides/privacy/provider-logging",
    "model_suffix": ":free",
-   "basis": "Only with training turned off for free models in the account's privacy settings, so hosts that train are not routed to, and no credits bought, so paid calls fail. Both are account settings that this code cannot read. 50 free requests a day."
+   "basis": "The owner accepted on 2026-12-31 that free-model hosts may train on, keep or use the text sent. No credits bought, so paid calls fail: an account fact this code cannot read. 50 free requests a day."
   }
  }
 }
