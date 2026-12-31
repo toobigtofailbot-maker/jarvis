@@ -1,6 +1,6 @@
 import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
-from jarvis import worker as w
+from jarvis import runner, worker as w
 
 FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
 SCHEMA = {"type": "object"}
@@ -79,7 +79,7 @@ class Shared:
         self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
 
     def test_no_worker_survives_a_killed_caller(self):
-        code = ("import sys; from jarvis import worker as w; "
+        code = ("import sys; from jarvis import runner, worker as w; "
                 f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
                 f"w.Job('o', 'HANG', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
         caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
@@ -160,6 +160,17 @@ class ClaudeTest(Shared, unittest.TestCase):
         argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]
         self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+
+
+class ProtectedPaths(unittest.TestCase):
+    def test_workers_cannot_switch_off_the_checks_on_their_own_change(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.config = json.loads((runner.ROOT / "config/runner.json").read_text())
+        for path in (".gitleaksignore", "sub/.gitleaksignore", ".GITLEAKS.toml", ".gitattributes", ".github/workflows/ci.yml",
+                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "scripts/verify.py"):
+            self.assertTrue(r.banned(path), path)
+        for path in ("jarvis/report.py", "tests/test_report.py", "docs/STATE.md"):
+            self.assertFalse(r.banned(path), path)
 
 
 if __name__ == "__main__":

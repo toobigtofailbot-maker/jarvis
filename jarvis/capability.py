@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, datetime, functools, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -25,11 +25,21 @@ class SandboxUnavailable(RuntimeError):
     """Docker could not start the container: says nothing about the code that was to run."""
 
 
+@functools.cache
+def cpus():
+    """At most 4. Docker refuses to start a container that asks for more than the host has."""
+    r = subprocess.run(["docker", "info", "--format", "{{.NCPU}}"], capture_output=True, text=True)
+    try:
+        return str(min(4, int(r.stdout)))
+    except ValueError:
+        raise SandboxUnavailable(r.stderr.strip()[-400:]) from None
+
+
 def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
     """Run untrusted code. Raises subprocess.TimeoutExpired; the container never outlives the call."""
     name = "jarvis-box-" + uuid.uuid4().hex[:12]
     cmd = ["docker", "run", "--rm", "--name", name, "--init", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-           "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--cpus", "4", "--log-driver", "none", "--user", "12001:12001"]
+           "--tmpfs", "/tmp:mode=1777,size=512m", "--memory", "1g", "--pids-limit", "128", "--cpus", cpus(), "--log-driver", "none", "--user", "12001:12001"]
     for host, inside, mode in ((cap, "/cap", "ro"), (src, "/src", "ro"), (out, "/out", "rw")):
         if host:
             cmd += ["-v", f"{pathlib.Path(host).resolve().as_posix()}:{inside}:{mode}"]

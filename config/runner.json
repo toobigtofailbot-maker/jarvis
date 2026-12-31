@@ -35,6 +35,8 @@
     ".lfsconfig",
     ".gitmodules",
     ".gitignore",
+    ".gitleaksignore",
+    ".gitleaks.toml",
     ".mcp.json"
   ],
   "max_rounds": 3,
