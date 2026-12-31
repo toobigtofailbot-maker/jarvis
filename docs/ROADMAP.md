@@ -20,6 +20,9 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | M5 isolated server | blocked by external prerequisite: a dedicated server | All of it |
 | M6 production projects | not started | Follows M5 |
 
+## Next strategic direction
+The owner approved an accelerated JARVIS-003 XL roadmap on 2026-12-31: autonomous self-development, and early integration of the owner's other projects. It is recorded here as direction only. It is not planned in detail, not started and not part of JARVIS-002. Until it is scoped, the other projects stay isolated as before.
+
 ## When a dedicated server is justified
 The owner's long-term choice is a dedicated AlphaVPS server, separate from the trading server. Do not recommend buying it before all of these hold:
 1. At least two real objectives in a row are accepted without repairing the harness meanwhile. In JARVIS-002, Run A and Run B were not accepted.
