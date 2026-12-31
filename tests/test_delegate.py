@@ -95,11 +95,16 @@ class Gate(unittest.TestCase):
 
     def test_answer_from_an_unreviewed_route_is_discarded(self):
         d = self.admitted()
-        for route in ("google/gemini", "cache", None):
+        self.router.providers = ["groq", "openrouter"]
+        self.router.routed = "openrouter/z-ai/glm-5.3:free"
+        self.assertEqual(d.ask("Hello", public=True)["answer"], "ready")
+        with d.caps.registry.tx() as t:
+            t.execute("DELETE FROM audit")
+        for route in ("google/gemini", "openrouter/z-ai/glm-5.3", "cache", None):
             self.router.routed = route
             with self.subTest(route=route), self.assertRaisesRegex(Denied, "discarded"):
                 d.ask("Hello", public=True)
-        self.assertEqual([a for a, _ in self.audit(d)], ["delegate-send", "delegate-failed"] * 3)
+        self.assertEqual([a for a, _ in self.audit(d)], ["delegate-send", "delegate-failed"] * 4)
 
     def test_nothing_is_sent_before_the_first_model_list(self):
         d = self.admitted()

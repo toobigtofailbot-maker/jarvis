@@ -25,6 +25,13 @@
    "terms": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
    "data": "https://developers.cloudflare.com/workers-ai/platform/privacy/",
    "basis": "No training on customer content, no retention for plain inference. 10,000 neurons a day on Workers Free, which fails rather than bills beyond that."
+  },
+  "openrouter": {
+   "checked": "2026-12-31",
+   "terms": "https://openrouter.ai/terms",
+   "data": "https://openrouter.ai/docs/guides/privacy/provider-logging",
+   "model_suffix": ":free",
+   "basis": "Only with training turned off for free models in the account's privacy settings, so hosts that train are not routed to, and no credits bought, so paid calls fail. Both are account settings that this code cannot read. 50 free requests a day."
   }
  }
 }

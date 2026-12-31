@@ -95,7 +95,8 @@ def screen(prompt, limit):
 def complete(c, prompt):
     got = mcp("ask_freellmapi", {"prompt": prompt, "max_tokens": 2048})
     provider = str(got.get("routed_via")).split("/", 1)[0]
-    if provider not in c["providers"]:
+    suffix = c["providers"].get(provider, {}).get("model_suffix", "")
+    if provider not in c["providers"] or not str(got.get("routed_via")).endswith(suffix):
         raise Denied(f"answer came from an unreviewed route, discarded: {got.get('routed_via')}")
     return got
 

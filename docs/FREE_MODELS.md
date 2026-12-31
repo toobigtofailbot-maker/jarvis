@@ -7,11 +7,12 @@ Only text the sender declares public: general questions, wording, summaries of p
 An answer is untrusted text. It is not evidence, a review verdict or a test result, and it grants nothing. Hermes workers have no network and do not use this; benchmark runs never do.
 
 ## Set up (owner, once per machine)
-1. Create the free accounts yourself. Add no payment method to either; that is what keeps them free.
+1. Create the free accounts yourself. Add no payment method or credits to any of them; that is what keeps them free.
    - Groq: an API key at console.groq.com. Turn on Zero Data Retention under Data Controls.
    - Cloudflare: a Workers Free account, and an API token limited to Workers AI.
+   - OpenRouter (optional): an API key. In Privacy settings turn model training **off** for free models before the key goes anywhere. Buy no credits.
 2. Put `FREELLMAPI_ENCRYPTION_KEY` (64 random hex characters) in the environment, then `docker compose -f infra/freellmapi.compose.yaml up -d`.
-3. Open http://127.0.0.1:3001 and create the local account. On the Keys page add the two provider keys there, never in a chat or a file in this repository. The Cloudflare key is `account_id:token`.
+3. Open http://127.0.0.1:3001 and create the local account. On the Keys page add the provider keys there, never in a chat or a file in this repository. The Cloudflare key is `account_id:token`.
 4. Wait until the router has fetched its first model list (the Models page is filled). Then on the Keys page remove every other provider, including any "no key" providers the router switched on by itself, and turn the MCP server on (Agent compatibility).
 5. Put the router's own key in `FREELLMAPI_KEY`, then `python -m jarvis.delegate admit`.
 
@@ -25,9 +26,12 @@ Do not register the router's MCP server directly in Claude Code or Codex. Its `a
 |---|---|---|
 | Groq | admitted | [No training](https://console.groq.com/docs/legal/services-agreement) (4.2); [not retained by default](https://console.groq.com/docs/your-data), up to 30 days for abuse logs. [Free plan limits](https://console.groq.com/docs/rate-limits) |
 | Cloudflare Workers AI | admitted | [No training, no retention](https://developers.cloudflare.com/workers-ai/platform/privacy/); [10,000 neurons a day, then fails](https://developers.cloudflare.com/workers-ai/platform/pricing/) on the free plan |
+| OpenRouter, free models | admitted on two account settings | Training off for free models means hosts that train are [not routed to](https://openrouter.ai/docs/guides/privacy/provider-logging), with exceptions OpenRouter itself notes; [some models may store or train](https://openrouter.ai/terms) otherwise (6.1). Hosts may still keep text for a time. [50 free requests a day](https://openrouter.ai/docs/faq) without credits |
 | Google Gemini | left out | [Unpaid use](https://ai.google.dev/gemini-api/terms) is used to improve products and may be read by people |
 | Cerebras | left out | [No renewing free tier](https://inference-docs.cerebras.ai/support/rate-limits), only a $5 credit for 30 days |
-| Mistral, OpenRouter, NVIDIA, no-key providers and all others | left out | Terms not reviewed here, or data handling differs per downstream host |
+| Mistral | left out | [Free accounts get no API use](https://docs.mistral.ai/admin/billing-usage/usage-limits) |
+| NVIDIA | left out | [Trial terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) allow testing only and use content to improve models |
+| No-key providers and all others | left out | Terms not reviewed here |
 
 Adding one means reading its terms, adding it to `config/freellmapi.json` with the date, and admitting again. A new router version is reviewed the same way; do not enable its self-update.
 
