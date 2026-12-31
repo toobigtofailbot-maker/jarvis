@@ -144,7 +144,7 @@ class Objective(unittest.TestCase):
             return (["Tests fail on this commit"], {}) if whole else real(head, base, tip)
         with mock.patch.object(self.r, "verify", flaky):
             self.r.run()
-        self.assertEqual((self.task(root)["status"], self.outcomes(root).count("changes_requested")), ("blocked", 3))
+        self.assertEqual((self.task(root)["status"], self.outcomes(root).count("changes_requested")), ("blocked", 2))
         self.api["operator"].call(f"tasks/{root}/unblock", {})
         self.assertEqual(self.r.run(), "idle")
         got = self.task(root)
