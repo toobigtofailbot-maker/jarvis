@@ -18,3 +18,4 @@
 | TokenEconomizer deferred | False alarms when failures differ only in numbers, and it would hide skills that sessions had not opened | A release that fixes both, measured on real jobs |
 | SkillOpt may only propose edits | Its gate accepted an edit that widened authority | Its gate checks authority as well |
 | Reviewed exceptions in the secret scan are the same on every open branch | The hosted scan reads all branches, so invented test values on one branch fail the check of another | The scan reads only the branch under test |
+| CodeQL's one syntax warning stays | `tests/fixtures/lint/defects/syntax_error.py` is our own two-line negative example for the linter comparison (`config/needs/python-lint.json`, added in `c2489b0`). CodeQL had no open finding on `main` on 2026-12-31 | The linter comparison no longer needs it |

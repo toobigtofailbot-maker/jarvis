@@ -29,4 +29,4 @@ Not allowed by this: buying a server (see [ROADMAP](ROADMAP.md) for when one is 
 | Only registered, unchanged skills reach workers | Digest check before each job | `test_changed_content_is_refused`, `test_absent_revoked_and_foreign_skills_are_refused` |
 | A maker cannot accept its own work | Separate credentials and exact-head check in the gateway | `test_objective_to_acceptance_with_repair`, `test_credentials_and_roles` |
 
-Not enforced by code, only by instruction and review: what a person's own Claude or Codex session installs, buys, merges or sends; and, until GitHub protects `main`, a direct push to it. A job that starts just below the 95% limit can also pass it, so paid credits stay switched off in the provider's account.
+Not enforced by code, only by instruction and review: what a person's own Claude or Codex session installs, buys, merges or sends. GitHub's ruleset refuses direct pushes, force pushes and red checks on `main`, but it does not ask for an approval, so the independent review is a rule and not a lock. A job that starts just below the 95% limit can also pass it, so paid credits stay switched off in the provider's account.

@@ -13,11 +13,11 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 |---|---|---|---|
 | B01 exactly-once ingress | verified over HTTP | Native Hermes alone duplicated 10 of 10 rounds. Behind the gateway, 300 concurrent submissions from 5 processes made 1 task; conflicting payloads, archived events and a lost ledger do not duplicate (`Ingress`). Workers cannot reach the native database (`Isolation`). | A real chat channel in front of the gateway |
 | B02 real maker | partial | A real Codex worker wrote the owner status report in its own worktree, limited to two files (task `t_3d36e07b`). Separate worktree, renames, links, submodules, nested repositories and hostile Git settings tested with a scripted worker (`test_4`, `test_7`) | A second real provider. The runner does not open pull requests; a person merges. |
-| B03 independent reviewer | partial | Maker and checker are different credentials; self-review, stale head and missing tests are refused (`Lifecycle`) | Branch protection: GitHub returns 403 for private repositories on the Free plan |
+| B03 independent reviewer | partial | Maker and checker are different credentials; self-review, stale head and missing tests are refused (`Lifecycle`). `main` is protected by an active GitHub ruleset without bypass: pull request, squash only, up-to-date `unit`, `runtime` and `secrets` (read back 2026-12-31) | A checker from another provider. The ruleset asks for no native approval, so the independent review stays a rule, not a lock |
 | B04 crash and unknown effects | partial | Killed before and after the native effect, 5 kills under load, 40 events, at most 1 copy (`Crash`). Quota refusal from the real provider was met and handled as "come back later". | Expired login and network partition against the real provider |
 | B05 isolation | partial | In containers: separate users, workspaces, secrets and networks, with negative tests (`Isolation`). For real Codex workers: its Windows sandbox runs as another OS user and is proven, before every run, unable to read control tokens. On native Linux (hosted CI) the gateway also has no route out. | One Codex sandbox user serves all projects on this workstation. Per-project OS users need the dedicated server. |
 | B06 scoped retrieval | partial | Lessons are stored and recalled per project; other projects see none (`Authority`) | Semantic retrieval, corrections, accuracy set |
-| B07 budget and charge mode | partial | Caps hold under concurrent reservations; no cap means no worker; API-key logins refused; API keys removed from the worker environment | Reading remaining subscription quota: the CLI does not report it |
+| B07 budget and charge mode | partial | Caps hold under concurrent reservations; no cap means no worker; API-key logins refused; API keys removed from the worker environment. The remaining subscription quota is read before every real job and the runner pauses at 95% or when included use ends (`test_quota_is_the_fullest_window_and_unknown_is_not_zero`, `test_a_job_starts_only_with_subscription_room_and_a_reservation`; live readings in `evidence/jarvis-002`) | A running job cannot be stopped at the limit |
 | B08 same skill on both runtimes | partial | One objective-delivery skill, byte-identical for both hosts | Measured benefit on a holdout |
 | B09 backup and restore | partial | Online backup restored into an empty stack (`test_zz_backup_restores_into_an_empty_stack`) | Encrypted, on another host, with measured RPO and RTO |
 | B10 24 h soak | not started | | Needs the dedicated server |
@@ -35,7 +35,7 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 | B22 research providers compared | not started | | |
 | B23 discovery saturation | not started | Alternatives are recorded per need, without a saturation measure | |
 | B24 deferred tool schemas | not started | | |
-| B25 hierarchy against baseline | not started | | |
+| B25 hierarchy against baseline | partial | One matched pair was run (Runs A and B, `evidence/jarvis-002/pilots.json`): neither was accepted, 22 jobs against 5 | A result. The pair is inconclusive, its brief favours several steps |
 | B26 rotate, revoke, restore | partial | Token rotation, digest change, disable, permanent revocation, restore from lock with re-screening, cancel and resume | Drill on a second host |
 
 ## What a pass does not prove
