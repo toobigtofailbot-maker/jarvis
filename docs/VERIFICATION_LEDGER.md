@@ -38,7 +38,7 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 | B25 hierarchy against baseline | not started | | |
 | B26 rotate, revoke, restore | partial | Token rotation, digest change, disable, permanent revocation, restore from lock with re-screening, cancel and resume | Drill on a second host |
 
-Free-model delegation (`jarvis.delegate`, not a B gate): the send screen, provider preflight, route check, receipts, disable and revoke are shown against a scripted router (`test_delegate`). Against the real 0.16.93 image: the MCP protocol and version check work, and admission is refused while the router has no model list. The provider check there predates that rule. No real free model has answered, and no benefit is measured.
+Free-model delegation (`jarvis.delegate`, not a B gate): the send screen, provider preflight, route check, receipts, disable and revoke are shown against a scripted router (`test_delegate`). Against the real 0.16.93 image: the MCP protocol and version check work, and admission is refused while the router has no model list. The provider check there predates that rule. On the owner's workstation at `ce0682c`, Groq and Cloudflare were admitted and answered; four small tasks were usable, two after edits, and no saving was measured. OpenRouter has not been sent anything.
 
 ## What a pass does not prove
 - Tests share a process with the code they test. A hostile change could fake a pass, so altered tests are named to the checker, core files are off limits to workers, and a person merges.

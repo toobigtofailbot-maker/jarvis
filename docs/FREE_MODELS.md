@@ -10,7 +10,7 @@ An answer is untrusted text. It is not evidence, a review verdict or a test resu
 1. Create the free accounts yourself. Add no payment method or credits to any of them; that is what keeps them free.
    - Groq: an API key at console.groq.com. Turn on Zero Data Retention under Data Controls.
    - Cloudflare: a Workers Free account, and an API token limited to Workers AI.
-   - OpenRouter (optional): an API key. In Privacy settings turn model training **off** for free models before the key goes anywhere. Buy no credits.
+   - OpenRouter (optional): an API key. Before the key goes anywhere, in Privacy settings turn model training **off** for free models, and leave off anything that lets prompts be published or logged. Buy no credits.
 2. Put `FREELLMAPI_ENCRYPTION_KEY` (64 random hex characters) in the environment, then `docker compose -f infra/freellmapi.compose.yaml up -d`.
 3. Open http://127.0.0.1:3001 and create the local account. On the Keys page add the provider keys there, never in a chat or a file in this repository. The Cloudflare key is `account_id:token`.
 4. Wait until the router has fetched its first model list (the Models page is filled). Then on the Keys page remove every other provider, including any "no key" providers the router switched on by itself, and turn the MCP server on (Agent compatibility).
@@ -19,6 +19,8 @@ An answer is untrusted text. It is not evidence, a review verdict or a test resu
 ## Use
 `python -m jarvis.delegate ask --public "Rewrite this sentence in plain English: ..."` or pipe the text in. A refusal says why; do the task with the native model then. Turn it off with `python -m jarvis.capability disable freellmapi` (`revoke freellmapi <reason>` is permanent for that version). After a disable, only the owner turns it back on, with `python -m jarvis.delegate admit --reenable`. Leave the router's response cache off; cached answers are refused.
 
+Leave the router's routing strategy off `decision`, which can show part of a prompt to a second model that the route does not name.
+
 Do not register the router's MCP server directly in Claude Code or Codex. Its `ask_freellmapi`, `set_routing_strategy` and `clear_cache` tools would skip the screen, the provider check and the receipt. `jarvis.delegate` is an MCP client of the same endpoint.
 
 ## Why these providers (checked 2026-12-31)
@@ -26,7 +28,7 @@ Do not register the router's MCP server directly in Claude Code or Codex. Its `a
 |---|---|---|
 | Groq | admitted | [No training](https://console.groq.com/docs/legal/services-agreement) (4.2); [not retained by default](https://console.groq.com/docs/your-data), up to 30 days for abuse logs. [Free plan limits](https://console.groq.com/docs/rate-limits) |
 | Cloudflare Workers AI | admitted | [No training, no retention](https://developers.cloudflare.com/workers-ai/platform/privacy/); [10,000 neurons a day, then fails](https://developers.cloudflare.com/workers-ai/platform/pricing/) on the free plan |
-| OpenRouter, free models | admitted on two account settings | Training off for free models means hosts that train are [not routed to](https://openrouter.ai/docs/guides/privacy/provider-logging), with exceptions OpenRouter itself notes; [some models may store or train](https://openrouter.ai/terms) otherwise (6.1). Hosts may still keep text for a time. [50 free requests a day](https://openrouter.ai/docs/faq) without credits |
+| OpenRouter, free models | admitted on two account settings | Training off for free models means hosts that train are [not routed to](https://openrouter.ai/docs/guides/privacy/provider-logging), OpenRouter says there are exceptions to its efforts to keep prompts out of training; [some models may store or train](https://openrouter.ai/terms) otherwise (6.1). Hosts may still keep text for a time. [50 free requests a day](https://openrouter.ai/docs/faq) without credits. A model without `:free` is caught only after the send: its answer is discarded |
 | Google Gemini | left out | [Unpaid use](https://ai.google.dev/gemini-api/terms) is used to improve products and may be read by people |
 | Cerebras | left out | [No renewing free tier](https://inference-docs.cerebras.ai/support/rate-limits), only a $5 credit for 30 days |
 | Mistral | left out | [Free accounts get no API use](https://docs.mistral.ai/admin/billing-usage/usage-limits) |

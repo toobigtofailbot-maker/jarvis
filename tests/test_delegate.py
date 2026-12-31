@@ -106,6 +106,13 @@ class Gate(unittest.TestCase):
                 d.ask("Hello", public=True)
         self.assertEqual([a for a, _ in self.audit(d)], ["delegate-send", "delegate-failed"] * 4)
 
+    def test_a_paid_looking_route_does_not_get_admitted(self):
+        self.router.providers, self.router.routed = ["openrouter"], "openrouter/z-ai/glm-5.3"
+        d = delegate.Delegate(self.state)
+        with self.assertRaisesRegex(Denied, "discarded"):
+            d.admit()
+        self.assertIsNone(d.caps.status("freellmapi", delegate.config()["version"]))
+
     def test_nothing_is_sent_before_the_first_model_list(self):
         d = self.admitted()
         self.router.catalog = None
