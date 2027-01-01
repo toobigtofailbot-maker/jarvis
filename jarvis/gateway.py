@@ -13,7 +13,7 @@ from pathlib import Path
 from . import improve
 from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
-from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line, safe
+from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line, safe, _quarantined as quarantined
 
 MAX_BODY = 256 * 1024
 JOBS_TO_PLAN, JOBS_PER_TASK = 3, 21    # six rounds of maker, checker and probe follow-up, and three failed attempts
@@ -321,14 +321,16 @@ class Gateway:
             r = self.memory.get(Reader("gateway", project, "operator"), head[len(improve.OPENING):].partition(")")[0])
         except Missing:
             return None
-        return r if r["status"] not in ("deleted", "merged") and head.endswith(f"revision {r['revision']}.") else None
+        return r if r["kind"] == "operational" and "improvement" in r["tags"] and r["status"] not in ("deleted", "merged") \
+            and head.endswith(f"revision {r['revision']}.") else None
 
     def _task(self, project, task_id):
         """A task as it is handed out: an improvement's words are read from memory now, never kept in Hermes."""
         t = self.hermes.task(project, task_id)
         body = (t and t["body"]) or ""
         r = self._source(project, body) if isinstance(body, str) and body.startswith(improve.OPENING) else None
-        if not r:
+        # A body can be written by someone who may not read memory, so only what a worker may be told is put in.
+        if not r or r["tier"] != "open" or r["status"] == "disputed" or quarantined(r):
             return t
         head, _, rest = body.partition("\n\n")
         return {**t, "title": r["title"], "body": f"{head}\n\n{r['title']}\n{r['body']}\n\n{rest}"}
@@ -349,6 +351,7 @@ class Gateway:
     def _learn(self, scope, task, head, title, body="", kind="learning", tags=()):
         """What workers find out comes from code they may publish, so it is open. It stays a candidate until someone else confirms it."""
         try:
+            safe(title, body)       # before anything is cut: half a credential no longer looks like one
             title, _, rest = title.strip().partition("\n")
             if len(title) > 200:
                 cut = title.rfind(" ", 0, 190)
@@ -502,7 +505,7 @@ class Gateway:
                 role("operator")
                 return self.control.records(who.scope, parts[1])
             if len(parts) == 2 and parts[0] == "tasks":
-                t = self._task(who.project, parts[1])
+                t = (self.hermes.task if who.role == "ingress" else self._task)(who.project, parts[1])     # ingress reads no memory
                 if t:
                     head = self.control.accepted_head(who.scope, t["id"]) if t["status"] == "done" else None
                     return {**t, "accepted_head": head}

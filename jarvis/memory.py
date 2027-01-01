@@ -22,7 +22,7 @@ FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "t
           "by": str, "at": int, "reason": str, "evidence": list}
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|hf_|npm_|freellmapi-|[sr]k_live_|[sr]k_test_|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
                     # A name, the usual endings of a variable (SECRET_ACCESS_KEY; not token_count), then a value that is not just a number.
-                    r"|(?i:password|passwd|passphrase|_pass(?![a-z])|secret|token|api[_ -]?key|(?:access|account|encryption|private|signing|auth|client)[_ -]?key|_pwd(?![a-z])|\bpwd)"
+                    r"|(?i:password|passwd|passphrase|_pass(?![a-z])|secret|token|api[_ -]?key|(?:access|account|encryption|private|signing|auth|client)[_ -]?key|_pwd(?![a-z]))"
                     r"(?i:(?:[_-](?:access|key|id|value|base|password))*)(?:\\?['\"])?\s*[:=]\s*(?:\\?['\"])?(?![\d.,]+(?![^\s'\",}\]]))[^\s'\"]{8,}"
                     r"|://[^\s/:@'\"]*:[^\s/@'\"]{3,}@"        # a password inside a URL
                     r"|\bASIA[A-Z0-9]{16}\b|\bya29\.[\w-]{20,}"        # temporary cloud and OAuth tokens

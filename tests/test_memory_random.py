@@ -386,6 +386,42 @@ class Faults(unittest.TestCase):
         self.assertNotIn("qza", told)
 
 
+class TaskReferences(unittest.TestCase):
+    def setUp(self):
+        self.w = World(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_a_reference_in_a_submitted_task_does_not_show_a_private_record(self):
+        """The ingress credential may not read memory, and no worker may read a private record."""
+        g = gateway.Gateway.__new__(gateway.Gateway)
+        g.memory, g.hermes = self.w.m, mock.Mock()
+        r = self.w.m.add(OP_A, "project", "fact qzp", tier="private", evidence=EVIDENCE)
+        g.hermes.task.return_value = {"title": "t", "body": f"{improve.OPENING}{r['id']}) revision 1."}
+        self.assertNotIn("qzp", str(g._task("alpha", "t_1")))
+
+    def test_a_follow_up_is_not_sent_a_task_that_was_withdrawn(self):
+        query = f"{improve.OPENING}o-x) revision 1.\n\nfact qzd"
+        status, client = ["running"], self.w.client(CHECKER)
+        real = client.call
+        client.call = lambda path, body=None: {"status": status[0]} if path.startswith("tasks/") else real(path, body)
+        self.w.runner = self.w.start_runner()
+        sent = []
+
+        def run(provider, job, root, **k):
+            sent.append(job.prompt)
+            return self.w.send(job, "succeeded")
+        provider = mock.Mock(quota=lambda: None)
+        provider.name = "fake"
+        with mock.patch.object(worker, "run", run):
+            def job(jid, session):
+                return self.w.runner.job(client, provider, "obj", jid, lambda told: query, self.w.root, "read",
+                                         claim="t_1", session=session, role="checker", query=query)
+            r, _ = job("c1", None)
+            status[0] = "archived"
+            with self.assertRaises(runner.ClaimLost):
+                job("c1p", r["session_id"])
+        self.assertEqual(len(sent), 1)
+
+
 class Screening(unittest.TestCase):
     """Credentials that the screen lets into memory. Invented values, assembled so that no scanner takes them for real."""
     def test_more_credential_shapes_are_refused(self):

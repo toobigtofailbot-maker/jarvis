@@ -225,8 +225,8 @@ class Runner:
             if stored:              # from an earlier process: learn from it, never repeat it
                 r = worker.recover(provider, self.jobs, job_id, attempt)
             else:
-                # A retry must not repeat a task whose record was deleted meanwhile: the gateway has archived it.
-                if attempt > 1 and OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived":
+                # Nothing repeats a task whose record was deleted since it was claimed: the gateway has archived it.
+                if OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived":
                     raise ClaimLost("the work was withdrawn")
                 self.admit(client, provider, objective, f"{job_id}.{attempt}")
                 # A resumed session holds what it was told. If memory has withdrawn any of it, start afresh instead.
