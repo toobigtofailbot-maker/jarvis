@@ -12,6 +12,7 @@ Open one file for one question. Facts have one home; other files link to it.
 | What has been shown, and what has not? | [VERIFICATION_LEDGER](VERIFICATION_LEDGER.md) |
 | What did we expect and learn? | [MIRROR](MIRROR.md) |
 | What comes later? | [ROADMAP](ROADMAP.md) |
+| What may go to a free model, and how? | [FREE_MODELS](FREE_MODELS.md) |
 | How is a tool adopted? | [ADOPT_LOOP_2_1_R](ADOPT_LOOP_2_1_R.md) |
 
 History, only when asked for: [OBJECTIVE_001](OBJECTIVE_001.md), [BOOTSTRAP_PROMPTS](BOOTSTRAP_PROMPTS.md), [REVIEWS](REVIEWS.md). Search the 100 KB [skill registry](JARVIS_MASTER_SKILL_REGISTRY.md); never load it whole.

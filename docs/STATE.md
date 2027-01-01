@@ -3,7 +3,8 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 
 ## Now
 - JARVIS-001 and JARVIS-002 are merged (`7447c63`). JARVIS-003 is built and waits for the authorised reviewer in its pull request: private memory, ICM context, a steadier harness, and improvements that JARVIS gives itself. Results, limits and open points: [report](../evidence/jarvis-003/REPORT.md).
-- It ran on a separate runtime. The workstation's own runtime still uses the version of JARVIS-002 and has no memory store yet.
+- Small tasks can go to free models (`903465b`): [FREE_MODELS](FREE_MODELS.md). JARVIS-003 did not use them.
+- JARVIS-003 ran on a separate runtime. The workstation's own runtime still uses the version of JARVIS-002 and has no memory store yet.
 - Objectives of JARVIS-002 ([report](../evidence/jarvis-002/REPORT.md)):
 
 | Objective | Task | Result |
@@ -40,5 +41,5 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 | JARVIS-001 as merged | `7bbc5c7` |
 | `main` before JARVIS-002 | `ab8e364` |
 | Harness used by the objectives | `491ce1a`, then `f09c222` |
-| `main` before JARVIS-003 | `7447c63` |
+| `main` before JARVIS-003 | `903465b` |
 | Runtime state | `.state/backups/`, made with `stack.py backup` |

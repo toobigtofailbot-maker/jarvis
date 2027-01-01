@@ -37,7 +37,7 @@ Deviations from the method are explained where they occur, as it asks.
 | ponytail, plan-dependent-steps, review-exact-head, ponytail-review | Codex workers | opened in every job that offered them: [receipts](improvement-1/skill-receipts.json) |
 | Context7 | lead | documentation of SQLite FTS5 and Hermes |
 | SkillOpt, TokenEconomizer | lead | run offline on our own results |
-| FreeLLMAPI | nobody | its verified integration is not merged yet |
+| FreeLLMAPI | nobody | its verified integration was merged only after this work was done; see [FREE_MODELS](../../docs/FREE_MODELS.md) |
 
 ## Independent review
 A fresh reviewer, who got the objective and the diff but no reasoning, reviewed three times. First: five faults that had to be fixed and eight smaller ones, most of them reproduced by attack scripts. Second: eleven closed, one gap in deletion left, four smaller points. All were repaired. Third: accepted, with six smaller points that were then repaired or written down. The result for the last commits is in the pull request.
