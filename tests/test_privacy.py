@@ -51,18 +51,27 @@ class Flags(unittest.TestCase):
         with self.env():
             (self.tmp / "AGENTS.md").write_text(" \n", encoding="utf-8")
             self.assertEqual(provider.check_auth(), "chatgpt-subscription")
-            for name in ("AGENTS.md", "AGENTS.override.md"):
+            for name in ("AGENTS.md", "AGENTS.override.md", ".env"):
                 (self.tmp / name).write_text("mine", encoding="utf-8")
                 with self.assertRaises(w.IsolationUnavailable):
-                    w.run(provider, w.Job(name, "p", str(self.tmp)), self.tmp / "runs")
+                    w.run(provider, w.Job("j", "p", str(self.tmp)), self.tmp / "runs")
                 (self.tmp / name).unlink()
         self.assertFalse((self.tmp / "runs").exists(), "no attempt may start")
+
+    def test_the_review_entry_point_stops_before_paid_use(self):
+        for left in ({"included": False, "percent": 1}, {"included": True, "percent": 95}):
+            with self.env(), mock.patch.object(w.Codex, "pinned", return_value="codex"), \
+                    mock.patch.object(w.Codex, "check_isolation"), mock.patch.object(w.Codex, "quota", return_value=left), \
+                    mock.patch.object(w, "run") as run, mock.patch.object(sys, "stdin"), mock.patch.object(sys, "stdout"), \
+                    mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+                w.main(["."])
+            run.assert_not_called()
 
     def test_a_home_signed_in_for_workers_replaces_the_personal_one(self):
         with mock.patch.object(pathlib.Path, "home", return_value=self.tmp), \
                 mock.patch.dict(os.environ, {"CODEX_HOME": "personal"}):
             os.environ.pop("JARVIS_CODEX_HOME", None)
-            self.assertEqual(w.Codex.home(), pathlib.Path("personal"))
+            self.assertEqual(w.Codex.home(), pathlib.Path("personal").resolve())
             (self.tmp / ".codex-jarvis").mkdir()
             self.assertEqual(w.Codex(["codex"]).env()["CODEX_HOME"], str(self.tmp / ".codex-jarvis"))
 
@@ -138,8 +147,8 @@ class CaptureCodex(Capture):
                          f'model_providers.capture={{name="capture",base_url="{self.url}",request_max_retries=0}}',
                          "-m", "gpt-5.4"]
 
-    def worker(self, session=None):
-        argv = w.Codex([pinned_codex()]).argv(w.Job("j", "hello", str(self.wt), session_id=session), self.root)
+    def worker(self, session=None, mode="read"):
+        argv = w.Codex([pinned_codex()]).argv(w.Job("j", "hello", str(self.wt), mode, session_id=session), self.root)
         # Not these two: the local server takes no sign-in, and the sandbox of a throwaway home may ask for setup.
         for value in ('forced_login_method="chatgpt"', 'windows.sandbox="elevated"'):
             if value in argv:
@@ -154,10 +163,12 @@ class CaptureCodex(Capture):
             self.assertIn(mark, bare, "the control run must show what a bare run sends")
         self.assertEqual(self.ran(), ["ran-mcp"])
         (self.root / "ran-mcp").unlink()
-        sent = self.worker()
-        self.assertNotIn("MARK_", sent)
-        for detail in ("<environment_context>", "<timezone>", json.dumps(str(self.wt))[1:-1]):
-            self.assertNotIn(detail, sent)
+        for mode in ("read", "write"):
+            sent = self.worker(mode=mode)
+            self.assertNotIn("MARK_", sent)
+            # the temporary folder is under the user folder here, so its name stands for every path with the user in it
+            for detail in ("<environment_context>", "<timezone>", self.root.name):
+                self.assertNotIn(detail, sent, mode)
         self.assertEqual(self.ran(), [])
 
     def test_a_resumed_worker_takes_the_same_flags(self):
@@ -203,10 +214,11 @@ class CaptureClaude(Capture):
             mark.unlink()
         provider = w.Claude([exe])
         mine = {k: v for k, v in provider.env().items() if k not in w.ENV_ALLOW and k.upper() not in w.ENV_ALLOW}
-        sent = self.claude(provider.argv(w.Job("j", "hello", str(self.wt)), self.root), mine)
-        self.assertNotIn("MARK_", sent)
-        for detail in ("OS Version", "Primary working directory", "gitStatus"):
-            self.assertNotIn(detail, sent)
+        for mode in ("read", "write"):
+            sent = self.claude(provider.argv(w.Job("j", "hello", str(self.wt), mode), self.root), mine)
+            self.assertNotIn("MARK_", sent)
+            for detail in ("OS Version", "Primary working directory", "gitStatus", self.root.name):
+                self.assertNotIn(detail, sent, mode)
         self.assertEqual(self.ran(), [])
 
 

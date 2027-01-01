@@ -234,7 +234,7 @@ class ClaudeTest(Shared, unittest.TestCase):
     def test_read_mode_has_no_write_tools(self):
         argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]
         self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")
-        self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
 
 
 class ProtectedPaths(unittest.TestCase):

@@ -123,17 +123,18 @@ class Codex(Provider):
         """The worker's own CODEX_HOME when there is one, else the person's."""
         own = Path.home() / ".codex-jarvis"
         return Path(os.environ.get("JARVIS_CODEX_HOME") or (own if own.is_dir() else
-                    os.environ.get("CODEX_HOME") or Path.home() / ".codex"))
+                    os.environ.get("CODEX_HOME") or Path.home() / ".codex")).resolve()     # Codex runs elsewhere
 
     def env(self, extra=None):
         return worker_env({"CODEX_HOME": str(self.home()), **(extra or {})})
 
     def check_auth(self):
-        for name in ("AGENTS.override.md", "AGENTS.md"):        # Codex sends these to the model whatever the flags say
+        # Whatever the flags say, Codex sends these instructions to the model and loads .env into itself and its commands.
+        for name in ("AGENTS.override.md", "AGENTS.md", ".env"):
             path = self.home() / name
             if path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip():
                 raise IsolationUnavailable(
-                    f"codex would send your personal instructions in {path} to the model. Sign in a home for workers "
+                    f"codex would take your personal {path} into the worker. Sign in a home for workers "
                     "once: set CODEX_HOME to the folder .codex-jarvis in your user folder and run: codex login")
         out = self._query("login", "status")
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
@@ -204,6 +205,7 @@ class Codex(Provider):
                 "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
                 "-c", "include_environment_context=false",     # folder, shell, date and time zone of this computer
                 "-c", "include_apps_instructions=false",
+                "-c", "include_permissions_instructions=false",  # it names the writable folder, and so the user
                 "-c", "allow_login_shell=false", *_off(),       # no shell profile
                 "--effort", job.effort, "--web-search", "disabled",
                 "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
@@ -274,7 +276,7 @@ class Claude(Provider):
                "--safe-mode", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", CLAUDE_SYSTEM,
                "--settings", '{"disableAllHooks": true}',
                "--strict-mcp-config", "--tools", tools, "--effort", job.effort,
-               "--permission-mode", "acceptEdits" if job.mode == "write" else "plan"]
+               "--permission-mode", "acceptEdits" if job.mode == "write" else "dontAsk"]    # plan mode names a file at home
         if job.model:
             cmd += ["--model", job.model]
         if job.schema:
@@ -544,12 +546,17 @@ PROVIDERS = {"codex": Codex, "claude": Claude}
 def main(argv=None):
     """One isolated read-only Codex run, for reviews and trials: python -m jarvis.worker CWD < prompt"""
     cwd = (argv or sys.argv[1:] or ["."])[0]
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     root = Path(__file__).resolve().parent.parent
     try:
         provider = Codex()
         secrets = [f for f in (*sorted(root.glob(".state/tokens/*")), root / ".env") if f.is_file()]
         if secrets:
             provider.check_isolation(secrets, [])
+        left = provider.quota()             # the same stop as the runner: never into paid use
+        if left and (left["included"] is False or (left["percent"] or 0) >= 95):
+            sys.exit("the Codex allowance is used up or nearly so")
         r = run(provider, Job(f"ask-{time.time_ns()}", sys.stdin.read(), cwd, timeout_s=1500), root / "runs/ask")
     except (AuthUnavailable, IsolationUnavailable, ValueError) as e:
         sys.exit(str(e))
