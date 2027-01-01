@@ -230,7 +230,7 @@ class Affordable(unittest.TestCase):
                     client.call.side_effect = [now] if isinstance(now, Exception) else None
                     client.call.return_value = now
 
-                    def run(provider, job, root, sent=sent, **kw):
+                    def run(provider, job, root, sent=sent, case=case, **kw):
                         sent.append((job.prompt, job.session_id))
                         w.attempt_dir(root, job.job_id, job.attempt).mkdir(parents=True)
                         state = "unknown" if case == "retry" and len(sent) == 1 else "succeeded"

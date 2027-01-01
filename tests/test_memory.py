@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
 from unittest import mock
 
@@ -219,6 +220,11 @@ class Erasure(Base):
         other = self.learn("India pier", status="verified")
         with self.assertRaisesRegex(Refused, "deleted before"):
             self.m.share(OWNER, other["id"], ["beta"], "x", title="Golf pier")
+
+    def test_the_same_accented_words_written_apart_do_not_come_back(self):
+        self.m.delete(OP, self.learn(unicodedata.normalize("NFC", "Caf\u00e9 pier"))["id"], "x")
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.learn(unicodedata.normalize("NFD", "Caf\u00e9 pier"))
 
     def test_no_random_history_of_changes_brings_deleted_words_back(self):
         """Create, correct, merge, duplicate, share and delete in any order: what was deleted is gone and stays refused."""

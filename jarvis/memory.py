@@ -8,7 +8,7 @@ The files are the truth and carry their own provenance. Nothing is indexed ahead
 collects what the asking credential may see and only then ranks it, so an index can never hold another project's text.
 Task state does not belong here; Hermes owns it.
 """
-import hashlib, json, os, re, secrets, sqlite3, threading, time
+import hashlib, json, os, re, secrets, sqlite3, threading, time, unicodedata
 from pathlib import Path
 
 from .clean import clean
@@ -95,7 +95,7 @@ def parse(text):
 
 def _wording(kind, project, title, body):
     """Spacing, case and punctuation do not make a new fact; a sign does: x >= 0 is not x <= 0."""
-    said = " ".join(re.findall(r"[^\W_]+|!=|[^\w\s.,;:!?'\"`()\[\]…–—]+", f"{title} {body}".casefold()))
+    said = " ".join(re.findall(r"[^\W_]+|!=|[^\w\s.,;:!?'\"`()\[\]…–—]+", unicodedata.normalize("NFC", f"{title} {body}".casefold())))
     return hashlib.sha256(f"{project}\0{kind}\0{said}".encode()).hexdigest()
 
 

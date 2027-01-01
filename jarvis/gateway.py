@@ -111,6 +111,8 @@ class Gateway:
                 self.control.drop_old_lesson(project, task, head)
         self._catch_up()
         self.recovered = self.reconcile_orphans()
+        for project in sorted({p.project for p in principals.values()} - {OWNER}):
+            self._withdraw(project)
 
     # --- authentication ---
     def authenticate(self, header):
@@ -312,6 +314,26 @@ class Gateway:
         return {"status": verdict}
 
     # --- memory ---
+    def _withdraw(self, project):
+        """Work made from a record stops when the record is deleted, merged or reworded, so workers never get the old text."""
+        me = Reader("gateway", project, "operator")
+        for row in self.hermes.tasks(project):
+            if row["status"] in improve.SETTLED:
+                continue
+            task = self.hermes.task(project, row["id"])
+            body = task["body"] or ""
+            if not body.startswith(improve.OPENING):
+                continue
+            try:
+                r = self.memory.get(me, body[len(improve.OPENING):].partition(")")[0])
+            except Missing:
+                r = None
+            if r and r["status"] not in ("deleted", "merged") and r["title"] == task["title"] and r["body"] in body:
+                continue
+            for t in (*task["parents"], task["id"]):     # its planned steps were written from the same text
+                self.hermes.archive(project, t)
+            self.control.audit(Scope(project, "gateway"), "withdrawn", {"task": task["id"]})
+
     def _learn(self, scope, task, head, title, body="", kind="learning", tags=()):
         """What workers find out comes from code they may publish, so it is open. It stays a candidate until someone else confirms it."""
         try:
@@ -416,6 +438,10 @@ class Gateway:
                     r = {"id": rid, "status": "deleted", "erased": [x["id"] for x in self.memory.delete(me, rid, reason)]}
             if r:
                 self.control.audit(who.scope, f"memory-{done}", {"id": r["id"]})        # never the text
+                if done in ("correct", "merge", "delete"):      # also when a deletion is asked again after a failure
+                    with self._transition:
+                        for project in sorted({p.project for p in self.principals.values()} - {OWNER}):
+                            self._withdraw(project)
                 return r
         else:
             raise Problem(403, "forbidden", "workers learn through accepted work only")

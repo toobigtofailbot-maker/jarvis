@@ -27,6 +27,8 @@ Start with a question, open only what matters: `python -m jarvis.recall search "
 - `python -m jarvis.report` lists records that a checker found wrong.
 - To let workers see a private record, `add` the same text again with `--open`. They then see it with the source and tags you give now.
 - Deleting a record also erases its shared copies, what was merged into it, and every other record of that project, on any of its shelves, that now says any wording this one ever had, with what those records said before. Earlier wordings in the history of records that stay are dropped too. So a fact you once corrected away from is erased wherever it was recorded separately; read the answer, which names what was erased. Deleting a merged record spares the one kept, even with the same words. Deleting a shared copy alone leaves its original. An old lesson that memory refused, because it looks like a credential, stays in the `knowledge` table; the audit says so. The answer names them.
+- An improvement objective made from a record is archived, with its steps, when that record is deleted, merged or reworded; `improve` submits the new wording. A provider session is resumed only while everything it was told still holds.
+- Text a model wrote after reading a record, such as a plan, a summary or review feedback that quotes it, is task history and is not traced back.
 - Deleting does not reach old backups, the worker logs in `.state/jobs`, the review receipts in `control.sqlite` (findings), or the text of a task that Hermes keeps. Remove those by hand when the text itself must go.
 - A computer with access to Docker can read the volume. It is protected from workers and other projects, not from its administrator.
 

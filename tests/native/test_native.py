@@ -2,6 +2,7 @@
 import collections, concurrent.futures as cf, hashlib, json, multiprocessing as mp, pathlib, random, signal
 import sqlite3, subprocess, sys, tempfile, time, unittest, urllib.request
 
+from jarvis import improve
 from jarvis.client import Client, GatewayError
 from jarvis.hermes_bridge import Hermes, remote_key
 
@@ -465,6 +466,21 @@ class Memory(Base):
                                       "situation": "a board without tasks", "blocking": False}, {"blocking": False}, 7])
         rows = self.c("op-a").call("memory")["records"]
         self.assertEqual([(r["kind"], r["tags"], r["status"]) for r in rows], [("operational", ["improvement"], "candidate")])
+
+    def test_deleting_or_rewording_a_record_stops_the_work_made_from_it(self):
+        self.accept(1, "", findings=[{"path": "a.py", "line": 3, "severity": "low", "problem": f"Harbour fault {n}",
+                                      "situation": "x", "blocking": False} for n in ("one", "two")])
+        call, made = self.c("op-a").call, {}
+        for row in call("memory")["records"]:
+            call(f"memory/{row['id']}/verify", {"reason": "seen"})
+        while len(made) < 2:
+            rid, task, _ = improve.submit_next(call)
+            made[rid] = task
+            kids = self.c("mk-a").call(f"tasks/{task}/decompose", {"children": [{"title": "step", "body": "do it", "parents": []}]})["children"]
+            call(f"memory/{rid}/delete" if len(made) == 1 else f"memory/{rid}/correct",
+                 {"reason": "r"} if len(made) == 1 else {"reason": "r", "revision": 1, "title": "Reworded"})
+            for t in (task, *kids):
+                self.assertEqual(self.c("mk-a").call(f"tasks/{t}")["status"], "archived")
 
     def test_projects_and_roles_are_kept_apart(self):
         a = self.fact(body="Only alpha knows", tier="open")["id"]
