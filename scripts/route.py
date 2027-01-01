@@ -24,7 +24,7 @@ EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
 # Only the person's own instruction sets a required skill aside: it opens a sentence or follows "and", and ends there.
 ASK = r"(?:^|[.!?;,\n]|\band\b)[ \t]*(?:please[ \t]+)?"
-END = r"(?=[ \t]*(?:$|[.!?;,\n]|(?:for this|this time)\b))"
+END = r"(?=[ \t]*(?:$|\n|[.!?;,](?:\s|$)|(?:for this|this time)\b))"
 NO_SKILLS = (r"(?:(?:open|load|use) no skills|skip (?:all )?(?:the )?skills|(?:do not|don't) (?:open|load|use) (?:any )?skills"
              r"|without (?:any )?skills)")
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
