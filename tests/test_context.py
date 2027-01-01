@@ -1,6 +1,7 @@
 import json, pathlib, subprocess, sys, tempfile, unittest
+from unittest import mock
 
-from jarvis import context
+from jarvis import context, recall
 from jarvis.memory import tokens
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -8,6 +9,10 @@ LINE = "- Memory (by relevance): `project`, `shared`; at most 3 records, 500 tok
 
 
 class Structure(unittest.TestCase):
+    def test_review_rule_counts_reviews_of_two_commits(self):
+        decisions = (ROOT / "docs/DECISIONS.md").read_text(encoding="utf-8")
+        self.assertIn("eight reviews of two commits", decisions)
+
     """The parts of the ICM walk test that a script can do."""
     def test_every_link_and_input_resolves(self):
         r = subprocess.run([sys.executable, "-I", str(ROOT / "_tools/links.py"), "--skip", "originals"], capture_output=True, text=True, encoding="utf-8")
@@ -31,6 +36,37 @@ class Structure(unittest.TestCase):
                 c = context.contract(project, role)
                 self.assertTrue(all(f"\n## {part}\n" in c["text"] for part in ("Inputs", "Process", "Outputs", "Check")))
                 self.assertLess(entry + tokens(c["text"]) + c["budget"], 2500)      # what is loaded before the task itself
+
+
+class Recall(unittest.TestCase):
+    def test_export_refuses_git_markers_and_unexpected_errors(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        outside = b"fatal: not a git repository (or any of the parent directories): .git\n"
+        for marker, error in (("file", outside), ("directory", outside), (None, b"fatal: dubious ownership")):
+            folder = root / str(marker)
+            (folder / "child").mkdir(parents=True)
+            if marker == "file":
+                (folder / ".git").write_text("gitdir: elsewhere")
+            if marker == "directory":
+                (folder / ".git").mkdir()
+            result = subprocess.CompletedProcess([], 128, b"", error)
+            to = folder / "child/export"
+            with mock.patch.object(subprocess, "run", return_value=result), self.assertRaises(SystemExit):
+                recall.export(mock.Mock(return_value={"records": []}), to)
+            self.assertFalse(to.exists())
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 128, b"", outside)):
+            self.assertEqual(recall.export(mock.Mock(return_value={"records": []}), root / "safe"), f"0 records in {root / 'safe'}")
+
+    def test_correct_distinguishes_an_empty_body_from_omission(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "tokens").mkdir()
+        (root / "tokens/operator-a").write_text("test")
+        args = ["--state", str(root), "correct", "p-1", "--revision", "1", "--title", "T", "--reason", "x"]
+        with mock.patch.object(recall.Client, "call", return_value={"id": "p-1", "status": "verified"}), mock.patch("builtins.print"):
+            recall.main(args)
+            self.assertNotIn("body", recall.Client.call.call_args.args[1])
+            recall.main([*args, "--body", ""])
+            self.assertEqual(recall.Client.call.call_args.args[1]["body"], "")
 
 
 class Contract(unittest.TestCase):

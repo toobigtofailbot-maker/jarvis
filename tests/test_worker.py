@@ -194,6 +194,42 @@ class CodexTest(Shared, unittest.TestCase):
 
 
 class Affordable(unittest.TestCase):
+    def test_a_fresh_retry_reads_memory_again_but_a_resumed_session_keeps_its_prompt(self):
+        for state, expected in (("failed", "new"), ("unknown", "old")):
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+            r.project, r.log, r.admit = "jarvis", mock.Mock(), mock.Mock()
+            r.config, r.heartbeat_s, r.effort, r.model = {"timeout_s": 5}, 1, "low", None
+            prompts = []
+
+            def run(provider, job, root, **kw):
+                prompts.append(job.prompt)
+                w.attempt_dir(root, job.job_id, job.attempt).mkdir()
+                return {"state": state if job.attempt == 1 else "succeeded", "session_id": "session-1", "duration_s": 1, "usage": {}}
+            snapshots = [(word, {"tokens": 1, "records": [], "contract": word}) for word in ("old", "new")]
+            with mock.patch.object(runner.context, "load", side_effect=snapshots), mock.patch.object(w, "run", side_effect=run):
+                _, used = r.job(mock.Mock(), mock.Mock(), "t", "plan", str, r.jobs, "read", role="planner", query="q")
+            self.assertEqual((prompts, used["contract"]), (["old", expected], expected))
+
+    def test_a_paused_plan_reloads_context_but_an_existing_attempt_keeps_it(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        r.project, r.log = "jarvis", mock.Mock()
+        r.config, r._admitted = {"pause_at_percent": 95}, set()
+        provider = mock.Mock(**{"quota.return_value": {"included": True, "percent": 95, "resets_at": None}})
+        args = (mock.Mock(), "planner", "plan", "query")
+        with mock.patch.object(runner.context, "load", side_effect=[("old", {"tokens": 1, "records": []}),
+                                                                   ("new", {"tokens": 1, "records": []}),
+                                                                   runner.context.NoContract("missing")]):
+            r.recall(*args)
+            with self.assertRaises(runner.Paused):
+                r.admit(args[0], provider, "t", "plan.1")
+            self.assertEqual(r.recall(*args)[0], "new")
+            with self.assertRaises(runner.context.NoContract):
+                r.recall(*args)
+            w.attempt_dir(r.jobs, "plan", 1).mkdir()
+            self.assertEqual(r.recall(*args)[0], "new")
+
     def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
         r = runner.Runner.__new__(runner.Runner)
         r.config, r.log = {"pause_at_percent": 95}, lambda *a, **k: None

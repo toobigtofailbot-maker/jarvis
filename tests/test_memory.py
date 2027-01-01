@@ -31,6 +31,26 @@ class Base(unittest.TestCase):
 
 
 class Scope(Base):
+    def test_a_share_needs_the_revision_the_owner_released(self):
+        r = self.learn("Three retries", status="verified")
+        s = self.m.share(OWNER, r["id"], ["beta"], "x")
+        self.m.correct(OP, r["id"], 1, "Four retries", "", "x")
+        self.m.correct(OP, r["id"], 2, r["title"], "", "x")
+        self.assertEqual(self.texts(MK_B, "retries"), [])
+        with self.assertRaises(Missing):
+            self.m.get(MK_B, s["id"])
+        self.m.share(OWNER, r["id"], ["beta"], "again")
+        self.assertEqual(self.texts(MK_B, "retries"), [r["title"]])
+
+    def test_an_old_share_without_a_source_revision_needs_a_new_release(self):
+        r = self.learn("Three retries", status="verified")
+        s = self.m.share(OWNER, r["id"], ["beta"], "x")
+        del s["source"]["revision"]
+        self.m._write(self.m._path(s), s)
+        self.assertEqual(Memory(self.root).visible(MK_B), [])
+        self.m.share(OWNER, r["id"], ["beta"], "again")
+        self.assertEqual(self.texts(MK_B, "retries"), [r["title"]])
+
     def test_a_project_sees_itself_and_what_was_released_to_it(self):
         mine = self.learn("The gateway sorts lessons by sequence")
         self.m.verify(OP, mine["id"], "read the code")
@@ -105,6 +125,73 @@ class Scope(Base):
 
 
 class Life(Base):
+    def test_deleted_words_are_blocked_even_when_their_first_id_is_occupied(self):
+        a, b = self.learn("Red"), self.learn("Green")
+        self.m.correct(OP, a["id"], 1, "Blue", "", "x")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        self.m.delete(OP, b["id"], "x")
+        self.m = Memory(self.root)
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.learn("red!")
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.m.correct(OP, a["id"], 2, "Red", "", "x")
+        self.assertEqual(self.m.get(MK, a["id"])["title"], "Blue")
+        self.learn("Red", who=OP_B)
+
+    def test_deleting_a_merged_duplicate_spares_the_kept_record(self):
+        a, b = self.learn("Red"), self.learn("Blue")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        self.m.merge(OP, b["id"], a["id"], "same")
+        self.assertEqual([r["id"] for r in self.m.delete(OP, b["id"], "x")], [b["id"]])
+        self.assertEqual(Memory(self.root).get(MK, a["id"])["title"], "Red")
+        self.assertNotIn("Blue", self.everything())
+
+    def test_deletion_finds_a_duplicate_folded_into_different_words(self):
+        a, b, c = self.learn("Red"), self.learn("Blue"), self.learn("Green")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        self.m.merge(OP, b["id"], c["id"], "same")
+        self.m.delete(OP, a["id"], "x")
+        self.assertEqual(self.m.get(MK, c["id"])["title"], "Green")
+        self.assertEqual(self.m.get(OP, b["id"])["status"], "deleted")
+        self.assertNotIn("Red", self.everything())
+        self.assertNotIn("Blue", self.everything())
+
+    def test_erasure_resumes_after_either_duplicate_was_marked(self):
+        for first in (0, 1):
+            a, b = self.learn(f"Quokka {first}"), self.learn(f"Zanzibar {first}")
+            self.m.correct(OP, b["id"], 1, a["title"], "", "x")
+            with mock.patch.object(self.m, "_drop_history", side_effect=OSError), self.assertRaises(OSError):
+                self.m.delete(OP, (a, b)[first]["id"], "x")
+            self.m = Memory(self.root)
+            self.assertEqual(self.texts(MK, "Quokka"), [])
+            self.assertNotIn("Zanzibar", self.everything())
+
+    def test_the_complete_erasure_list_precedes_the_first_mark(self):
+        a, b = self.learn("Red"), self.learn("Blue")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        self.m.share(OWNER, b["id"], ["beta"], "x")
+        with mock.patch.object(self.m, "_erase", side_effect=OSError), self.assertRaises(OSError):
+            self.m.delete(OP, a["id"], "x")
+        self.m = Memory(self.root)
+        self.assertNotIn("Red", self.everything())
+        self.assertNotIn("Blue", self.everything())
+        self.assertEqual(self.m.visible(MK_B), [])
+
+    def test_retry_finishes_another_records_history_before_restart(self):
+        a, b = self.learn("Red"), self.learn("Zanzibar")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        drop = self.m._drop_history
+
+        def fail(r):
+            if r["id"] == b["id"]:
+                raise OSError
+            drop(r)
+        with mock.patch.object(self.m, "_drop_history", side_effect=fail), self.assertRaises(OSError):
+            self.m.delete(OP, a["id"], "x")
+        self.m.delete(OP, a["id"], "x")
+        self.assertNotIn("Zanzibar", self.everything())
+        self.assertNotIn("Red", self.everything())
+
     def test_repeating_changes_nothing_and_a_new_process_still_knows(self):
         a = self.learn("Use the pinned CLI")
         self.assertEqual(self.learn("use the  pinned CLI!", evidence=seen("t_2")), a)
@@ -228,6 +315,11 @@ class Life(Base):
 
 
 class Content(Base):
+    def test_bearer_headers_and_encryption_keys_are_credentials(self):
+        for bad in ("Authorization: Bearer " + "a" * 43, "FREELLMAPI_ENCRYPTION_KEY=" + "ab" * 32):
+            with self.subTest(bad=bad), self.assertRaisesRegex(Refused, "credential"):
+                self.learn("Router", body=bad)
+
     def test_credentials_are_refused_and_hostile_text_is_made_plain(self):
         for bad in ("ghp_" + "a" * 30, "-----BEGIN RSA " + "PRIVATE KEY-----", "pass" + "word: hunter2hunter2", "sk-" + "b" * 24):
             with self.assertRaisesRegex(Refused, "credential"):
@@ -249,6 +341,15 @@ class Content(Base):
 
 
 class Finding(Base):
+    def test_budget_counts_the_heading_and_labels(self):
+        for n in range(10):
+            self.learn(f"Quay {n}", body="x" * 390)
+        rows = self.m.search(MK, "quay", limit=10, budget=1000)
+        self.assertLessEqual(memory.tokens(memory.brief(rows)), 1000)
+        self.assertGreater(len(rows), 0)
+        self.assertGreater(memory.tokens(memory.brief(self.m.search(MK, "quay", limit=10, budget=8000))), 1000)
+        self.assertEqual(self.m.search(MK, "quay", budget=100), [])
+
     def test_relevance_budget_and_silence(self):
         self.learn("The runner pauses at 95 percent of the allowance", body="It reads the quota before every job.")
         self.learn("Ruff was adopted for linting", body="It found eight of eight seeded defects.")

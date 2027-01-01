@@ -55,7 +55,7 @@ class Control:
             raise
         finally:
             c.close()
-    def ingress(self,scope,source,event,payload):
+    def ingress(self,scope,source,event,payload,*,create=True):
         if not all(isinstance(x,str) and x.strip() for x in (scope.project,scope.actor,source,event)):
             raise ValueError("missing scoped identity")
         h=digest(payload)
@@ -64,6 +64,7 @@ class Control:
             if row:
                 if row[0]!=h: raise ValueError("event key collision")
                 return {"created":False,"state":row[1],"receipt":row[2]}
+            if not create: return None
             c.execute("INSERT INTO inbox(project,source,event,hash,payload) VALUES(?,?,?,?,?)",
                 (scope.project,source,event,h,json.dumps(payload,sort_keys=True)))
             return {"created":True,"state":"pending","receipt":None}

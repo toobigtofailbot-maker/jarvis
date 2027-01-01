@@ -306,6 +306,18 @@ class Lifecycle(Base):
                 "receipt": receipt, "lesson": "learned"}
         return body, self.ck.call(f"tasks/{t}/verdict", body)
 
+    def test_rejection_withdraws_only_the_false_record_at_the_shown_revision(self):
+        op = self.c("op-a")
+        rows = [op.call("memory", {"kind": "project", "title": title, "tier": "open", "source": "test"})
+                for title in ("False", "True", "Changed")]
+        op.call(f"memory/{rows[2]['id']}/correct", {"revision": 1, "title": "New", "reason": "x"})
+        self.c("in-a").call("events", self.event(1))
+        t, _ = self.give(H1)
+        known = [{"id": r["id"], "revision": 1, "holds": r["title"] == "True"} for r in rows]
+        self.judge(t, H1, "changes", known=known)
+        self.assertEqual({r["title"] for r in self.mk.call("memory")["records"]}, {"True", "New"})
+        self.assertEqual(self.mk.call("knowledge")["knowledge"], [])
+
     def test_objective_to_acceptance_with_repair(self):
         root = self.c("in-a").call("events", self.event(1, "objective", objective=True))["task"]
         self.assertEqual(self.status(root), "triage")

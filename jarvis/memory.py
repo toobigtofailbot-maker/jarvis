@@ -21,7 +21,8 @@ SAME, MAX_BODY = 0.6, 4000         # the repeated lesson of JARVIS-002 scores 0.
 FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "tier": str, "status": str, "revision": int,
           "by": str, "at": int, "reason": str, "evidence": list}
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|freellmapi-|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
-                    r"|(?i:password|passwd|secret|api[_ -]?key|token)\s*[:=]\s*['\"]?[^\s'\"]{8,}")
+                    r"|(?i:password|passwd|secret|api[_ -]?key|token|encryption[_ -]?key)\s*[:=]\s*['\"]?[^\s'\"]{8,}"
+                    r"|(?i:\bauthorization\s*:\s*bearer\s+\S+)")
 STOP = frozenset("a an and any are as at be been before but by can did do does for from had has have how i if in into is it its may more must no "
                  "not of on only or our should so than that the their them then there these they this to up us use used was we were what when "
                  "where which who why will with would you your".split())
@@ -77,11 +78,14 @@ def parse(text):
     return r
 
 
-def _id(kind, project, title, body):
+def _wording(kind, project, title, body):
     """Spacing, case and punctuation do not make a new fact; a sign does: x >= 0 is not x <= 0."""
     said = " ".join(re.findall(r"[^\W_]+|!=|[^\w\s.,;:!?'\"`()\[\]…–—]+", f"{title} {body}".casefold()))
-    return {"project": "p", "operational": "o", "learning": "l", "personal": "m"}[kind] + "-" + hashlib.sha256(
-        f"{project}\0{kind}\0{said}".encode()).hexdigest()[:16]
+    return hashlib.sha256(f"{project}\0{kind}\0{said}".encode()).hexdigest()
+
+
+def _id(kind, project, title, body):
+    return {"project": "p", "operational": "o", "learning": "l", "personal": "m"}[kind] + "-" + _wording(kind, project, title, body)[:16]
 
 
 def digest(r):
@@ -114,6 +118,8 @@ class Memory:
         self.root.mkdir(parents=True, exist_ok=True)
         for f in self.root.rglob("*.tmp"):
             f.unlink()
+        self.pending = self.root / "_erasing.json"
+        self._finish()
         for r in self._all():       # finish an erasure that a crash cut short
             if r["status"] == "deleted":
                 self._drop_history(r)
@@ -129,10 +135,13 @@ class Memory:
 
     def _write(self, path, r):
         safe(r["title"], r["body"], r["reason"], *r["tags"], *(str(e["ref"]) for e in r["evidence"]))
+        self._save(path, dump(r))
+
+    def _save(self, path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(dump(r))
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
@@ -148,6 +157,7 @@ class Memory:
             yield from sorted(d.glob("*.md"))
 
     def _all(self, folders=None):
+        self._finish()
         return [r for r in map(self._read, self._files(folders)) if r]
 
     def damaged(self, who):
@@ -164,9 +174,11 @@ class Memory:
         if r["kind"] != "shared":
             return True
         source = self._read(self.root / r["source"]["path"])
-        return bool(source) and source["status"] == "verified" and digest(source) == r["source"]["digest"]
+        return bool(source) and source["status"] == "verified" and source["revision"] == r["source"].get("revision") \
+            and digest(source) == r["source"]["digest"]
 
     def _find(self, who, rid, edit=False):
+        self._finish()
         if not re.fullmatch(r"[a-z]-[0-9a-f]{16}", rid):
             raise Missing(rid)
         letter = {"p": "project", "o": "operational", "l": "learning", "m": "personal", "s": "shared"}.get(rid[0])
@@ -203,9 +215,8 @@ class Memory:
         r = {"id": rid, "kind": kind, "project": project, "title": title, "tags": tags, "tier": tier, "status": status, "revision": 1,
              "by": who.name, "at": int(time.time()), "reason": "first recorded", "evidence": [evidence], "body": body}
         with self.lock:
-            old = self._read(self._path(r))
-            if old and old["status"] == "deleted":
-                raise Refused(f"this was deleted before: {old['reason']}")
+            self._finish()
+            old = self._check_words(r, title, body)
             if old and old["status"] == "merged":
                 old = self._read(self._path({**r, "id": old["into"]}))
                 if not old or old["status"] == "deleted":
@@ -234,12 +245,12 @@ class Memory:
         and nothing that changed since it was shown."""
         with self.lock:
             r = self._find(who, rid)
-            if r["kind"] not in KINDS or r["status"] not in LIVE or r["revision"] != revision or evidence["ref"] in {e["ref"] for e in r["evidence"]}:
+            if r["kind"] not in KINDS or r["status"] not in LIVE or r["revision"] != revision:
                 return r
             if not right:
                 # A fault that is no longer there was repaired; any other record that fails was wrong, and a person decides.
                 r = self._mark(r, "resolved" if "improvement" in r["tags"] else "disputed", who.name, f"no longer true at {evidence['ref']}")
-            elif evidence["objective"] not in {e.get("objective") for e in r["evidence"]}:
+            elif evidence["ref"] not in {e["ref"] for e in r["evidence"]} and evidence["objective"] not in {e.get("objective") for e in r["evidence"]}:
                 r = {**r, "evidence": r["evidence"] + [evidence]}
                 r = self._mark(r, "verified", who.name, f"confirmed at {evidence['ref']}")
             return r
@@ -281,9 +292,7 @@ class Memory:
                 return r                # the same request again
             if r["revision"] != revision:
                 raise Stale(f"{rid} is at revision {r['revision']}")
-            gone = self._read(self._path({**r, "id": _id(r["kind"], r["project"], title, body)}))
-            if gone and gone["status"] == "deleted":
-                raise Refused(f"these words were deleted before: {gone['reason']}")
+            self._check_words(r, title, body)
             self._write(self._path(r).parent / "_history" / f"{rid}.r{revision}.md", r)
             # Earlier confirmations were of the earlier words. The person who corrects it vouches for the new ones.
             return self._mark({**r, "title": title, "body": body, "revision": revision + 1}, "verified", who.name, reason)
@@ -306,21 +315,59 @@ class Memory:
         """Erase the text everywhere in this store, and remember only that it must not come back."""
         with self.lock:
             r = self._find(who, rid, edit=True)
-            # Records that say the same words go first: after a crash this one is still there to be deleted again.
-            order = [x for t in (*self._twins(r), r) for x in (t, *self._derived(t))]
-            for x in order:             # erased ones too: a repeated request finishes what failed before
-                self._erase(x, who.name, clean(reason, 300) if x["id"] == rid else "its source was deleted")
-            return [x for x in order if x["status"] != "deleted"]
+            if r["status"] == "deleted":
+                return []
+            reason = clean(reason, 300)
+            safe(reason)
+            order = {self._path(x): x for t in (r, *self._twins(r)) for x in (t, *self._derived(t))}
+            paths = [p.relative_to(self.root).as_posix() for p in order]
+            self._save(self.pending, json.dumps({"paths": paths, "by": who.name, "reason": reason}))
+            self._finish()
+            return list(order.values())
+
+    def _finish(self):
+        """The first path is the request. Keep the list until every history is gone."""
+        try:
+            plan = json.loads(self.pending.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        for i, path in enumerate(plan["paths"]):
+            r = parse((self.root / path).read_text(encoding="utf-8"))
+            self._erase(r, plan["by"], "its source was deleted" if i else plan["reason"])
+        self.pending.unlink()
+
+    def _marker(self, r, title, body):
+        return self._path(r).parent / "_deleted" / _wording(r["kind"], r["project"], title, body)
+
+    def _check_words(self, r, title, body):
+        # Older stores marked the original ID instead.
+        gone = self._read(self._path({**r, "id": _id(r["kind"], r["project"], title, body)}))
+        if gone and gone["status"] == "deleted":
+            raise Refused(f"these words were deleted before: {gone['reason']}")
+        if self._marker(r, title, body).exists():
+            raise Refused("these words were deleted before")
+        return gone
 
     def _wordings(self, r):
-        return [] if r["status"] == "deleted" else [r, *filter(None, map(self._read, self._history(r)))]
+        # Never drop history we could not read and mark.
+        yield r
+        for path in self._history(r):
+            yield parse(path.read_text(encoding="utf-8"))
 
     def _twins(self, r):
         """Other records on the same shelf that now say the same words."""
+        if r["kind"] == "shared":
+            return []
+
         def said(x):
-            return _id(x["kind"], x["project"], x["title"], x["body"])
-        return [] if r["status"] == "deleted" or r["kind"] == "shared" else [
-            x for x in self._all([self._path(r).parent]) if x["id"] != r["id"] and x["status"] not in ("merged", "deleted") and said(x) == said(r)]
+            return _wording(x["kind"], x["project"], x["title"], x["body"])
+        rows = {x["id"]: x for x in self._all([self._path(r).parent])}
+        # Spare the record kept, even if it was folded into another one later.
+        skip, parent = {r["id"]}, r.get("into")
+        while parent in rows and parent not in skip:
+            skip.add(parent)
+            parent = rows[parent].get("into")
+        return [x for x in rows.values() if x["id"] not in skip and x["status"] != "deleted" and said(x) == said(r)]
 
     def _derived(self, r):
         """Shared copies of a record, and the records that were folded into it."""
@@ -336,9 +383,9 @@ class Memory:
                     "by": by, "at": int(time.time()), "reason": reason, "evidence": [], "body": ""}
             if r["kind"] != "shared":       # no wording it ever had may come back; written first, so a crash cannot lose them
                 for old in self._wordings(r):
-                    twin = {**mark, "id": _id(r["kind"], r["project"], old["title"], old["body"])}
-                    if not self._path(twin).exists():
-                        self._write(self._path(twin), twin)
+                    marker = self._marker(r, old["title"], old["body"])
+                    marker.parent.mkdir(exist_ok=True)
+                    marker.touch()
             self._write(self._path(r), mark)
         self._drop_history(r)
 
@@ -370,7 +417,8 @@ class Memory:
             sid = old["id"] if old else "s-" + secrets.token_hex(8)      # not derived from the text, which would confirm a guess
             s = {"id": sid, "kind": "shared", "project": OWNER, "title": title, "tags": tags, "tier": "open", "status": "verified",
                  "revision": old["revision"] + 1 if old else 1, "by": who.name, "at": int(time.time()), "reason": clean(reason, 300),
-                 "evidence": [{"ref": rid}], "grants": sorted(set(projects)), "source": {"path": path, "digest": digest(r)}, "body": body}
+                 "evidence": [{"ref": rid}], "grants": sorted(set(projects)),
+                 "source": {"path": path, "digest": digest(r), "revision": r["revision"]}, "body": body}
             self._write(self._path(s), s)
             return s
 
@@ -378,7 +426,7 @@ class Memory:
     def search(self, who, query, *, kinds=None, limit=5, budget=1200):
         """The few records that bear on a question, best first, within a token budget. Nothing relevant gives nothing."""
         rows = [r for r in self.visible(who) if not kinds or r["kind"] in kinds]
-        return [self._shown(who, r) for r in fit(rank(rows, query), limit, budget)]
+        return [self._shown(who, r) for r in fit(rank(rows, query), limit, budget, render=brief)]
 
 
 def rank(rows, query):
@@ -399,13 +447,16 @@ def rank(rows, query):
     return [rows[i] for _, i in sorted(found)]
 
 
-def fit(rows, limit, budget):
+def fit(rows, limit, budget, *, render=None):
     out = []
     for r in rows:
-        cost = tokens(f"{r['title']} {r['body']}")
-        if cost <= budget and len(out) < limit:
+        if len(out) == limit:
+            break
+        cost = tokens(render([*out, r])) if render else tokens(f"{r['title']} {r['body']}")
+        if cost <= budget:
             out.append(r)
-            budget -= cost
+            if not render:
+                budget -= cost
     return out
 
 

@@ -3,7 +3,7 @@
 Start with `search`, which prints one line per record, then `show` the few you need. The credential decides what you see:
 --as operator-a (the default) for one project, --as owner for personal and shared records.
 """
-import argparse, json, pathlib, shutil, subprocess, sys
+import argparse, json, os, pathlib, shutil, subprocess, sys
 
 from .clean import clean
 from .client import Client, GatewayError
@@ -22,9 +22,17 @@ def export(call, to):
     if to.exists():
         sys.exit(f"{to} already exists")
     at = next(p for p in to.parents if p.exists())
-    inside = subprocess.run(["git", "-C", str(at), "rev-parse", "--git-dir"], capture_output=True)
+    for parent in to.parents:
+        try:
+            (parent / ".git").lstat()
+        except FileNotFoundError:
+            continue
+        sys.exit(f"{to} is inside a Git repository; choose a folder outside it")
+    inside = subprocess.run(["git", "-C", str(at), "rev-parse", "--git-dir"], capture_output=True, env={**os.environ, "LC_ALL": "C"})
     if inside.returncode == 0:
         sys.exit(f"{to} is inside a Git repository; choose a folder outside it")
+    if inside.returncode != 128 or not inside.stderr.startswith(b"fatal: not a git repository ("):
+        sys.exit(f"could not rule out a Git repository at {at}")
     shutil.copytree(ROOT / "context/_templates/memory", to)
     (to / "_tools").mkdir()
     shutil.copy(ROOT / "_tools/links.py", to / "_tools")
@@ -67,7 +75,7 @@ def main(argv=None):
         p.add_argument("--reason", required=True)
         if name in ("correct", "share"):
             p.add_argument("--title", required=name == "correct")
-            p.add_argument("--body", default="")
+            p.add_argument("--body")
         if name == "correct":
             p.add_argument("--revision", type=int, required=True)
         if name == "merge":
@@ -94,7 +102,7 @@ def main(argv=None):
             print(catalog([line(r)]))
         else:
             extra = {"correct": ("title", "body", "revision"), "merge": ("into",), "share": ("title", "body")}.get(a.do, ())
-            body = {k: getattr(a, k) for k in extra if getattr(a, k)} | {"reason": a.reason}
+            body = {k: getattr(a, k) for k in extra if getattr(a, k) is not None} | {"reason": a.reason}
             if a.do == "share":
                 body["projects"] = a.project
             r = call(f"memory/{a.id}/{a.do}", body)

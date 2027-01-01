@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import improve
 from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
 from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line, safe
@@ -100,6 +101,7 @@ class Gateway:
             raise SystemExit("another gateway already owns this state directory")
         self.epoch = secrets.token_hex(8)
         self._guard, self._busy = threading.Lock(), set()       # event keys being settled right now
+        self._improving = collections.defaultdict(threading.Lock)
         self._transition = threading.Lock()     # keeps the ledger and Hermes in step per handoff or verdict
         self.control = Control(state / "control.sqlite")
         self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()} - {OWNER}))
@@ -151,11 +153,21 @@ class Gateway:
         priority = payload.get("priority", 0)
         if type(priority) is not int or type(payload.get("objective", False)) is not bool:
             raise Problem(400, "invalid", "priority must be an integer and objective a boolean")
+        if source == "improve" and payload.get("objective") and str(payload.get("body")).startswith(improve.OPENING):
+            with self._improving[who.project]:
+                current = improve.active(self.hermes.tasks(who.project), lambda tid: self.hermes.task(who.project, tid))
+                return self._submit(who, source, event, payload, current)
+        return self._submit(who, source, event, payload)
+
+    def _submit(self, who, source, event, payload, current=None):
         try:
-            row = self.control.ingress(who.scope, source, event, payload)
+            row = self.control.ingress(who.scope, source, event, payload, create=current is None)
         except ValueError:
             self.control.audit(who.scope, "conflict", {"source": source, "event": event})
             raise Problem(409, "conflict", "this event was already submitted with a different payload")
+        if current and (not row or row["state"] != "done"):
+            record, task, _ = current
+            return {"task": task, "record": record, "created": False}
         key, deadline = remote_key(who.project, source, event), time.monotonic() + 15
         while row["state"] != "done":
             with self._guard:
@@ -289,6 +301,8 @@ class Gateway:
             self.hermes.accept(who.project, task, run, summary, {"head": head, "receipt": receipt})
             self._catch_up()
         else:
+            # Withdraw falsehoods before Hermes can hand the repair to a maker.
+            self._judge(who.scope, task, head, receipt.get("known"), accepted=False)
             self.hermes.changes(who.project, task, run, summary)
         return {"status": verdict}
 
@@ -329,18 +343,24 @@ class Gateway:
         """After an acceptance: the lesson, what the checker saw of known records, and the findings that did not block."""
         if got["lesson"]:
             self._learn(scope, task, head, got["lesson"])
+        self._judge(scope, task, head, got["known"], accepted=True)
+        for f in _rows(got["findings"]):
+            if f.get("blocking") is False and isinstance(f.get("problem"), str) and f["problem"].strip():
+                where = f"{f.get('path')}: {f.get('situation')}"
+                self._learn(scope, task, head, f["problem"], where, "operational", ["improvement"])
+
+    def _judge(self, scope, task, head, known, *, accepted):
+        rows = _rows(known)
+        if not rows:
+            return
         evidence = {"ref": f"{task}@{head}", "objective": self._objective(scope.project, task)}
-        for k in _rows(got["known"]):
-            if type(k.get("holds")) is not bool or type(k.get("revision")) is not int:
+        for k in rows:
+            if type(k.get("holds")) is not bool or type(k.get("revision")) is not int or k["holds"] and not accepted:
                 continue
             try:
                 self.memory.judge(Reader(scope.actor, scope.project, "checker"), str(k.get("id")), k["revision"], k["holds"], evidence)
             except Missing:
                 self.control.audit(scope, "unknown-record", {"task": task, "id": str(k.get("id"))[:40]})
-        for f in _rows(got["findings"]):
-            if f.get("blocking") is False and isinstance(f.get("problem"), str) and f["problem"].strip():
-                where = f"{f.get('path')}: {f.get('situation')}"
-                self._learn(scope, task, head, f["problem"], where, "operational", ["improvement"])
 
     def _memory(self, who, method, rest, body):
         if who.role == "ingress":
@@ -385,7 +405,8 @@ class Gateway:
                     unknown = set(map(str, body.get("projects") or [])) - ({p.project for p in self.principals.values()} - {OWNER})
                     if unknown:
                         raise Problem(400, "invalid", f"no such project: {', '.join(sorted(unknown))[:200]}")
-                    r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), text(body, "body", required=False))
+                    wording = "" if body.get("body") == "" else text(body, "body", required=False)
+                    r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), wording)
                 elif done == "delete":
                     r = {"id": rid, "status": "deleted", "erased": [x["id"] for x in self.memory.delete(me, rid, reason)]}
             if r:

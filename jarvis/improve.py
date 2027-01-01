@@ -13,12 +13,18 @@ SETTLED = ("done", "archived")
 OPENING = "A confirmed improvement to this repository (memory record "
 
 
-def submit_next(call):
-    """(record id, task id, status) of the improvement now open, or None when there is nothing to do."""
-    for t in call("tasks")["tasks"]:
-        body = "" if t["status"] in SETTLED else call(f"tasks/{t['id']}")["body"] or ""
+def active(tasks, task):
+    for t in tasks:
+        body = "" if t["status"] in SETTLED else task(t["id"])["body"] or ""
         if body.startswith(OPENING):
             return body[len(OPENING):].partition(")")[0], t["id"], t["status"]
+
+
+def submit_next(call):
+    """(record id, task id, status) of the improvement now open, or None when there is nothing to do."""
+    current = active(call("tasks")["tasks"], lambda tid: call(f"tasks/{tid}"))
+    if current:
+        return current
     # A task's text reaches workers and perhaps a public commit, so a private record never becomes one.
     rows = [r for r in call("memory")["records"]
             if r["kind"] == "operational" and "improvement" in r["tags"] and (r["status"], r["tier"]) == ("verified", "open")]
@@ -31,7 +37,7 @@ def submit_next(call):
             "Make the smallest change that resolves it, and do not change unrelated behaviour."}})
         status = call(f"tasks/{got['task']}")["status"]
         if status not in SETTLED:
-            return r["id"], got["task"], status
+            return got.get("record", r["id"]), got["task"], status
     return None
 
 
