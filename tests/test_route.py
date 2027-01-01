@@ -68,12 +68,42 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.stop(edit), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unmet")
 
-    def test_opening_or_a_stated_skip_meets_the_route(self):
-        calls = [("Edit", {"file_path": "x"}), ("Skill", {"skill": "lean"})]
-        self.assertEqual(self.stop(calls, "Done.\n- skipped `context7`: no library involved"), {})
+    def test_opening_meets_the_route_and_a_skip_line_does_not(self):
+        edit = [("Edit", {"file_path": "x"}), ("Skill", {"skill": "lean"})]
+        message = "Done.\n- skipped `context7`: no library involved"
+        self.assertIn("context7", self.stop(edit, message)["reason"])
+        self.assertEqual(self.stop(edit)["decision"], "block")
+        self.assertEqual(self.stop(edit), {})
+        state = route.load(self.dir / "s1/state.json")
+        self.assertEqual((state["outcome"], state["unmet"], state["reasons"]),
+                         ("unmet", ["context7"], {"context7": "no library involved"}))
+        self.assertEqual(self.stop(edit + [("mcp__context7__query-docs", {})]), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "met")
-        route.remember("s2", {"required": ["context7"]}, self.dir)       # prose about skipping is not a stated skip
-        self.assertEqual(route.skipped("I skipped context7"), set())
+        self.assertEqual(route.skipped("I skipped context7"), {})       # prose about skipping is not a stated skip
+
+    def test_the_persons_own_no_skills_is_their_choice_until_new_work_asks_again(self):
+        route.remember("s1", {"required": [], "waived": ["*"]}, self.dir)
+        self.assertEqual(self.stop([("Edit", {})]), {})
+        self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "waived")
+        route.remember("s1", {"required": ["lean"]}, self.dir)
+        reason = self.stop([("Edit", {})])["reason"]
+        self.assertIn("lean", reason)
+        self.assertNotIn("context7", reason)
+
+    def test_only_an_instruction_sets_skills_aside(self):
+        for text in ('Reply only "done" and open no skills.', "Skip the skills", "Please don\u2019t load any skills, just fix it",
+                     "Fix it, and without skills this time"):
+            self.assertEqual(route.waived(text, ["lean"]), ["*"], text)
+        self.assertEqual(route.waived("Fix it. Skip lean.", ["lean", "context7"]), ["lean"])
+        for text in ("Make sure sessions can't skip skills", "Do not skip any skills", "Fix the bug where we skip skills.",
+                     "don't use skills.py", "Is it bad to skip lean code?", "Never open no skills"):
+            self.assertEqual(route.waived(text, ["lean"]), [], text)
+
+    def test_the_prompt_hook_records_the_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            route.remember("s3", {"required": ["lean"], "waived": route.waived("Open no skills.", ["lean"])}, folder)
+            self.assertEqual(route.load(folder / "s3/state.json")["waived"], ["lean"])
 
     def test_codex_edits_are_seen_however_they_are_logged(self):
         wrapped = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec",
@@ -82,10 +112,7 @@ class Gate(unittest.TestCase):
         looked = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": "ls"}}
         self.assertEqual([route.edited(e) for e in (wrapped, change, looked)], [True, True, False])
 
-    def test_a_skip_given_once_stands_and_no_log_is_not_called_met(self):
-        calls = [("Edit", {}), ("Skill", {"skill": "lean"})]
-        self.assertEqual(self.stop(calls, "skipped context7: no library"), {})
-        self.assertEqual(self.stop(calls, "Anything else?"), {})
+    def test_no_log_is_not_called_met(self):
         self.assertEqual(route.gate({"session_id": "s1", "transcript_path": None}, set(), self.dir), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unverifiable")
 

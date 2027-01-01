@@ -22,6 +22,11 @@ CHECK_AGE, RETRY_AGE = 7 * 86400, 86400     # a source is asked weekly, an unrea
 CHECK_AT_ONCE, CHECK_SECONDS = 3, 5         # well inside the hook's own time limit
 EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
+# Only the person's own instruction sets a required skill aside: it opens a sentence or follows "and", and ends there.
+ASK = r"(?:^|[.!?;,\n]|\band\b)[ \t]*(?:please[ \t]+)?"
+END = r"(?=[ \t]*(?:$|[.!?;,\n]|(?:for this|this time)\b))"
+NO_SKILLS = (r"(?:(?:open|load|use) no skills|skip (?:all )?(?:the )?skills|(?:do not|don't) (?:open|load|use) (?:any )?skills"
+             r"|without (?:any )?skills)")
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
 CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
 HOME = pathlib.Path.home()
@@ -79,6 +84,15 @@ def route(text, table, have, host="claude"):
             "required": [n for n in dict.fromkeys(required) if n in use]}
 
 
+def waived(text, required):
+    """The required skills this prompt sets aside: "*" for all of them, else the ones it names."""
+    text = text.replace("\u2019", "'")
+    if re.search(ASK + NO_SKILLS + END, text, re.I | re.M):
+        return ["*"]
+    return [n for n in required
+            if re.search(ASK + r"(?:skip|(?:do not|don't) (?:open|load|use)) " + re.escape(n) + END, text, re.I | re.M)]
+
+
 def brief(r, table):
     lines = [f"Skill route ({', '.join(r['stages'])}): load {', '.join(r['use'])}."]
     if r["optional"]:
@@ -87,7 +101,7 @@ def brief(r, table):
         lines.append("Not on this host, use the equivalent and say so: "
                      + ", ".join(f"{n} -> {table['equivalents'].get(n, 'none recorded')}" for n in r["missing"]) + ".")
     if r["required"]:
-        lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each, or write \"skipped <name>: <why>\".")
+        lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each; a skip line does not replace one.")
     return "\n".join(lines + ["Read only what you need. Before finishing, say which you actually used."])
 
 
@@ -319,18 +333,28 @@ def _state(session, folder):
     return folder / (re.sub(r"[^A-Za-z0-9-]", "", str(session))[:80] or "unknown") / "state.json"
 
 
+def _owed(session, folder=STATE):
+    path = _state(session, folder)
+    return load(path)["required"] if path.is_file() else []
+
+
 def remember(session, result, folder=STATE):
-    """Add what this prompt's route requires to what the session already owes."""
+    """Add what this prompt's route requires to what the session already owes, less what the person set aside."""
     path = _state(session, folder)
     state = load(path) if path.is_file() else {"required": [], "blocks": 0}
     state["required"] = list(dict.fromkeys(state["required"] + result["required"]))
     state["blocks"] = 0                     # a new prompt is a new chance to finish properly
+    aside = result.get("waived", [])
+    aside = state["required"] if "*" in aside else [n for n in state["required"] if n in aside]
+    kept = [n for n in state.get("waived", []) if n not in result["required"]]    # asked for again, owed again
+    state["waived"] = list(dict.fromkeys(kept + aside))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state), encoding="utf-8")
 
 
 def skipped(message):
-    return set(re.findall(r"(?im)^[\W_]*skipped[\s`*]+([a-z0-9][a-z0-9-]*)[\s`*]*[:(]\s*\S", message or ""))
+    """{name: why} for each "skipped <name>: <why>" line. A reason is kept with the record; it does not meet the route."""
+    return dict(re.findall(r"(?im)^[\W_]*skipped[\s`*]+([a-z0-9][a-z0-9-]*)[\s`*]*[:(][ \t]*(\S.*?)\s*$", message or ""))
 
 
 def edited(event):
@@ -356,18 +380,21 @@ def gate(payload, known, folder=STATE):
     opened = {name for kind, name, _ in found if kind == "skill"}
     if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
         opened.add("context7")
-    said = set(state.get("skipped", [])) | skipped(payload.get("last_assistant_message"))     # a reason given once stands
-    unmet = [n for n in state["required"] if n not in opened | said] if changed else []
+    reasons = {**state.get("reasons", {}), **skipped(payload.get("last_assistant_message"))}
+    aside = set(state.get("waived", []))
+    unmet = [n for n in state["required"] if n not in opened | aside] if changed else []
     block = bool(unmet) and state["blocks"] < BLOCKS
     state["blocks"] += block
-    state.update(changed=changed, opened=sorted(opened), skipped=sorted(said), unmet=unmet,
-                 outcome="unverifiable" if not events else "sent back" if block else "unmet" if unmet else "met",
+    left = changed and bool(aside - opened)
+    state.update(changed=changed, opened=sorted(opened), reasons=reasons, unmet=unmet,
+                 outcome="unverifiable" if not events else "sent back" if block else "unmet" if unmet
+                         else "waived" if left else "met",
                  transcript_read=bool(events))
     path.write_text(json.dumps(state), encoding="utf-8")
     if not block:
         return {}
-    return {"decision": "block", "reason": f"Skill route not met: {', '.join(unmet)}. Open each one and apply it, "
-            "or add a line \"skipped <name>: <why>\" to your answer."}
+    return {"decision": "block", "reason": f"Skill route not met: {', '.join(unmet)}. Open each one and apply it. "
+            "If one cannot be used, say \"skipped <name>: <why>\"; it is then recorded as unmet."}
 
 
 def main(argv):
@@ -387,6 +414,7 @@ def main(argv):
         host = "codex" if "turn_id" in payload else "claude"
         have = installed(host)
         result = route(payload.get("prompt", ""), table, have, host)
+        result["waived"] = waived(payload.get("prompt", ""), _owed(payload.get("session_id")) + result["required"])
         remember(payload.get("session_id"), result)
         print(brief(result, table))
         new = unknown(have, manifest)
