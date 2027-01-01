@@ -1,0 +1,69 @@
+"""Preview reconciliation using only the supplied exports."""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from jarvis.reconcile import reconcile
+
+
+def read_export(path):
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError("expected a list")
+    return rows
+
+
+def display(value):
+    # Match terminal strings and CSI sequences before individual escape codes.
+    text = re.sub(
+        r"(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"
+        r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f)[^\x1b\x9c]*(?:\x1b\\|\x9c|$)"
+        r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
+        r"|\x1b[ -/]*[0-~]",
+        "", value)
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", text)
+
+
+def print_preview(result):
+    if result["active"]:
+        print("Will be true")
+        for entry in result["active"]:
+            print(f'{display(entry["id"])}: {display(entry["lesson"])}')
+    if result["removed"]:
+        print("Will be removed")
+        for entry in result["removed"]:
+            print(f'{display(entry["id"])}: {entry["why"]} by {display(entry["by"])}')
+    if result["rejected"]:
+        print("Rejected corrections")
+        for entry in result["rejected"]:
+            print(f'{display(entry["id"] or "null")}: {entry["reason"]}')
+    print("Preview only. Nothing was changed.")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--records", type=Path, required=True)
+    parser.add_argument("--corrections", type=Path, required=True)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    try:
+        records = read_export(args.records)
+        corrections = read_export(args.corrections)
+        result = reconcile(args.project, records, corrections)
+    except (OSError, ValueError, RecursionError):
+        print("Could not read or reconcile the exports.", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print_preview(result)
+    return int(bool(result["rejected"]))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
