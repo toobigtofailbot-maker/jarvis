@@ -11,7 +11,7 @@ python scripts/route.py --stop             Stop hook: a session that changed fil
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
 A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
-import concurrent.futures, datetime, itertools, json, os, pathlib, re, subprocess, sys, tempfile, time
+import concurrent.futures, datetime, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
@@ -19,6 +19,7 @@ MANIFEST = ROOT / "config/engineering_capabilities.json"
 STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
 CHECKS = ROOT / "runs/upstream.json"        # when each pinned source was last asked, and what it said
 CHECK_AGE, RETRY_AGE = 7 * 86400, 86400     # a source is asked weekly, an unreachable one again after a day
+GIT = ["git"]
 CHECK_AT_ONCE, CHECK_SECONDS = 3, 5         # well inside the hook's own time limit
 EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
@@ -227,14 +228,29 @@ def bare_git(home):
                    "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
 
 
+def _run_all(command, timeout, **kwargs):
+    """subprocess.run, but a timeout ends the helpers the command started too (git's remote-https outlives git)."""
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen(command, **kwargs, **group)
+    try:
+        p.wait(timeout)
+    finally:
+        if p.poll() is None:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            else:
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+
+
 def head_of(source, timeout=30):
     """The commit a public repository's default branch is on, or None. Asks for no credential and sends none."""
     tls = ["-c", "http.sslBackend=schannel"] if os.name == "nt" else []     # the system file that says so is not read
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home, tempfile.TemporaryFile() as out:
         try:                            # a pipe would stay open in git's helper process after a timeout
-            subprocess.run(["git", "-c", "credential.helper=", "-c", "core.askPass=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
-                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], cwd=home,
-                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home), timeout=timeout)
+            _run_all([*GIT, "-c", "credential.helper=", "-c", "core.askPass=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
+                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], timeout, cwd=home,
+                     stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home))
         except (OSError, subprocess.TimeoutExpired):
             return None
         out.seek(0)
@@ -285,7 +301,7 @@ def _replace(path, value):
 def _check_due(manifest, path, now, look, tell):
     try:
         seen = load(path)
-        seen = {k: v for k, v in seen.items() if isinstance(v, dict)}
+        seen = {k: v for k, v in seen.items() if isinstance(v, dict) and isinstance(v.get("at", 0), (int, float))}
     except (FileNotFoundError, ValueError, AttributeError):     # none yet, or damaged
         seen = {}
     except OSError:                                             # there but unreadable now: leave it be
