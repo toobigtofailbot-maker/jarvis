@@ -1,0 +1,68 @@
+{
+ "source": "local Claude Code logs for this project; session and connector identifiers left out",
+ "calls": [
+  {
+   "date": "2026-12-31T17:01:03Z",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "Codex CLI",
+    "query": "Codex app-server account rate limits read response fields"
+   },
+   "result_chars": 1909
+  },
+  {
+   "date": "2026-12-31T17:01:11Z",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/openai/codex",
+    "query": "app-server account/rateLimits/read response fields: usedPercent, resetsAt, ordinaryUsageAllowed"
+   },
+   "result_chars": 8679
+  },
+  {
+   "date": "2026-12-31T17:36:10Z",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/websites/developers_cloudflare_workers-ai",
+    "query": "REST API get started: create a Workers AI API token in the dashboard and find the Account ID"
+   },
+   "result_chars": 3350
+  },
+  {
+   "date": "2027-01-01T06:28:48Z",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "SQLite FTS5",
+    "query": "FTS5 bm25 column weights and porter unicode61 tokenizer"
+   },
+   "result_chars": 1039
+  },
+  {
+   "date": "2027-01-01T06:28:49Z",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "hermes-agent",
+    "query": "Hermes Agent persistent memory providers, scoping and limits"
+   },
+   "result_chars": 1921
+  },
+  {
+   "date": "2027-01-01T06:28:58Z",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/websites/sqlite_docs",
+    "query": "FTS5 bm25() auxiliary function column weights, and porter unicode61 tokenizer configuration"
+   },
+   "result_chars": 6112
+  },
+  {
+   "date": "2027-01-01T06:28:59Z",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/nousresearch/hermes-agent",
+    "query": "MEMORY.md USER.md character limits, scoping per profile, and external memory providers"
+   },
+   "result_chars": 4019
+  }
+ ]
+}

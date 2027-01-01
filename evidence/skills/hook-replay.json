@@ -1,0 +1,74 @@
+{
+ "date": "2027-01-01",
+ "what": "The committed Claude Code hook commands run through bash against the newest real log with edits from each host (the Codex log through the same script). This is a replay: neither host fired the hooks itself.",
+ "results": [
+  {
+   "host_log": "claude-code",
+   "route_exit": 0,
+   "route_output": [
+    "Skill route (always, docs-api, library, debug, test): load objective-delivery, ponytail, context7, systematic-debugging, post-patch-validation.",
+    "Required if you change files: objective-delivery, ponytail, context7, systematic-debugging. Open each, or write \"skipped <name>: <why>\".",
+    "Read only what you need. Before finishing, say which you actually used."
+   ],
+   "stop_exit": 0,
+   "stop_blocked": true,
+   "record": {
+    "required": [
+     "objective-delivery",
+     "ponytail",
+     "context7",
+     "systematic-debugging"
+    ],
+    "blocks": 1,
+    "changed": true,
+    "opened": [
+     "context7-mcp",
+     "objective-delivery"
+    ],
+    "skipped": [],
+    "unmet": [
+     "ponytail",
+     "context7",
+     "systematic-debugging"
+    ],
+    "outcome": "sent back",
+    "transcript_read": true
+   },
+   "errors": ""
+  },
+  {
+   "host_log": "codex",
+   "route_exit": 0,
+   "route_output": [
+    "Skill route (always, docs-api, library, debug, test): load objective-delivery, ponytail, context7, systematic-debugging, post-patch-validation.",
+    "Required if you change files: objective-delivery, ponytail, context7, systematic-debugging. Open each, or write \"skipped <name>: <why>\".",
+    "Read only what you need. Before finishing, say which you actually used."
+   ],
+   "stop_exit": 0,
+   "stop_blocked": true,
+   "record": {
+    "required": [
+     "objective-delivery",
+     "ponytail",
+     "context7",
+     "systematic-debugging"
+    ],
+    "blocks": 1,
+    "changed": true,
+    "opened": [
+     "objective-delivery",
+     "repair-root-cause"
+    ],
+    "skipped": [],
+    "unmet": [
+     "ponytail",
+     "context7",
+     "systematic-debugging"
+    ],
+    "outcome": "sent back",
+    "transcript_read": true
+   },
+   "errors": ""
+  }
+ ]
+}

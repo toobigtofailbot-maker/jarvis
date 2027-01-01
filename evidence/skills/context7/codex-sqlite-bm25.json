@@ -1,0 +1,32 @@
+{
+ "date": "2027-01-01",
+ "host": "codex-cli 0.180.0, --ignore-user-config, context7 only",
+ "calls": [
+  {
+   "server": "context7",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "SQLite",
+    "query": "FTS5 bm25() ranking and column weights"
+   },
+   "result_chars": 1057
+  },
+  {
+   "server": "context7",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/websites/sqlite_docs",
+    "query": "FTS5 The bm25() Function. Quote documentation on numerically smaller values for better matches and trailing arguments for column weights left to right, email example."
+   },
+   "result_chars": 5728
+  }
+ ],
+ "answer": "**Context7 library ID** — `/websites/sqlite_docs`\n\n**Better matches have lower scores.** Sort ascending.\n\n> “The better the match, the numerically smaller the value returned.”\n\n**Column weights** are positional arguments after the table name, left to right. Omitted weights default to `1.0`.\n\n> “The first argument passed to bm25() following the table name is the weight assigned to the leftmost column of the FTS5 table.”\n\n```sql\nORDER BY bm25(email, 10.0, 5.0)\n```\n\n[SQLite FTS5 documentation §5.1.1](https://www.sqlite.org/fts5.html#the_bm25_function)",
+ "usage": {
+  "input_tokens": 65402,
+  "cached_input_tokens": 56848,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 325,
+  "reasoning_output_tokens": 0
+ }
+}

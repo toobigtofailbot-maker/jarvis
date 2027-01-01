@@ -1,0 +1,69 @@
+{
+ "date": "2027-01-01",
+ "host": "Claude Code in the desktop app, run by the owner, branch claude/skill-routing at 9bdfb0e",
+ "context7_calls": [
+  {
+   "time": "2027-01-01T20:11:18.194Z",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "SQLite",
+    "query": "How to create an FTS5 full-text search virtual table"
+   },
+   "result_chars": 1611,
+   "error": false
+  },
+  {
+   "time": "2027-01-01T20:11:21.393Z",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/websites/sqlite_docs",
+    "query": "How to create an FTS5 virtual table with CREATE VIRTUAL TABLE USING fts5, including tokenize and external content options"
+   },
+   "result_chars": 3619,
+   "error": false
+  }
+ ],
+ "hooks": [
+  {
+   "time": "2027-01-01T20:10:58.874Z",
+   "event": "UserPromptSubmit",
+   "exit": 0,
+   "output": "Skill route (always): load objective-delivery, ponytail.\r\nRequired if you change files: objective-delivery, ponytail. Open each, or write \"skipped <name>: <why>\".\r\nRead only what you need. Before finishing, say which you actually used.\r\n2 installed skills are not assessed yet: receiving-code-review, test-driven-development. Assess before relying on them (docs/ADOPT_LOOP_2_1_R.md)."
+  },
+  {
+   "time": "2027-01-01T20:11:01.573Z",
+   "event": "Stop",
+   "exit": 0,
+   "output": "{}\r\n"
+  },
+  {
+   "time": "2027-01-01T20:11:16.371Z",
+   "event": "UserPromptSubmit",
+   "exit": 0,
+   "output": "Skill route (always, docs-api, library): load objective-delivery, ponytail, context7.\r\nRequired if you change files: objective-delivery, ponytail, context7. Open each, or write \"skipped <name>: <why>\".\r\nRead only what you need. Before finishing, say which you actually used.\r\n2 installed skills are not assessed yet: receiving-code-review, test-driven-development. Assess before relying on them (docs/ADOPT_LOOP_2_1_R.md)."
+  },
+  {
+   "time": "2027-01-01T20:11:28.835Z",
+   "event": "Stop",
+   "exit": 0,
+   "output": "{}\r\n"
+  }
+ ],
+ "stop_record": {
+  "required": [
+   "objective-delivery",
+   "ponytail",
+   "context7"
+  ],
+  "blocks": 0,
+  "changed": false,
+  "opened": [
+   "context7"
+  ],
+  "skipped": [],
+  "unmet": [],
+  "outcome": "met",
+  "transcript_read": true
+ },
+ "closing": "No files were changed. I used Context7 but didn't open objective-delivery or ponytail, since those are only required for file changes."
+}

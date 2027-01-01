@@ -1,0 +1,318 @@
+"""Pick the skills a development task needs, say what really ran, and notice new ones.
+
+python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
+python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
+python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+                                          or say "skipped <name>: <why>". It is sent back twice, then recorded as unmet.
+
+This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
+A route grants no permission. Workers run with hooks off, so nothing here covers them.
+"""
+import datetime, itertools, json, os, pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MAP = ROOT / "config/routing.json"
+MANIFEST = ROOT / "config/engineering_capabilities.json"
+STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
+EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
+BLOCKS = 2
+# Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
+CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
+HOME = pathlib.Path.home()
+SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
+              ROOT / ".claude/skills", ROOT / ".agents/skills")
+OPENED = re.compile(r"skills[\\/]+([a-z0-9][a-z0-9_-]*)[\\/]+SKILL\.md", re.I)
+# One command that prints files, up to where the next command starts.
+READS = re.compile(r"\b(?:cat|sed -n|head|tail|nl|rg|type|Get-Content)\b[^;&|\n]*")     # case matters: git's HEAD is not `head`
+# Where this project's sessions run: the owner keeps every checkout in one JARVIS folder.
+WORKSPACE = ROOT.parent if ROOT.parent.name.lower() == "jarvis" else ROOT
+
+
+def load(path):
+    return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+
+
+def installed(host=None):
+    """Skill names on this machine, for one host (`claude` or `codex`) or for all."""
+    skip = {"claude": ".codex", "codex": ".claude"}.get(host)
+    dirs = [d for d in SKILL_DIRS if not (skip and d.parent.name in (skip, ".agents" if host == "claude" else skip))]
+    names = {p.parent.name for d in dirs for p in d.glob("*/SKILL.md")}
+    names |= {n for n, (_, h, _) in bundled().items() if host in (None, h.split("-")[0])}
+    return names
+
+
+def bundled(home=HOME):
+    """Skills that plugins and Codex itself ship, deeper than the skill folders: name -> (plugin, host, folder)."""
+    found = {}
+    for host, folder in (("claude-code", ".claude/plugins/cache"), ("codex", ".codex/plugins/cache"), ("codex", ".codex/skills/.system")):
+        for p in sorted((home / folder).rglob("SKILL.md")):
+            versioned = re.fullmatch(r"[0-9][0-9.]*", p.parent.name)      # a one-skill plugin keeps it in its version folder
+            plugin = "/".join(p.relative_to(home / folder).parts[:2]) if folder.endswith("cache") else "codex-system"
+            found[p.parent.parent.name if versioned else p.parent.name] = (plugin, host, p.parent)
+    return found
+
+
+def this_host():
+    return "claude" if os.environ.get("CLAUDECODE") else "codex"
+
+
+def route(text, table, have, host="claude"):
+    """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host."""
+    stages = [s for s in table["stages"] if not s.get("match") or re.search(s["match"], text, re.I)]
+    use, optional, missing = [], [], []
+    required = [n for s in stages for n in s.get("require", [])]
+    built_in = table["built_in"].get(host, [])
+    for stage in stages:
+        for name in stage["use"]:
+            if name in use or name in missing:
+                continue
+            (use if name in have or name in built_in else missing).append(name)
+        optional += [n for n, why in stage.get("also", {}).items() if n in have and re.search(why, text, re.I)]
+    return {"stages": [s["id"] for s in stages], "use": use,
+            "optional": [n for n in dict.fromkeys(optional) if n not in use], "missing": missing,
+            "required": [n for n in dict.fromkeys(required) if n in use]}
+
+
+def brief(r, table):
+    lines = [f"Skill route ({', '.join(r['stages'])}): load {', '.join(r['use'])}."]
+    if r["optional"]:
+        lines.append(f"Also fits: {', '.join(r['optional'])}.")
+    if r["missing"]:
+        lines.append("Not on this host, use the equivalent and say so: "
+                     + ", ".join(f"{n} -> {table['equivalents'].get(n, 'none recorded')}" for n in r["missing"]) + ".")
+    if r["required"]:
+        lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each, or write \"skipped <name>: <why>\".")
+    return "\n".join(lines + ["Read only what you need. Before finishing, say which you actually used."])
+
+
+def unknown(have, manifest):
+    return sorted(have - {c["name"] for c in manifest["capabilities"]})
+
+
+def _json_lines(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
+
+
+def _calls(event):
+    """(name, arguments) for every tool call in one Claude Code or Codex log line. Tool output is ignored."""
+    message = event.get("message")
+    if event.get("type") == "assistant" and isinstance(message, dict):
+        for c in message.get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_use":
+                yield c.get("name", ""), c.get("input") or {}
+    p = event.get("payload")
+    if event.get("type") == "response_item" and isinstance(p, dict) and p.get("type", "").endswith("_call"):
+        yield p.get("name", ""), p.get("arguments") or p.get("input") or ""
+    if event.get("type") == "event_msg" and isinstance(p, dict):
+        item = p.get("item") or {}
+        if item.get("type") in ("mcp_tool_call", "McpToolCall"):
+            yield f"mcp__{item.get('server')}__{item.get('tool')}", item.get("arguments") or {}
+        if p.get("type") == "mcp_tool_call_end":
+            i = p.get("invocation") or {}
+            yield f"mcp__{i.get('server')}__{i.get('tool')}", i.get("arguments") or {}
+
+
+def _day(event):
+    return str(event.get("timestamp", ""))[:10]
+
+
+def observed(events, known):
+    """(kind, name, day) for each known skill opened and each MCP tool called."""
+    found = []
+    for e in events:
+        for name, args in _calls(e):
+            opened = []
+            if name == "Skill" and isinstance(args, dict):
+                opened = [str(args.get("skill", "")).split(":")[-1]]
+            elif name.startswith("mcp__"):
+                found.append(("mcp", name[5:], _day(e)))
+            elif name not in ("Write", "Edit", "apply_patch"):     # writing about a path is not opening it
+                text = args if isinstance(args, str) else json.dumps(args)
+                parts = [text] if name == "Read" else READS.findall(text)
+                opened = sorted({n for part in parts for n in OPENED.findall(part)})
+            found += [("skill", n, _day(e)) for n in opened if n in known]
+    return found
+
+
+def ours(cwd, workspace=WORKSPACE):
+    """Only sessions inside this project's folder are read. Other projects stay unread."""
+    if not cwd:
+        return False
+    here, there = (os.path.normcase(os.path.abspath(p)) for p in (cwd, workspace))
+    return here == there or here.startswith(there + os.sep)
+
+
+def _first_folder(path):
+    """The first working folder a log names, looking no further than its first 20 lines, readable or not."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in itertools.islice(f, 20):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            payload = event.get("payload") if isinstance(event, dict) else None
+            cwd = isinstance(event, dict) and (event.get("cwd") or (payload.get("cwd") if isinstance(payload, dict) else None))
+            if cwd:
+                return cwd
+    return None
+
+
+def logs(home=HOME, workspace=WORKSPACE):
+    """A log's first lines say where it ran; the rest is read only when that is inside this project.
+
+    Folder names cannot decide it: Claude Code writes a sibling `jarvis-notes` like a subfolder `jarvis/notes`.
+    """
+    for host, pattern in (("claude-code", ".claude/projects/**/*.jsonl"), ("codex", ".codex/sessions/**/*.jsonl")):
+        for path in home.glob(pattern):
+            if ours(_first_folder(path), workspace):
+                yield host, path
+
+
+def inside(events, workspace=WORKSPACE):
+    """Events while the session was in the project. A session that moves elsewhere stops counting."""
+    here = False
+    for e in events:
+        if not isinstance(e, dict):
+            continue
+        payload = e.get("payload")
+        cwd = e.get("cwd") or (payload.get("cwd") if isinstance(payload, dict) else None)
+        if cwd:
+            here = ours(cwd, workspace)
+        if here:
+            yield e
+
+
+def usage(paths, known):
+    rows, sessions = {}, {}
+    for host, path in paths:
+        sessions[host] = sessions.get(host, 0) + 1
+        for kind, name, day in observed(inside(_json_lines(path)), known):
+            r = rows.setdefault((host, kind, name), {"host": host, "kind": kind, "name": name, "times": 0, "logs": set(), "last": day})
+            r["times"] += 1
+            r["logs"].add(path)
+            r["last"] = max(r["last"], day)
+    return {"sessions": sessions, "seen": [{**r, "logs": len(r["logs"])} for _, r in sorted(rows.items())]}
+
+
+def upstream(manifest):
+    """Pinned GitHub sources whose default branch has moved. A move is a reason to look, never to update."""
+    pins = {}
+    for c in manifest["capabilities"]:
+        source, revision = str(c.get("source", "")), str(c.get("revision", ""))[:40]
+        if re.fullmatch(r"[\w-]+/[\w.-]+", source):
+            source = "https://github.com/" + source
+        if re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", source) and re.fullmatch(r"[0-9a-f]{40}", revision):
+            pins.setdefault(source, {})[c["name"]] = revision
+    for source, names in sorted(pins.items()):
+        try:
+            out = subprocess.run(["git", "ls-remote", source, "HEAD"], capture_output=True, text=True, timeout=30).stdout.split()
+        except subprocess.TimeoutExpired:
+            out = []
+        head = out[0] if out else None
+        yield {"source": source, "skills": sorted(names), "head": head,
+               "state": "unreachable" if not head else "same" if set(names.values()) == {head} else
+                       "partly" if head in names.values() else "moved"}
+
+
+def _state(session, folder):
+    return folder / (re.sub(r"[^A-Za-z0-9-]", "", str(session))[:80] or "unknown") / "state.json"
+
+
+def remember(session, result, folder=STATE):
+    """Add what this prompt's route requires to what the session already owes."""
+    path = _state(session, folder)
+    state = load(path) if path.is_file() else {"required": [], "blocks": 0}
+    state["required"] = list(dict.fromkeys(state["required"] + result["required"]))
+    state["blocks"] = 0                     # a new prompt is a new chance to finish properly
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state), encoding="utf-8")
+
+
+def skipped(message):
+    return set(re.findall(r"(?im)^[\W_]*skipped[\s`*]+([a-z0-9][a-z0-9-]*)[\s`*]*[:(]\s*\S", message or ""))
+
+
+def edited(event):
+    """Did this log line change a file through an edit tool? Codex logs a FileChange, or wraps apply_patch in `exec`."""
+    payload = event.get("payload")
+    item = payload.get("item") if isinstance(payload, dict) else None
+    if isinstance(item, dict) and item.get("type") in ("FileChange", "file_change"):
+        return True
+    return any(name in EDITS or "tools.apply_patch(" in str(args) for name, args in _calls(event))
+
+
+def gate(payload, known, folder=STATE):
+    """The Stop hook. Returns what to print: a block with its reason, or nothing."""
+    session = payload.get("session_id")
+    path = _state(session, folder)
+    if not path.is_file():
+        return {}
+    state = load(path)
+    transcript = payload.get("transcript_path")
+    events = list(_json_lines(transcript)) if transcript and pathlib.Path(transcript).is_file() else []
+    changed = any(edited(e) for e in events if isinstance(e, dict))
+    found = observed([e for e in events if isinstance(e, dict)], known)
+    opened = {name for kind, name, _ in found if kind == "skill"}
+    if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
+        opened.add("context7")
+    said = set(state.get("skipped", [])) | skipped(payload.get("last_assistant_message"))     # a reason given once stands
+    unmet = [n for n in state["required"] if n not in opened | said] if changed else []
+    block = bool(unmet) and state["blocks"] < BLOCKS
+    state["blocks"] += block
+    state.update(changed=changed, opened=sorted(opened), skipped=sorted(said), unmet=unmet,
+                 outcome="unverifiable" if not events else "sent back" if block else "unmet" if unmet else "met",
+                 transcript_read=bool(events))
+    path.write_text(json.dumps(state), encoding="utf-8")
+    if not block:
+        return {}
+    return {"decision": "block", "reason": f"Skill route not met: {', '.join(unmet)}. Open each one and apply it, "
+            "or add a line \"skipped <name>: <why>\" to your answer."}
+
+
+def main(argv):
+    table, manifest = load(MAP), load(MANIFEST)
+    if "--usage" in argv:
+        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
+    elif "--discover" in argv:
+        print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
+        if "--upstream" in argv:
+            for row in upstream(manifest):
+                print(f"{row['state']:12} {row['source']}  ({len(row['skills'])} skills)")
+    elif "--stop" in argv:
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        print(json.dumps(gate(payload, installed() | {c["name"] for c in manifest["capabilities"]})))
+    elif "--hook" in argv:
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        host = "codex" if "turn_id" in payload else "claude"
+        have = installed(host)
+        result = route(payload.get("prompt", ""), table, have, host)
+        remember(payload.get("session_id"), result)
+        print(brief(result, table))
+        new = unknown(have, manifest)
+        if new:
+            print(f"{len(new)} installed skills are not assessed yet: {', '.join(new[:5])}. "
+                  "Assess before relying on them (docs/ADOPT_LOOP_2_1_R.md).")
+    else:
+        words = [a for a in argv if a != "--record"]
+        if not words:
+            sys.exit(__doc__)
+        result = route(" ".join(words), table, installed(this_host()), this_host())
+        print(brief(result, table))
+        if "--record" in argv:
+            out = ROOT / "runs/routing.jsonl"
+            out.parent.mkdir(exist_ok=True)
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+            with out.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                                    "head": head, **result}) + "\n")     # the task text is not kept
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
