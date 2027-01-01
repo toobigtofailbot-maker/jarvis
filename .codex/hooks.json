@@ -1,0 +1,26 @@
+{
+ "hooks": {
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python -c \"import pathlib,runpy,sys; here=pathlib.Path.cwd(); s=next(p for p in [here,*here.parents] if (p/'.git').exists())/'scripts'/'route.py'; sys.argv=[str(s),'--hook']; runpy.run_path(str(s),run_name='__main__') if s.exists() else None\"",
+      "timeout": 15
+     }
+    ]
+   }
+  ],
+  "Stop": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python -c \"import pathlib,runpy,sys; here=pathlib.Path.cwd(); s=next(p for p in [here,*here.parents] if (p/'.git').exists())/'scripts'/'route.py'; sys.argv=[str(s),'--stop']; runpy.run_path(str(s),run_name='__main__') if s.exists() else print('{}')\"",
+      "timeout": 30
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "date": "2027-01-01",
+ "host": "codex-cli 0.180.0, --ignore-user-config, context7 only",
+ "calls": [
+  {
+   "server": "context7",
+   "tool": "resolve-library-id",
+   "arguments": {
+    "libraryName": "OpenAI Codex CLI",
+    "query": "Codex CLI lifecycle hooks UserPromptSubmit Stop hooks.json trust codex exec"
+   },
+   "result_chars": 1945
+  },
+  {
+   "server": "context7",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/openai/codex",
+    "query": "Project hooks trust review /hooks codex exec noninteractive disable hooks features flags"
+   },
+   "result_chars": 7874
+  },
+  {
+   "server": "context7",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/openai/codex",
+    "query": "UserPromptSubmit Stop lifecycle hooks .codex/hooks.json Stop stdin JSON stop_hook_active last_assistant_message stdout decision block reason"
+   },
+   "result_chars": 12080
+  },
+  {
+   "server": "context7",
+   "tool": "query-docs",
+   "arguments": {
+    "libraryId": "/openai/codex",
+    "query": "StopHookInput generated JSON schema stdin fields stop_hook_active last_assistant_message transcript_path hook_event_name StopCommandInputWire"
+   },
+   "result_chars": 8489
+  }
+ ],
+ "answer": "**Context7 library ID** — `/openai/codex` (official OpenAI repository, unversioned `main`).\n\n### 1. Lifecycle hooks\n\nYes, Codex supports `UserPromptSubmit` and `Stop`.\n\n**Project file:** Context7 confirms `~/.codex/hooks.json` for user-level hooks but does not explicitly confirm the project-relative path `.codex/hooks.json`.\n\n**Stop stdin:** The [schema](https://github.com/openai/codex/blob/main/codex-rs/hooks/src/schema.rs) defines these fields, shown with illustrative values. Context7 gives conflicting information about serialized casing.\n\n```json\n{\n  \"session_id\": \"...\",\n  \"turn_id\": \"...\",\n  \"transcript_path\": null,\n  \"cwd\": \"...\",\n  \"hook_event_name\": \"Stop\",\n  \"model\": \"...\",\n  \"permission_mode\": \"...\",\n  \"stop_hook_active\": false,\n  \"last_assistant_message\": null\n}\n```\n\n**Block stopping:** Print to stdout and exit 0.\n\n```json\n{\"decision\":\"block\",\"reason\":\"Verification incomplete\"}\n```\n\nThe [Stop implementation](https://github.com/openai/codex/blob/main/codex-rs/hooks/src/events/stop.rs) confirms `continuation_prompt = Some(reason.clone());`. A nonempty reason is required.\n\n### 2. Trust and execution\n\n- **Trust:** “Review and trust this exact hook with `/hooks` in Codex.” Configuration hashes are checked.\n- **`codex exec`:** Yes. Context7 explicitly says “`codex exec` itself does not disable hooks.”\n- **Disable:** Set `[features]` `hooks = false` (alias `codex_hooks`). Built-in cleanup hooks remain.\n- **Trust bypass:** `--dangerously-bypass-hook-trust` skips persisted trust for one invocation.\n\n[Hook engine source](https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/mod.rs)\n\n**Unanswered:** Exact project trust prerequisites and specific `Stop` execution under ordinary `codex exec` were not independently demonstrated by the retrieved excerpts.\n\nOnly Context7 was used. No commands ran.",
+ "usage": {
+  "input_tokens": 123459,
+  "cached_input_tokens": 113421,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 997,
+  "reasoning_output_tokens": 0
+ }
+}

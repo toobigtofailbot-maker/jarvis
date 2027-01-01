@@ -1,0 +1,175 @@
+# security-review is also built into Claude Code, which has no folder for it.
+# name	family	used by (A development, B runtime)	disposition	what it does	use when	skip when
+objective-delivery	jarvis	A,B	retain	Frame acceptance, reuse, build, verify, independent review, record	any non-trivial change	one-line edits
+plan-dependent-steps	jarvis	B	retain	Split work only where one part depends on another being right	runtime planner	single-step work
+repair-root-cause	jarvis	B	retain	Turn review feedback into a fix at the cause	maker after rejection	first attempt
+review-boundaries	jarvis	B	retain	Check untrusted input, secrets and permissions	checker on boundary changes	no boundary touched
+review-exact-head	jarvis	A,B	retain	Judge one exact commit against the objective	every consequential review	no commit to judge
+ponytail	ponytail	A,B	retain	Read the code, then the smallest change that fully works; prefer stdlib and reuse	any coding	pure prose
+ponytail-review	ponytail	A,B	retain	Review a change for wrong logic, safety, load, missing tests and extra lines	before handing over a change	no change
+ponytail-audit	ponytail	A	retain	The same lens over the whole repository	between objectives, before a release	during a small task
+ponytail-debt	ponytail	A	retain	List marked shortcuts and what would trigger revisiting them	planning the next objective	no shortcut comments
+ponytail-gain	ponytail	none	archive	Show the author's benchmark figures	curiosity; not our evidence	always in routing
+ponytail-help	ponytail	none	archive	Command reference	a person asks how to use it	always in routing
+code-simplifier	simplify	A	retain	Clarity refactor that keeps behaviour	explicit cleanup	ponytail-review already covers it
+caveman	efficiency	A	benchmark	Terser replies that keep technical facts	status chatter in long sessions	reports, reviews, acceptance, owner explanations
+context7	context7	A	integrate	Current library documentation by search, then a narrow query	unfamiliar or version-bound API	standard behaviour you can check locally
+context7-mcp	context7	A	retain	Codex instruction for when and how to call Context7	Codex library questions	Claude Code, which uses the server directly
+systematic-debugging	superpowers	A,B	retain	Reproduce and find the cause before fixing	any failure	obvious typo
+verification-before-completion	superpowers	A,B	retain	Run the proof before saying done	before any success claim	nothing is claimed
+review-agent	review	A	retain	Read-only defect-first review when another agent delegates one	second reader	same context as the maker
+post-patch-validation	testing	A,B	retain	Show a fix against the original failure and its variants	after a patch	feature work
+property-based-testing	testing	A	benchmark	Generated inputs against an invariant	parsers, round trips	fixed examples suffice
+mutation-testing	testing	A	benchmark	Change code and see whether tests notice	judging a test suite	quick change
+spec-to-code-compliance	testing	A	retain	Which requirements the code meets, breaks or lacks	acceptance against a spec	no written spec
+differential-review	security	A	retain	Security review of a diff with blast radius	protected changes	docs only
+security-review	security	A	retain	Built-in review of pending changes	authority, isolation, workers, CI	no such change
+sentry-security-review	security	A	replace	Confidence-scored security review	second method on a finding	security-review already ran
+secret-serialization	security	A	retain	Find secrets that leak through repr, dumps or logs	new credential field or logging	no secrets involved
+gha-security-review	security	A	retain	Exploit-minded review of GitHub workflows	workflow change	no workflow change
+semgrep	security	A	benchmark	Pattern and taint scan	scan requested or new parser of untrusted input	tool not installed
+codeql	security	A	benchmark	Deep dataflow scan	periodic audit	every change
+sarif-parsing	security	A	retain	Read scanner output	a scan produced SARIF	no scan
+fp-check	security	A	retain	Prove a suspected bug real or false	disputed finding	discovery
+find-bugs	security	A	replace	Bug hunt over local changes	never beside ponytail-review	duplicate
+sharp-edges	security	A	retain	Spot APIs and settings that invite misuse	new configuration surface	internal helper
+variant-analysis	security	A	retain	Search for siblings of a found bug	after a real defect	no defect
+trailmark	security	A	archive	Code graph for large audits	large unfamiliar code	this repository's size
+insecure-defaults-audit	security	B	retain	Fail-open and default-credential audit, Hermes copy	configuration review in Hermes	code without settings
+insecure-defaults	security	A	retain	The same audit for Codex	configuration review	no settings
+supply-chain-risk-auditor	security	A	retain	Advisories, abandoned upstreams, install scripts	new or updated dependency	no dependency change
+second-opinion	review	A	benchmark	Ask another model to review	high-risk disagreement	routine
+modern-python	python	none	archive	uv, ruff, ty project setup	new Python project	JARVIS is stdlib only
+speckit-specify	spec-kit	A	retain	Write what and why with testable requirements	multi-part objective	small change
+speckit-clarify	spec-kit	A	retain	Ask about gaps in a spec	ambiguous spec	owner already decided
+speckit-plan	spec-kit	A	retain	Technical design from the spec	after specify	small change
+speckit-tasks	spec-kit	A	retain	Ordered task list	after plan	runtime planner, Hermes owns tasks
+speckit-analyze	spec-kit	A	retain	Cross-check spec, plan and tasks	before building a large objective	no such files
+speckit-checklist	spec-kit	A	archive	Extra checklist	asked for	duplicates acceptance
+speckit-converge	spec-kit	A	benchmark	Compare code with artifacts and append remaining work	resuming a half-built objective	Hermes holds the tasks
+speckit-implement	spec-kit	none	archive	Execute tasks.md itself	never here	would be a second task runner
+icm-architect	icm	A	retain	Folders and small contracts as the context structure	restructuring context or memory	adding one file
+doc-coauthoring	docs	A	retain	Gather context, draft, test on a fresh reader	substantive document	short note
+prompt-optimizer	prompts	A	benchmark	Rewrite and test prompts	a role prompt fails	no measured prompt problem
+skill-creator	skills	A	retain	Create and evaluate skills	new skill needed	adopting an existing one
+find-skills	skills	A	replace	Search public skill lists	a real gap	route.py --discover covers what is installed
+openai-docs	docs	A	retain	Official OpenAI documentation route	OpenAI or Codex API work	other libraries
+microsoft-docs	docs	A	retain	Official Microsoft documentation	Windows, PowerShell, Azure	other vendors
+microsoft-code-reference	docs	A	retain	Verify Microsoft SDK calls	Microsoft SDK code	none used here
+microsoft-skill-creator	docs	none	archive	Build skills from Microsoft docs	not needed	always
+freellmapi	free-models	A	replace	Older user-level Codex adapter	prefer python -m jarvis.delegate	any JARVIS work
+frontend-design	design	A	retain	Design direction for new UI	new interface	no UI
+apple-design	design	none	archive	Apple-style pages	that style is asked	JARVIS has no UI
+awesome-design	design	none	archive	Design systems of known sites	copying a look is asked	no UI
+design-taste-frontend	design	none	archive	Landing page taste rules	landing page	no UI
+high-end-visual-design	design	none	archive	Agency styling rules	marketing page	no UI
+image-to-code	design	none	archive	Generate an image, then build it	visual site on Codex	no UI
+impeccable	design	A	benchmark	Frontend design and critique commands	a JARVIS UI appears	no UI
+redesign-existing-projects	design	none	archive	Upgrade an existing site	redesign asked	no UI
+vercel-react-best-practices	design	none	archive	React performance rules	React code	no React
+web-design-guidelines	design	A	retain	Accessibility and UX checklist	reviewing UI	no UI
+playwright-cli	browser	A	retain	Drive a browser from the command line	end-to-end UI check	no UI
+wp-predraft-inspector	wp	A	replace	Inspect repo truth before drafting	trading repositories	JARVIS uses plan-dependent-steps
+wp-readiness-preflight	wp	A	replace	Deterministic readiness checks	trading repositories	JARVIS uses plan-dependent-steps
+wp-minimum-test-plan	wp	A	replace	Smallest justified test plan	trading repositories	JARVIS uses plan-dependent-steps
+wp-one-shot-review	wp	A	replace	One-pass review of a drafted work package	trading repositories	JARVIS uses review-exact-head
+pr-evidence-reconcile	wp	A	replace	Check PR claims against commit and CI	trading repositories	JARVIS uses review-exact-head
+canonical-evidence-audit	wp	A	replace	Check provenance of research artifacts	trading repositories	JARVIS uses review-exact-head
+session-handoff-compact	wp	A	replace	Small resume note	trading repositories	JARVIS uses docs/STATE.md
+runtime-authority-boundary-review	wp	A	replace	Keep paper and live trading apart	trading repositories	JARVIS uses review-boundaries
+cpw-migration-parity-review	other-project	none	archive	Another project's migration check	only in that project	JARVIS
+hermes-alpha-reuse-check	other-project	none	archive	Another project's reuse check	only in that project	JARVIS
+financial-invariant-check	other-project	none	archive	Money arithmetic checks	trading code	JARVIS
+ui-data-truth-check	other-project	none	archive	Dashboard data truth	trading dashboards	JARVIS
+dimensional-analysis	other-project	none	archive	Unit tracking in financial code	arithmetic-heavy code	JARVIS
+ruff	runtime	B	retain	Admitted linter, 8 of 8 seeded defects	every worker head	non-Python
+Superpowers	superpowers	A	retain	Workflow pack: brainstorm, plan, test-first, subagents, review	adopt one skill at a time on a measured gap	whole pack duplicates objective-delivery and Spec-Kit
+Composio	connectors	none	benchmark	Gateway to many app APIs with hosted OAuth	a named external app has no native connector	Git, GitHub and local work
+Apify Store	connectors	none	archive	Ready-made web scrapers	a scraping objective	documentation lookup
+Microsoft SkillOpt	optimisers	A	benchmark	Propose skill edits and gate them on scores	a holdout of accepted objectives exists	as an authority to edit skills
+Microsoft TokenEconomizer	optimisers	A	benchmark	Find unused skills and repeated failures	a large session history	its switch-off advice unverified
+Addy Osmani agent-skills	methods	A	benchmark	Engineering lifecycle skills	one measured gap	whole pack
+Compound Engineering	methods	B	archive	Turn lessons into reusable notes	already done by gateway knowledge	second workflow
+context7 MCP server	context7	A	integrate	Two tools: resolve a library, query its docs	see context7	private text in queries
+microsoft-docs plugin 0.3.1	docs	A	retain	Microsoft Learn search and fetch	Windows, PowerShell	other vendors
+frontend-design plugin 1.1.1	design	A	retain	Design direction skill	new UI	no UI
+apple-design plugin 1.0.0	design	none	archive	Apple-style design	that style is asked	JARVIS
+Codex bundled plugins	codex	A	benchmark	Office files, browser and computer control	the owner asks for one	unattended or read-only runs
+Hermes bundled skills	hermes	B	benchmark	Skills shipped inside Hermes	a measured gap in JARVIS routing	workers, until admitted one by one
+Codex CLI 0.142.0 (global)	codex	none	replace	Old global command line	never	use the pinned worker CLI
+github	github	A	replace	Triage repositories, pull requests and issues through a connector	a Codex session without gh	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+gh-address-comments	github	A	replace	Work through actionable review comments	review feedback in a Codex session	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+gh-fix-ci	github	A	replace	Debug failing GitHub Actions checks	a red check with no systematic-debugging available	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+yeet	github	A	replace	Commit, push and open a pull request in one go	only when the owner asks for exactly that; it skips independent review	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+skill-installer	codex-system	A	retain	Install Codex skills from a list or repository	only after ADOPT LOOP admission	unattended workers
+imagegen	codex-system	A	retain	Generate or edit bitmap images	a document or UI needs a picture	unattended workers
+create-statusline	codex-system	A	retain	Build a Codex status line	the owner wants one	unattended workers
+match-settings-to-the-task	codex-system	A	retain	Change Codex's own settings to fit a task	the owner asks; never unattended, it changes authority	unattended workers
+documents	documents	A	retain	Read, create and redline Word files	the deliverable is .docx	JARVIS code and Markdown work
+pdf	documents	A	retain	Read, create and check PDF files	the deliverable or input is a PDF	JARVIS code and Markdown work
+presentations	documents	A	retain	Create and edit slide decks	a deck is asked for	JARVIS code and Markdown work
+spreadsheets	documents	A	retain	Create and analyse workbooks	a spreadsheet is the input or output	JARVIS code and Markdown work
+excel-live-control	documents	A	retain	Drive an open Excel workbook	the owner asks for live editing	JARVIS code and Markdown work
+template-creator	documents	A	retain	Turn a file into a reusable template skill	a repeated document format	JARVIS code and Markdown work
+computer-use	desktop	none	archive	Control Windows applications	the owner asks to operate an app	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+cloud-desktop	desktop	none	archive	Drive apps in a cloud browser and desktop	Codex Cloud UI testing	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+runtime	desktop	none	archive	Codex Cloud settings and troubleshooting	Codex Cloud misbehaves	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+iphone-ipad-apps-and-games	desktop	none	archive	Build and try an iOS app	an iOS app is wanted	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+plan	planning	A	replace	Ask focused questions and write a plan	the owner asks Codex to plan	JARVIS: plan-dependent-steps and Spec-Kit cover it
+plugin-management	plugins	A	retain	Use the plugin management tools	the owner manages Codex plugins	unattended workers
+generate-audio	media	none	archive	Generate sounds and speech	audio is wanted	JARVIS engineering
+video-understanding	media	none	archive	Analyse a video	a video is the input	JARVIS engineering
+visualize	visual	A	benchmark	Make charts and small interactive views	numbers are hard to read as text	when a table or sentence is enough
+write-page	pages	none	archive	Create or edit ChatGPT Pages	the owner uses Pages	JARVIS keeps documents in Git
+organize-space	pages	none	archive	Reorganise a ChatGPT Space	the owner asks	JARVIS keeps documents in Git
+maintain-space	pages	none	archive	Refresh Pages from new evidence	the owner asks	JARVIS keeps documents in Git
+manage-schedules	pages	none	archive	Review schedules on a Space	the owner asks; it must not become a second scheduler	JARVIS keeps documents in Git
+page-comments	pages	none	archive	Answer comments on a Page	a Page comment starts the task	JARVIS keeps documents in Git
+pets	pets	none	archive	Manage animated pets	entertainment only	all engineering
+create-pet	pets	none	archive	Make a pet	entertainment only	all engineering
+update-pet	pets	none	archive	Fix a pet	entertainment only	all engineering
+sites	sites	none	archive	Build and publish a website	the owner asks for a site; publishing needs approval	JARVIS has no website
+sites-remix	sites	none	archive	Copy a built site into a new one	a Sites project exists	JARVIS has no website
+artifact-template-business-review	office-templates	none	archive	A ready presentation layout: business review	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-market-trends-report	office-templates	none	archive	A ready presentation layout: market trends report	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-operating-review	office-templates	none	archive	A ready presentation layout: operating review	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-project-kickoff	office-templates	none	archive	A ready presentation layout: project kickoff	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-simple-dark-mode	office-templates	none	archive	A ready presentation layout: simple dark mode	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-simple-light-mode	office-templates	none	archive	A ready presentation layout: simple light mode	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-team-alignment	office-templates	none	archive	A ready presentation layout: team alignment	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-analytics-dashboard	office-templates	none	archive	A ready spreadsheet layout: analytics dashboard	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-financial-budget	office-templates	none	archive	A ready spreadsheet layout: financial budget	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-operating-calendar	office-templates	none	archive	A ready spreadsheet layout: operating calendar	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-project-tracker	office-templates	none	archive	A ready spreadsheet layout: project tracker	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-sales-pipeline	office-templates	none	archive	A ready spreadsheet layout: sales pipeline	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-three-statement-forecast	office-templates	none	archive	A ready spreadsheet layout: three statement forecast	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-design-report	office-templates	none	archive	A ready document layout: design report	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-experiment-analysis	office-templates	none	archive	A ready document layout: experiment analysis	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-investment-committee-memo	office-templates	none	archive	A ready document layout: investment committee memo	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-legal-memorandum	office-templates	none	archive	A ready document layout: legal memorandum	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-minimal-letterhead	office-templates	none	archive	A ready document layout: minimal letterhead	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-strategy-memorandum	office-templates	none	archive	A ready document layout: strategy memorandum	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-system-design	office-templates	none	archive	A ready document layout: system design	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+public-equity-investing	public-equity	none	archive	Router for the equity research set	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+catalyst-calendar	public-equity	none	archive	Dated events for listed companies	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+company-tearsheet	public-equity	none	archive	One-page issuer summary with sources	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+comps-valuation	public-equity	none	archive	Peer multiple valuation	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+dcf-model-builder	public-equity	none	archive	Discounted cash flow workbook	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+deck-report-qc	public-equity	none	archive	First-pass check of research decks	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+earnings-deep-dive	public-equity	none	archive	Analysis after results	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+earnings-preview	public-equity	none	archive	Expectations before results	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+economic-impact-report	public-equity	none	archive	Effect of an event or policy on companies	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+equity-model-update	public-equity	none	archive	Update a company model from sources	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+event-driven-analyzer	public-equity	none	archive	Paths and payoffs of dated events	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+financials-normalizer	public-equity	none	archive	Put reported financials on one basis	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+idea-generation	public-equity	none	archive	Screen research candidates	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+initiating-coverage	public-equity	none	archive	First full report on a company	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+long-short-pitch	public-equity	none	archive	Trade pitch document	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+meeting-prep	public-equity	none	archive	Brief before an investor meeting	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+memo-builder	public-equity	none	archive	Formal investment memo	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+model-audit-tieout	public-equity	none	archive	Check a financial model	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+portfolio-risk-management	public-equity	none	archive	Position sizes and hedges	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+scenario-sensitivity-generator	public-equity	none	archive	Scenarios and sensitivities	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+thesis-tracker	public-equity	none	archive	Track an investment thesis	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+three-statement-model-builder	public-equity	none	archive	Linked financial statement model	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+user-context	public-equity	none	archive	Stores the user's preferences for these workflows	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
