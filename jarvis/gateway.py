@@ -104,8 +104,9 @@ class Gateway:
         self.control = Control(state / "control.sqlite")
         self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()} - {OWNER}))
         self.memory = Memory(state / "memory")
-        for project, task, head, lesson in self.control.old_lessons():      # from before JARVIS-003; repeating this adds nothing
-            self._learn(Scope(project, "gateway"), task, head, lesson)
+        for project, task, head, lesson in self.control.old_lessons():      # moved, so that deleting a record leaves no second copy
+            if self._learn(Scope(project, "gateway"), task, head, lesson):
+                self.control.drop_old_lesson(project, task, head)
         self._catch_up()
         self.recovered = self.reconcile_orphans()
 
@@ -301,6 +302,7 @@ class Gateway:
                 title, rest = title[:cut if cut > 0 else 190] + " …", f"{title}\n{rest}"
             self.memory.add(Reader(scope.actor, scope.project, "checker"), kind, title, f"{rest}\n{body}"[:3900], tags=tags, tier="open",
                             evidence={"ref": f"{task}@{head}", "objective": self._objective(scope.project, task)})
+            return True
         except Unfit as e:
             self.control.audit(scope, "not-remembered", {"task": task, "reason": str(e)[:200]})
 
@@ -314,11 +316,14 @@ class Gateway:
     def _catch_up(self):
         """Keep what accepted work taught. Also runs at start and after a repeated verdict, because a crash may have come before it."""
         for project, task, run, head, checker, got in self.control.unlearned():
-            end = self.hermes.outcome(project, task, run)
-            if end == "completed":
-                self._remember(Scope(project, checker), task, head, got)
-            if end:
-                self.control.learned(project, task, run)
+            try:
+                end = self.hermes.outcome(project, task, run)
+                if end == "completed":
+                    self._remember(Scope(project, checker), task, head, got)
+                if end:
+                    self.control.learned(project, task, run)
+            except Exception as e:      # the work is accepted either way; this entry is tried again next time and holds up no other
+                self.control.audit(Scope(project, checker), "not-remembered", {"task": task, "reason": type(e).__name__})
 
     def _remember(self, scope, task, head, got):
         """After an acceptance: the lesson, what the checker saw of known records, and the findings that did not block."""
@@ -381,10 +386,7 @@ class Gateway:
                         raise Problem(400, "invalid", f"no such project: {', '.join(sorted(unknown))[:200]}")
                     r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), text(body, "body", required=False))
                 elif done == "delete":
-                    # The ledger first: after a crash the record is still there, so the same request finishes the work.
-                    self.control.forget([(g["project"], g["evidence"]) for g in self.memory.doomed(me, rid)])
-                    self.memory.delete(me, rid, reason)
-                    r = {"id": rid, "status": "deleted"}
+                    r = {"id": rid, "status": "deleted", "erased": [x["id"] for x in self.memory.delete(me, rid, reason)]}
             if r:
                 self.control.audit(who.scope, f"memory-{done}", {"id": r["id"]})        # never the text
                 return r

@@ -189,10 +189,6 @@ class Control:
         """Lessons from before jarvis/memory.py held them. Nothing writes this table any more."""
         with self.tx() as c:
             return c.execute("SELECT project,task,head,lesson FROM knowledge ORDER BY seq").fetchall()
-    def forget(self,gone):
-        """Erase the old copy of deleted records, found by the work they came from."""
+    def drop_old_lesson(self,project,task,head):
         with self.tx() as c:
-            for project,evidence in gone:
-                for e in evidence:
-                    task,_,head=e["ref"].partition("@")
-                    c.execute("DELETE FROM knowledge WHERE project=? AND task=? AND head=?",(project,task,head))
+            c.execute("DELETE FROM knowledge WHERE project=? AND task=? AND head=?",(project,task,head))

@@ -143,16 +143,26 @@ class Life(Base):
             self.m.judge(MK, r["id"], 1, right, seen("t_7"))
             self.assertEqual(self.m.get(OP, r["id"])["status"], want)
 
+    def test_deleting_takes_records_with_the_same_words_along(self):
+        r, twin, other = (self.learn(f"The quay {w}") for w in ("is old", "is zanzibar", "is calm"))
+        self.m.correct(OP, r["id"], 1, "The quay is zanzibar", "", "x")
+        self.m.correct(OP, other["id"], 1, "The quay is windy", "", "x")
+        self.assertEqual({x["id"] for x in self.m.delete(OP, r["id"], "x")}, {r["id"], twin["id"]})
+        self.assertNotIn("zanzibar", self.everything())
+        self.assertEqual(self.texts(OP, "quay"), ["The quay is windy"])
+
     def test_a_sign_makes_another_fact(self):
         self.assertNotEqual(self.learn("valid when x >= 0")["id"], self.learn("valid when x <= 0")["id"])
         self.assertNotEqual(self.learn("stop if x != 0")["id"], self.learn("stop if x = 0")["id"])
 
     def test_saying_it_again_openly_is_how_a_person_opens_a_private_record(self):
-        r = self.learn("The harbour is deep", tier="private")
+        r = self.learn("The harbour is deep", tier="private", tags=["deal"], evidence=seen(ref="call with someone"))
         self.learn("The harbour is deep", who=MK)
         self.assertEqual(self.texts(MK, "harbour"), [])
         self.learn("The harbour is deep")
         self.assertEqual(self.texts(MK, "harbour"), [r["title"]])
+        got = self.m.get(MK, r["id"])
+        self.assertEqual((got["tags"], [e["ref"] for e in got["evidence"]]), ([], [seen()["ref"]]))
 
     def test_an_interrupted_erasure_is_finished_at_the_next_start(self):
         r = self.learn("Quokka one")

@@ -489,7 +489,8 @@ class Memory(Base):
     def test_deleting_leaves_the_text_nowhere_in_the_state(self):
         word = "zanzibar"
         db = sqlite3.connect(self.state / "control.sqlite")        # a lesson from before this store existed
-        db.execute("INSERT INTO knowledge(project,task,head,lesson,at) VALUES('alpha','t_old',?,?,1)", (H1, f"Old {word} fact"))
+        for task in ("t_old", "t_older"):       # the same lesson twice
+            db.execute("INSERT INTO knowledge(project,task,head,lesson,at) VALUES('alpha',?,?,?,1)", (task, H1, f"Old {word} fact"))
         db.commit(), db.close()
         self.kill()
         self.start()

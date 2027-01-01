@@ -1,0 +1,127 @@
+{
+ "what": "Two processes of jarvis.improve on one disposable runtime with real Codex workers. The gateway was rebuilt and restarted between them. Lessons l-b322be1cc964e43e and l-19fc83841aaf663d were learned in the first and given to workers of the second. The private record o-e99940070568c5f3 was given to none.",
+ "runs": {
+  "run1": [
+   {
+    "event": "context",
+    "job": "t_e846d7c0-plan0",
+    "tokens": 625,
+    "records": [
+     "o-1411a547e9e57918",
+     "o-1c1bed426aa60212",
+     "p-1d78643ec800f77b"
+    ]
+   },
+   {
+    "event": "context",
+    "job": "t_2e2ed99a-r1",
+    "tokens": 608,
+    "records": [
+     "o-1411a547e9e57918",
+     "p-1d78643ec800f77b",
+     "o-1c1bed426aa60212"
+    ]
+   },
+   {
+    "event": "handoff",
+    "task": "t_2e2ed99a",
+    "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+    "changed": [
+     "jarvis/reconcile.py",
+     "tests/test_reconcile.py"
+    ]
+   },
+   {
+    "event": "context",
+    "job": "t_2e2ed99a-c2",
+    "tokens": 834,
+    "records": [
+     "o-1411a547e9e57918",
+     "p-1d78643ec800f77b",
+     "o-1c1bed426aa60212"
+    ]
+   },
+   {
+    "event": "accepted",
+    "task": "t_2e2ed99a",
+    "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+    "summary": "The commit resolves tied corrections deterministically while preserving primary ordering, duplicate rejection and validation. The regression test compares complete results and permits either winner. Changes are confined to the two authorized files. Supplied tests, original tests and lint passed. I could not independently verify the pre-fix test run or its recorded result."
+   },
+   {
+    "event": "handoff",
+    "task": "t_e846d7c0",
+    "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+    "changed": [
+     "jarvis/reconcile.py",
+     "tests/test_reconcile.py"
+    ]
+   },
+   {
+    "event": "context",
+    "job": "t_e846d7c0-c4",
+    "tokens": 764,
+    "records": [
+     "o-1c1bed426aa60212",
+     "l-b322be1cc964e43e",
+     "p-1d78643ec800f77b"
+    ]
+   },
+   {
+    "event": "accepted",
+    "task": "t_e846d7c0",
+    "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+    "summary": "The commit resolves order-dependent corrections by adding a deterministic tie-breaker after time and ID. The regression test would fail on the base and checks both input orders, the winning result and duplicate rejection. Changes are confined to the requested files. Supplied tests, original tests and lint passed. Python was not independently run, and test-first chronology could not be verified."
+   }
+  ],
+  "run2": [
+   {
+    "event": "context",
+    "job": "t_4225b57b-plan0",
+    "tokens": 601,
+    "records": [
+     "o-1c1bed426aa60212",
+     "p-1d78643ec800f77b",
+     "l-b322be1cc964e43e",
+     "l-19fc83841aaf663d"
+    ]
+   },
+   {
+    "event": "context",
+    "job": "t_72bcacd4-r5",
+    "tokens": 585,
+    "records": [
+     "o-1c1bed426aa60212",
+     "p-1d78643ec800f77b",
+     "l-b322be1cc964e43e",
+     "l-19fc83841aaf663d"
+    ]
+   },
+   {
+    "event": "handoff",
+    "task": "t_72bcacd4",
+    "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+    "changed": [
+     "jarvis/diagnostics.py",
+     "tests/test_diagnostics.py"
+    ]
+   },
+   {
+    "event": "changes",
+    "task": "t_72bcacd4",
+    "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+    "summary": "Tests fail on this commit:\nTests did not finish within 300 seconds."
+   },
+   {
+    "event": "context",
+    "job": "t_72bcacd4-r7",
+    "tokens": 585,
+    "records": [
+     "o-1c1bed426aa60212",
+     "p-1d78643ec800f77b",
+     "l-b322be1cc964e43e",
+     "l-19fc83841aaf663d"
+    ]
+   }
+  ]
+ }
+}

@@ -24,7 +24,8 @@ Start with a question, open only what matters: `python -m jarvis.recall search "
 - `similar` lists pairs that may say the same; decide and `merge <id> --into <id> --reason ...`. `correct`, `verify` and `delete` also want a reason. `--as owner share <id> --project sandbox --reason ...` releases a copy.
 - `--as owner export FOLDER` writes a readable ICM workspace. It refuses a folder inside a Git repository.
 - `python -m jarvis.report` lists records that a checker found wrong.
-- To let workers see a private record, `add` the same text again with `--open`.
+- To let workers see a private record, `add` the same text again with `--open`. They then see it with the source and tags you give now.
+- Deleting a record also erases its shared copies, what was merged into it, and any other record on that shelf with the same words. The answer names them.
 - Deleting does not reach old backups, the worker logs in `.state/jobs`, the review receipts in `control.sqlite` (findings), or the text of a task that Hermes keeps. Remove those by hand when the text itself must go.
 - A computer with access to Docker can read the volume. It is protected from workers and other projects, not from its administrator.
 

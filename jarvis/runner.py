@@ -498,7 +498,7 @@ class Runner:
         try:
             r = sandbox(self.config["test"], src=src, timeout=self.config["test_timeout_s"])
         except subprocess.TimeoutExpired:
-            return False, f"Tests did not finish within {self.config['test_timeout_s']} seconds."
+            return False, f"Tests did not finish within {self.config['test_timeout_s']} seconds. A test may hang, or the computer was too busy; change nothing if none hangs."
         log = r.stdout + r.stderr
         ran = re.findall(r"^Ran (\d+) tests? in", log, re.M)
         return r.returncode == 0 and bool(ran) and int(ran[-1]) > 0, log[-1500:]

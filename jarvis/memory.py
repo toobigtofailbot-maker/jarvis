@@ -210,10 +210,13 @@ class Memory:
                 old = self._read(self._path({**r, "id": old["into"]}))
                 if not old or old["status"] == "deleted":
                     raise Refused("this was merged into a record that is gone")
+            # A person who says it again openly opens it, with the source and tags given now and not the private ones.
+            opens = {"tier": tier, "tags": tags, "evidence": [evidence]} if old and who.role == "operator" and digest(old) == digest(r) and (
+                tier, old["tier"]) == ("open", "private") else {}
             if old and old["status"] == "resolved":
-                return self._mark({**old, "evidence": [evidence], "revision": old["revision"] + 1}, status, who.name, "found again")
-            if old and who.role == "operator" and (tier, old["tier"]) == ("open", "private") and digest(old) == digest(r):
-                return self._mark({**old, "tier": tier}, old["status"], who.name, "opened to workers")
+                return self._mark({**old, "evidence": [evidence], "revision": old["revision"] + 1, **opens}, status, who.name, "found again")
+            if opens:
+                return self._mark({**old, **opens}, old["status"], who.name, "opened to workers")
             if old:
                 return old
             self._write(self._path(r), r)
@@ -290,12 +293,6 @@ class Memory:
                 raise Refused(f"this record is {r['status']}")
             return r if r["status"] == "verified" else self._mark(r, "verified", who.name, reason)
 
-    def doomed(self, who, rid):
-        """What deleting this record will erase."""
-        with self.lock:
-            r = self._find(who, rid, edit=True)
-            return [x for x in (r, *self._derived(r)) if x["status"] != "deleted"]
-
     def resolved(self, who):
         """Improvements that a checker no longer found, for the person who may disagree."""
         with self.lock:
@@ -304,11 +301,21 @@ class Memory:
     def delete(self, who, rid, reason):
         """Erase the text everywhere in this store, and remember only that it must not come back."""
         with self.lock:
-            gone, r = self.doomed(who, rid), self._find(who, rid, edit=True)
-            self._erase(r, who.name, clean(reason, 300))
-            for other in self._derived(r):
-                self._erase(other, who.name, "its source was deleted")
-            return gone
+            r = self._find(who, rid, edit=True)
+            # Records that say the same words go first: after a crash this one is still there to be deleted again.
+            order = [x for t in (*self._twins(r), r) for x in (t, *self._derived(t)) if x["status"] != "deleted"]
+            for x in order:
+                self._erase(x, who.name, clean(reason, 300) if x["id"] == rid else "its source was deleted")
+            return order
+
+    def _wordings(self, r):
+        return [] if r["status"] == "deleted" else [r, *filter(None, map(self._read, self._history(r)))]
+
+    def _twins(self, r):
+        """Other records whose present words this one has, or had before a correction."""
+        found = [self._read(self._path({**r, "id": _id(r["kind"], r["project"], w["title"], w["body"])})) for w in self._wordings(r) if r["kind"] != "shared"]
+        return [t for t in found if t and t["status"] != "deleted" and t["id"] not in (r["id"], r.get("into"))
+                and t["id"] == _id(t["kind"], t["project"], t["title"], t["body"])]
 
     def _derived(self, r):
         """Shared copies of a record, and the records that were folded into it."""
@@ -323,7 +330,7 @@ class Memory:
             mark = {**keep, "title": "deleted", "tags": [], "status": "deleted", "revision": r["revision"] + 1,
                     "by": by, "at": int(time.time()), "reason": reason, "evidence": [], "body": ""}
             if r["kind"] != "shared":       # no wording it ever had may come back; written first, so a crash cannot lose them
-                for old in (r, *filter(None, map(self._read, self._history(r)))):
+                for old in self._wordings(r):
                     twin = {**mark, "id": _id(r["kind"], r["project"], old["title"], old["body"])}
                     if not self._path(twin).exists():
                         self._write(self._path(twin), twin)
