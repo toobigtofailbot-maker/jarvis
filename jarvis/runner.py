@@ -346,7 +346,7 @@ class Runner:
                 query = f"{t['title']}\n{t['body']}"
                 offer, receipt = self.equip("planner", query, wt)
 
-                def prompt(told):
+                def prompt(told, t=t, offer=offer):     # bound now: this is a loop
                     return PLANNER.format(title=t["title"], body=t["body"], skills=offer, context=told)
                 r, _ = self.job(self.mk, self.maker, t["id"], name, prompt, wt, "read", PLAN, role="planner", query=query)
                 receipt(r["session_id"], name)

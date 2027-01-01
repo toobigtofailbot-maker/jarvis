@@ -164,7 +164,7 @@ class Objective(unittest.TestCase):
         def job(client, provider, objective, job_id, prompt, cwd, mode, *a, **k):
             if mode == "write":
                 heads.append(self.r.git("rev-parse", "HEAD", GIT_DIR=str(self.r.gitdir(pathlib.Path(cwd)))))
-                prompts.append(prompt)
+                prompts.append(prompt(""))
                 (pathlib.Path(cwd) / "more.txt").write_text("x\n")
             return original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
         original = self.r.job
@@ -199,8 +199,8 @@ class Objective(unittest.TestCase):
             final = {"verdict": verdict, "summary": "s", "lesson": "", "probes": [], "known": [], "findings": [{**row, "blocking": blocking}]}
 
             def job(client, provider, objective, job_id, prompt, cwd, mode, *a, final=final, original=self.r.job, **k):
-                r = original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
-                return r if mode == "write" else {**r, "final": final}
+                r, used = original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
+                return (r if mode == "write" else {**r, "final": final}), used
             with mock.patch.object(self.r, "job", job), mock.patch.object(self.r, "verify", lambda *a: ([], {"tested_head": a[0], "tests_passed": True})):
                 self.r.run()
             self.assertEqual(self.task(t)["status"], status, title)

@@ -202,7 +202,7 @@ class Affordable(unittest.TestCase):
             r.config, r.heartbeat_s, r.effort, r.model = {"timeout_s": 5}, 1, "low", None
             prompts = []
 
-            def run(provider, job, root, **kw):
+            def run(provider, job, root, state=state, prompts=prompts, **kw):
                 prompts.append(job.prompt)
                 w.attempt_dir(root, job.job_id, job.attempt).mkdir()
                 return {"state": state if job.attempt == 1 else "succeeded", "session_id": "session-1", "duration_s": 1, "usage": {}}
