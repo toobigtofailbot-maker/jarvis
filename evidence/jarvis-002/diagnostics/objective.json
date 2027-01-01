@@ -4,14 +4,14 @@
   {
    "id": "t_6216d42c",
    "title": "Show why an objective is stuck, from a sanitised export",
-   "status": "triage",
+   "status": "done",
    "objective": true,
    "parents": [
     "t_35ce4aa9",
     "t_63ba46c1"
    ],
    "children": [],
-   "accepted_head": null,
+   "accepted_head": "0bc050f1d223cfd6a7b0f5bb75f08ae3d67e2c06",
    "runs": [
     {
      "id": 63,
@@ -110,6 +110,34 @@
      "outcome": "blocked",
      "started_at": 1798769220,
      "ended_at": 1798769220
+    },
+    {
+     "id": 93,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798772885,
+     "ended_at": 1798772886
+    },
+    {
+     "id": 94,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798772887,
+     "ended_at": 1798773075
+    },
+    {
+     "id": 95,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798773075,
+     "ended_at": 1798773322
+    },
+    {
+     "id": 96,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798773323,
+     "ended_at": 1798773464
     }
    ],
    "handoffs": [
@@ -202,6 +230,36 @@
      ],
      "changed_count": 4,
      "job": "t_6216d42c-r74"
+    },
+    {
+     "run": 93,
+     "head": "58304e2e17a0547f814e9b78c5131f6f3cb53178",
+     "maker": "maker-a",
+     "at": 1798772886.5670505,
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "changed": [
+      "jarvis/diagnose.py",
+      "jarvis/diagnostics.py",
+      "tests/test_diagnose.py",
+      "tests/test_diagnostics.py"
+     ],
+     "changed_count": 4,
+     "job": "t_6216d42c-r93"
+    },
+    {
+     "run": 95,
+     "head": "0bc050f1d223cfd6a7b0f5bb75f08ae3d67e2c06",
+     "maker": "maker-a",
+     "at": 1798773322.8211713,
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "changed": [
+      "jarvis/diagnose.py",
+      "jarvis/diagnostics.py",
+      "tests/test_diagnose.py",
+      "tests/test_diagnostics.py"
+     ],
+     "changed_count": 4,
+     "job": "t_6216d42c-r95"
     }
    ],
    "verdicts": [
@@ -300,6 +358,36 @@
      "probe_exit_codes": [
       1
      ]
+    },
+    {
+     "run": 94,
+     "head": "58304e2e17a0547f814e9b78c5131f6f3cb53178",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798773075.0576339,
+     "tested_head": "58304e2e17a0547f814e9b78c5131f6f3cb53178",
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf39-b819-7573-aa00-2581c9471b47",
+     "findings": 1,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 96,
+     "head": "0bc050f1d223cfd6a7b0f5bb75f08ae3d67e2c06",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798773464.3260634,
+     "tested_head": "0bc050f1d223cfd6a7b0f5bb75f08ae3d67e2c06",
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf3f-fefb-7bb0-856c-7804776812a8",
+     "findings": 0,
+     "probe_exit_codes": []
     }
    ]
   },
@@ -1027,6 +1115,42 @@
    "model": "gpt-6.2-sol"
   },
   {
+   "job_id": "t_6216d42c-c94",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 78.67,
+   "session_id": "01a2cf39-b819-7573-aa00-2581c9471b47",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 79192,
+    "input_tokens": 93512,
+    "output_tokens": 2102,
+    "reasoning_output_tokens": 1314
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_6216d42c-c96",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 56.82,
+   "session_id": "01a2cf3f-fefb-7bb0-856c-7804776812a8",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 108080,
+    "input_tokens": 125731,
+    "output_tokens": 1461,
+    "reasoning_output_tokens": 679
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
    "job_id": "t_6216d42c-plan0",
    "attempt": 1,
    "provider": "codex",
@@ -1112,6 +1236,24 @@
     "input_tokens": 455225,
     "output_tokens": 2136,
     "reasoning_output_tokens": 128
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_6216d42c-r95",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 242.52,
+   "session_id": "01a2cf3a-fec0-7e31-95dd-38e4dda1d8a7",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 746109,
+    "input_tokens": 787469,
+    "output_tokens": 2735,
+    "reasoning_output_tokens": 122
    },
    "effort": "medium",
    "model": "gpt-6.2-sol"
@@ -1347,28 +1489,28 @@
  ],
  "usage": {
   "checker": {
-   "attempts": 19,
-   "succeeded": 19,
-   "seconds": 719,
+   "attempts": 21,
+   "succeeded": 21,
+   "seconds": 855,
    "usage_unknown": 0,
    "cache_write_input_tokens": 0,
-   "cached_input_tokens": 1083959,
-   "input_tokens": 1288415,
-   "output_tokens": 15646,
-   "reasoning_output_tokens": 4451,
-   "uncached_input_tokens": 204456
+   "cached_input_tokens": 1271231,
+   "input_tokens": 1507658,
+   "output_tokens": 19209,
+   "reasoning_output_tokens": 6444,
+   "uncached_input_tokens": 236427
   },
   "maker": {
-   "attempts": 14,
-   "succeeded": 13,
-   "seconds": 5395,
+   "attempts": 15,
+   "succeeded": 14,
+   "seconds": 5638,
    "usage_unknown": 1,
    "cache_write_input_tokens": 0,
-   "cached_input_tokens": 10648293,
-   "input_tokens": 11052736,
-   "output_tokens": 44584,
-   "reasoning_output_tokens": 2313,
-   "uncached_input_tokens": 404443,
+   "cached_input_tokens": 11394402,
+   "input_tokens": 11840205,
+   "output_tokens": 47319,
+   "reasoning_output_tokens": 2435,
+   "uncached_input_tokens": 445803,
    "unknown": 1
   },
   "planner": {
@@ -1386,16 +1528,16 @@
  },
  "usage_total": {
   "all": {
-   "attempts": 34,
-   "succeeded": 33,
-   "seconds": 6177,
+   "attempts": 37,
+   "succeeded": 36,
+   "seconds": 6556,
    "usage_unknown": 1,
    "cache_write_input_tokens": 0,
-   "cached_input_tokens": 11784955,
-   "input_tokens": 12410688,
-   "output_tokens": 61860,
-   "reasoning_output_tokens": 6776,
-   "uncached_input_tokens": 625733,
+   "cached_input_tokens": 12718336,
+   "input_tokens": 13417400,
+   "output_tokens": 68158,
+   "reasoning_output_tokens": 8891,
+   "uncached_input_tokens": 699064,
    "unknown": 1
   }
  }
