@@ -143,3 +143,9 @@ class Diagnostics(unittest.TestCase):
             with self.subTest(raw=raw):
                 entry, = diagnose({"tasks": [task(raw)]})["objectives"]
                 self.assertEqual(entry["id"], expected)
+
+    def test_redaction_across_charset_selection_with_bell(self):
+        raw = "x" * 16 + "\x1b(\x07B" + "x" * 16
+        snapshot = {"tasks": [task("o", title=raw, status="blocked", runs=[run(raw)])]}
+        entry, = diagnose(snapshot)["objectives"]
+        self.assertEqual((entry["title"], entry["detail"]), ("[redacted]", "[redacted]"))
