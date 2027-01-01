@@ -483,7 +483,7 @@ class Capabilities:
         changed = [k for k in ("sha256", "license", "wheel") if now[k] != c[k]]
         if c.get("deps") is not None:
             now["deps"] = [pypi(x["id"], x["version"], x["sha256"]) for x in c["deps"]]
-            changed += [f"{x['id']} {k}" for x, y in zip(c["deps"], now["deps"]) for k in ("sha256", "license", "wheel") if y[k] != x[k]]
+            changed += [f"{x['id']} {k}" for x, y in zip(c["deps"], now["deps"], strict=True) for k in ("sha256", "license", "wheel") if y[k] != x[k]]
         reasons = [f"{k} differs from the lock" for k in changed] + screen({**c, **now}, need, self.scope.project)
         if reasons:
             raise Denied("; ".join(reasons))
