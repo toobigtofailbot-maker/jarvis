@@ -1,0 +1,42 @@
+--- /tmp/bench/icm/o/config/skills.json	2027-01-01 20:30:54.000000000 +0000
++++ /tmp/bench/icm/runs/i9b27/jarvis/config/skills.json	2027-01-01 22:26:38.179726191 +0000
+@@ -71,11 +71,26 @@
+    },
+    "purpose": "resolve review feedback at its cause",
+    "equivalent_of": [
+-    "systematic-debugging",
+-    "post-patch-validation"
++    "systematic-debugging"
+    ]
+   },
+   {
++   "id": "post-patch-validation",
++   "version": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
++   "digest": "ded8c56f1fc6a76357228b7d3106a816e0c9597be393dc08c74affd6888458dd",
++   "source": "https://github.com/trailofbits/skills",
++   "license": "CC-BY-SA-4.0",
++   "project": "jarvis",
++   "status": "active",
++   "roles": [
++    "maker"
++   ],
++   "when": {
++    "feedback": true
++   },
++   "purpose": "prove a security fix against the original failure and its variants"
++  },
++  {
+    "id": "review-exact-head",
+    "version": "1",
+    "digest": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+--- /tmp/bench/icm/o/THIRD_PARTY_NOTICES.md	2027-01-01 20:30:54.000000000 +0000
++++ /tmp/bench/icm/runs/i9b27/jarvis/THIRD_PARTY_NOTICES.md	2027-01-01 22:26:38.180064584 +0000
+@@ -10,7 +10,7 @@
+ | ponytail-gain | 2026 DietrichGebert | [MIT](licenses/ponytail-MIT.txt) | same, `4b7c7b9028a008c987dbd88ac8241b35e482cadc` | `claude-code/` |
+ | systematic-debugging, verification-before-completion | 2025 Jesse Vincent | [MIT](licenses/superpowers-MIT.txt) | [obra/superpowers](https://github.com/obra/superpowers) `bb92a77741419a4ab5f06e711a283343f1ada0c3` | both hosts |
+ | code-simplifier, prompt-optimizer | 2025 Functional Software, Inc. dba Sentry | [Apache-2.0](licenses/sentry-skills-Apache-2.0.txt) | [getsentry/skills](https://github.com/getsentry/skills) `d18b7aa8ba878354e5c348310230e652f7690f9c` | both hosts |
+-| post-patch-validation, by Scott Arciszewski | Trail of Bits | [CC BY-SA 4.0](licenses/trailofbits-skills-CC-BY-SA-4.0.txt) | [trailofbits/skills](https://github.com/trailofbits/skills) `442fc9d6c89b1e937e6f7a477e7071ea75fcbea4` | both hosts |
++| post-patch-validation, by Scott Arciszewski | Trail of Bits | [CC BY-SA 4.0](licenses/trailofbits-skills-CC-BY-SA-4.0.txt) | [trailofbits/skills](https://github.com/trailofbits/skills) `442fc9d6c89b1e937e6f7a477e7071ea75fcbea4` | both hosts; also `.claude/skills/` and `.agents/skills/`, unmodified |
+ | speckit-specify, speckit-plan, speckit-tasks | GitHub, Inc. | MIT, `LICENSE` in each folder | [github/spec-kit](https://github.com/github/spec-kit) `902ee5facce8791560e8e5a5eafbe9dee37cd2ea` | both hosts |
+ | icm-architect | 2026 Jake Van Clief | MIT, `LICENSE` in each folder | [RinDig/icm-architect](https://github.com/RinDig/icm-architect) `8bc2f5610d3843b3ffa31a142effe6b6337fef3c` | both hosts |
+ 

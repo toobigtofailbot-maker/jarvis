@@ -3,8 +3,9 @@
 96 runs of Claude Code subagents (`claude-sonnet-5-6`) in one cloud session. [PLAN.md](PLAN.md) fixed the tasks, checks and
 run counts before each comparison began (commits `249e99f` and `dc9aa78`).
 
-**In one line:** no skill, alone or together, made a difference these checks can tell from chance, and each one added time
-or tokens. The tasks were mostly too easy to separate the arms, so this does not show that the skills are useless.
+**These are early, provisional results. Do not decide from them that a skill is useless or should be dropped.** The tasks
+were mostly too easy to separate the arms and the samples are small. In these runs no skill, alone or together, made a
+difference the checks can tell from chance, and each added time or tokens. [Round two](round2/README.md) continues the work.
 
 ## One skill at a time (84 runs, 12 per arm)
 
@@ -51,7 +52,9 @@ Context7. "plain" had them removed.
   copy (`score_b.py`, `hidden_bundle.py`). The hidden cases did not change; the committed file differs from the hashed one
   only in that function.
 
-## Recommendation
+## Provisional recommendation
+
+The owner has since approved adaptive Context7 routing (pull request 17).
 
 | Skill | Recommendation | Why |
 | --- | --- | --- |

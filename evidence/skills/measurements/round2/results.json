@@ -1,0 +1,50 @@
+[
+ {
+  "arm": "none",
+  "objective": "admit-post-patch-validation",
+  "size": "medium",
+  "host": "claude-cloud-subagent",
+  "model": "claude-sonnet-5-6",
+  "runs": 1,
+  "accepted": 1,
+  "checks": "8/8",
+  "total_tokens": 126642,
+  "tool_calls": 15,
+  "seconds": 293,
+  "rework": 0,
+  "owner_touches": 0,
+  "independent_review": "not run"
+ },
+ {
+  "arm": "icm",
+  "objective": "admit-post-patch-validation",
+  "size": "medium",
+  "host": "claude-cloud-subagent",
+  "model": "claude-sonnet-5-6",
+  "runs": 1,
+  "accepted": 1,
+  "checks": "8/8",
+  "total_tokens": 130233,
+  "tool_calls": 16,
+  "seconds": 234,
+  "rework": 0,
+  "owner_touches": 0,
+  "independent_review": "not run"
+ },
+ {
+  "arm": "full",
+  "objective": "admit-post-patch-validation",
+  "size": "medium",
+  "host": "claude-cloud-subagent",
+  "model": "claude-sonnet-5-6",
+  "runs": 1,
+  "accepted": 1,
+  "checks": "8/8",
+  "total_tokens": 231467,
+  "tool_calls": 35,
+  "seconds": 256,
+  "rework": 0,
+  "owner_touches": 0,
+  "independent_review": "not run"
+ }
+]
