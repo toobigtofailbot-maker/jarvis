@@ -1,8 +1,6 @@
 # Third-party notices
 Some skill files in this repository are copies of other people's work. Each stays under its own license, listed here; nothing in this repository relicenses it. The recovered copies are under `skills/originals/`, in `claude-code/` and `codex/`.
 
-The copies arrive with pull request 2 (JARVIS-002). Until it merges, the paths below exist only on its branch.
-
 | Work | Copyright | License | Source and revision | Copies here |
 |---|---|---|---|---|
 | ponytail, ponytail-help | 2026 DietrichGebert | [MIT](licenses/ponytail-MIT.txt) | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) `84740e3d344b69b4a133201fa519eb37a62a2b2a` | `claude-code/`; ponytail also in `.claude/skills/` and `.agents/skills/` |
@@ -18,7 +16,7 @@ The copies arrive with pull request 2 (JARVIS-002). Until it merges, the paths b
 
 ## Changes made to the copies
 - `codex/` copies of code-simplifier, prompt-optimizer, post-patch-validation, systematic-debugging and verification-before-completion: `SKILL.md` was modified by adding a "Codex installation compatibility boundary" section. The modified post-patch-validation is an adaptation and is itself offered under CC BY-SA 4.0.
-- spec-kit: both hosts' `SKILL.md` files were rendered from the upstream command templates; the `codex/` ones also add a "Codex compatibility" section.
+- spec-kit: both hosts' `SKILL.md` files, and the `UPSTREAM_SKILL.md` files in `codex/`, were rendered from the upstream command templates; the `codex/` ones also add a "Codex compatibility" section.
 - `PROVENANCE.json` and `UPSTREAM-LICENSE` files were added next to some copies.
 - The remaining files match their upstream revision, apart from line endings.
 

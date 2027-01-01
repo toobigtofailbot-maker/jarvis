@@ -48,7 +48,7 @@ class Shared:
 
     def test_timeout_kills_the_whole_tree(self):
         t = time.time()
-        r = self.run_("HANG", timeout_s=2)
+        r = self.run_("HANG", timeout_s=5)        # time for the child to start on a busy machine
         self.assertEqual(r["state"], "timed_out")
         self.assertLess(time.time() - t, 20)
         self.assertFalse(alive(int((self.cwd / "child.pid").read_text())))
@@ -95,9 +95,28 @@ class Shared:
             time.sleep(0.1)
         self.fail("the worker's child outlived its caller")
 
+    def test_recovery_stops_what_a_finished_worker_left_running(self):
+        code = ("import sys; from jarvis import worker as w; "
+                f"w.run(w.{self.cls.__name__}([sys.executable, {FAKE!r}, {self.cls.name!r}]), "
+                f"w.Job('o', 'SPAWN LATER', {str(self.cwd)!r}), {str(self.root / 'runs')!r})")
+        caller = subprocess.Popen([sys.executable, "-c", code], cwd=pathlib.Path(__file__).parents[1])
+        while not (self.cwd / "child.pid").exists():
+            time.sleep(0.05)
+        caller.kill()
+        caller.wait()
+        time.sleep(3)           # on POSIX the worker outlives its caller and finishes
+        identity = w.attempt_dir(self.root / "runs", "o", 1) / "pid.json"
+        if os.name != "nt":     # it may have ended before its start time was read
+            identity.write_text(json.dumps({**json.loads(identity.read_text()), "born": None}))
+        r = w.recover(self.p, self.root / "runs", "o", 1)
+        self.assertEqual(r["state"], "unknown" if os.name == "nt" else "succeeded")
+        self.assertFalse(alive(int((self.cwd / "child.pid").read_text() or 0)))
+        self.assertFalse(identity.exists(), "a later recovery must not look for this number again")
+
     def test_recovery_leaves_a_reused_pid_alone(self):
         self.run_("ok")
         d = w.attempt_dir(self.root / "runs", "j", 1)
+        self.assertFalse((d / "pid.json").exists())
         (d / "result.json").unlink()
         (d / "events.jsonl").write_text("")      # died before saying anything
         group = {} if os.name == "nt" else {"start_new_session": True}
@@ -147,6 +166,61 @@ class CodexTest(Shared, unittest.TestCase):
         for path in ("missing-secret", "a&b-secret"):
             with self.assertRaisesRegex(w.IsolationUnavailable, "cannot be used"):
                 check("codex", self.root / path)
+        with mock.patch.object(w.subprocess, "run", side_effect=subprocess.TimeoutExpired("codex", 60)):
+            with self.assertRaisesRegex(w.AuthUnavailable, "in time"):       # the runner pauses on it
+                check("codex")
+
+    def test_quota_is_the_fullest_window_and_unknown_is_not_zero(self):
+        def quota(style):
+            return w.Codex([sys.executable, FAKE, style]).quota(5)
+        self.assertEqual(quota("codex"), {"percent": 96, "resets_at": 1798790000, "included": True})
+        self.assertIs(quota("codex-spent")["included"], False)
+        self.assertIsNone(quota("codex-silent"))
+        self.assertIsNone(quota("codex-odd")["percent"])
+        self.assertEqual(quota("codex-far"), {"percent": 96, "resets_at": None, "included": True})
+        self.assertEqual(quota("codex-part")["percent"], 95.5)
+        self.assertIs(quota("codex-bare")["included"], False)       # no windows, but a clear no
+        self.assertIsNone(quota("codex-gone"))
+        self.assertIsNone(w.Codex([str(self.root / "no-such-cli")]).quota(5))
+
+    def test_quota_never_outlives_its_limit_or_leaves_a_process(self):
+        pid = self.root / "pid"
+        for style, limit in (("codex-child", 20), ("codex-stuck", 5), ("codex-flood", 20), ("codex-lines", 5)):
+            t = time.time()
+            got = w.Codex([sys.executable, FAKE, f"{style}@{pid}"]).quota(limit)
+            self.assertEqual(got is None, style != "codex-child", style)
+            self.assertLess(time.time() - t, 12, style)
+            self.assertFalse(alive(int(pid.read_text())), style)
+
+
+class Affordable(unittest.TestCase):
+    def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.config, r.log = {"pause_at_percent": 95}, lambda *a, **k: None
+        for quota, reserved, error, why in (
+                (None, True, None, ""), ({"percent": 94, "resets_at": 1, "included": None}, True, None, ""),
+                ({"percent": 95, "resets_at": 1798790000, "included": True}, True, runner.Paused, "95%.*2027-01-01"),
+                ({"percent": 40, "resets_at": None, "included": False}, True, runner.Paused, "included .* used up"),
+                (None, False, runner.Spent, "job budget of t_1")):
+            r._admitted, client, provider = set(), mock.Mock(), mock.Mock(**{"quota.return_value": quota})
+            client.call.return_value = {"reserved": reserved}
+            if not error:
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+                self.assertEqual((provider.quota.call_count, client.call.call_count), (1, 1))   # cleared once, not asked again
+                continue
+            with self.assertRaisesRegex(error, why):
+                r.admit(client, provider, "t_1", "t_2-r1.1")
+            self.assertEqual(client.call.called, not reserved)      # nothing is reserved for a job that waits
+
+
+class RepairHistory(unittest.TestCase):
+    def test_a_spent_budget_keeps_the_feedback_and_other_blocks_clear_it(self):
+        runs = [{"outcome": "review_requested", "summary": "x"}, {"outcome": "changes_requested", "summary": "fix it"}]
+        spent = {"outcome": "blocked", "summary": f"{runner.Spent.__name__}: the job budget of t_1 is used up"}
+        self.assertEqual(runner.rounds_since_unblock([*runs, spent]), ["fix it"])
+        self.assertEqual(runner.rounds_since_unblock([*runs, {"outcome": "blocked", "summary": "still not accepted"}]), [])
+        self.assertEqual(runner.rounds_since_unblock([*runs, {"outcome": "blocked", "summary": None}, *runs]), ["fix it"])
 
 
 class ClaudeTest(Shared, unittest.TestCase):
@@ -167,10 +241,66 @@ class ProtectedPaths(unittest.TestCase):
         r = runner.Runner.__new__(runner.Runner)
         r.config = json.loads((runner.ROOT / "config/runner.json").read_text())
         for path in (".gitleaksignore", "sub/.gitleaksignore", ".GITLEAKS.toml", ".gitattributes", ".github/workflows/ci.yml",
-                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py"):
+                     "x/.codex/config.toml", "jarvis/runner.py", "jarvis/runner/__init__.py", "jarvis/report.py", "scripts/verify.py",
+                     "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/ponytail-MIT.txt"):
             self.assertTrue(r.banned(path), path)
         for path in ("jarvis/new.py", "tests/test_report.py", "docs/STATE.md"):
             self.assertFalse(r.banned(path), path)
+
+
+class TrustedCode(unittest.TestCase):
+    def test_everything_the_runner_imports_is_protected(self):
+        code = "import sys, jarvis.runner, jarvis.report; print(*[m for m in sys.modules if m.startswith('jarvis')])"
+        r = runner.Runner.__new__(runner.Runner)
+        r.config = json.loads((runner.ROOT / "config/runner.json").read_text(encoding="utf-8"))
+        for m in subprocess.run([sys.executable, "-c", code], cwd=runner.ROOT, capture_output=True, text=True, check=True).stdout.split():
+            path = m.replace(".", "/") + (".py" if "." in m else "/__init__.py")
+            self.assertTrue(r.banned(path), path)
+        self.assertTrue(r.banned(".ignore"))        # it could hide files from the checker's search
+
+
+class SkillsOfTheHost(unittest.TestCase):
+    """Codex would otherwise list every skill of the owner, and paste in any that a task names with a dollar sign."""
+    def test_codex_is_told_not_to_list_them(self):
+        argv = w.Codex(["codex"]).argv(w.Job("j", "p", "."), pathlib.Path("."))
+        self.assertIn("skills.include_instructions=false", argv)
+
+    def test_a_mention_in_untrusted_text_is_not_a_mention_any_more(self):
+        got = w.Codex.plain("$skill-installer [$X](/a/SKILL.md) $UP-CASE $1 US$ 3")
+        self.assertEqual(got, "$ skill-installer [$ X](/a/SKILL.md) $ UP-CASE $ 1 US$ 3")
+        for role in (runner.PLANNER, runner.MAKER, runner.CHECKER):
+            self.assertIn("stand for the two joined", role)
+
+    def test_the_cli_receives_the_plain_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            w.run(w.Codex([sys.executable, FAKE, "codex"]), w.Job("j", "go $imagegen", tmp), pathlib.Path(tmp) / "runs")
+            self.assertEqual((pathlib.Path(tmp) / "runs/j/a1/prompt.txt").read_text(encoding="utf-8"), "go $ imagegen")
+
+
+class ReceiptsNeverDecide(unittest.TestCase):
+    def test_a_failing_receipt_is_recorded_and_the_work_goes_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.maker = r.checker = w.Codex(["codex"])
+            (r.jobs / "j").mkdir()
+            with mock.patch.object(runner.skills, "receipt", side_effect=AttributeError("odd output")):
+                got = r.equip("maker", "", pathlib.Path(tmp))[1]("s", "j")
+            self.assertIn("AttributeError", got["error"])
+
+    def test_only_the_session_that_succeeded_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.maker = r.checker = w.Codex(["codex"])
+            for job, attempt, session in (("j", "a1", "dead"), ("j", "a2", "live"), ("jp", "a1", "live")):
+                (r.jobs / job / attempt).mkdir(parents=True)
+                (r.jobs / job / attempt / "events.jsonl").write_text("\n".join(json.dumps(e) for e in (
+                    {"type": "thread.started", "thread_id": session},
+                    {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0, "aggregated_output": job + attempt}})))
+            with mock.patch.object(runner.skills, "receipt", return_value={"selected": [], "skipped": []}) as seen:
+                r.equip("checker", "", pathlib.Path(tmp))[1]("live", "j", "jp")
+            self.assertEqual(seen.call_args.args[-1], ["ja2", "jpa1"])
 
 
 class HostProblems(unittest.TestCase):

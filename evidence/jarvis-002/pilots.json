@@ -1,0 +1,181 @@
+{
+ "schema": 1,
+ "base": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+ "model": "gpt-6.2-sol",
+ "effort": "medium",
+ "job_cap": {
+  "note": "day caps until 2026-12-31 18:00 local time, set by the owner: 14, then 45, then 60. After that the reviewed budget per objective: 15 jobs plus 12 per step",
+  "pause_at_percent": 95
+ },
+ "runs": {
+  "health": {
+   "task": "t_8109083b",
+   "status": "NOT accepted: repair budgets used up",
+   "steps_accepted": {
+    "t_3bb4df10": "49c67800b1807bccb79aa0c51501b915ca937ee0",
+    "t_013b1709": "b6e8a45427866d8eea4541d7cd9c819799a69eca"
+   },
+   "accepted_head": null,
+   "last_head": "bb335bb12bd78ed18aace42cb9fee427ee60ff39",
+   "hidden_tests_on_last_head": "11 of 11",
+   "last_finding": "JSON numbers a hair above a limit are rounded to the limit, so an alert is missed",
+   "jobs": 22,
+   "worker_seconds": 3443,
+   "input_tokens": 10257154,
+   "cached_input_tokens": 9632861,
+   "output_tokens": 47095,
+   "interventions": {
+    "operator_unblocks": 3,
+    "budget_raised": "8, then 9 to run one pending review",
+    "harness": "one unreliable harness test caused three rejections (native runs 21, 24 and 31) and one unrelated repair"
+   },
+   "runner_restarts": 3,
+   "skill_receipts": 22
+  },
+  "health-single": {
+   "task": "t_37e647e5",
+   "status": "NOT accepted: the worker stopped without a change",
+   "accepted_head": null,
+   "last_head": "92e07eccf2c89f97f61da5bbbba57668550ba533",
+   "hidden_tests_on_last_head": "11 of 11",
+   "last_findings": [
+    "the brief wants the evaluator accepted before the command is built, which one task cannot show",
+    "a restart can repeat an alert already printed"
+   ],
+   "jobs": 5,
+   "worker_seconds": 1095,
+   "input_tokens": 2567330,
+   "cached_input_tokens": 2438787,
+   "output_tokens": 15609,
+   "interventions": {
+    "operator_unblocks": 0
+   },
+   "repository": "a separate repository that held only the base, so Run A was not visible",
+   "skill_receipts": 5
+  },
+  "diagnostics": {
+   "task": "t_6216d42c",
+   "status": "ACCEPTED by the runtime's checker",
+   "steps_accepted": {
+    "t_63ba46c1": "646723b17154f5e51e939d9e70aa05c2c43252f0",
+    "t_35ce4aa9": "9508d464adfe97db675d6021a53f0fb20d671523"
+   },
+   "accepted_head": "0bc050f1d223cfd6a7b0f5bb75f08ae3d67e2c06",
+   "hidden_tests_on_last_head": "11 of 11",
+   "jobs": 37,
+   "worker_seconds": 6556,
+   "input_tokens": 13417400,
+   "cached_input_tokens": 12718336,
+   "output_tokens": 68158,
+   "jobs_with_unknown_usage": 1,
+   "skill_receipts": 31,
+   "interventions": {
+    "operator_unblocks": 3,
+    "note": "one on the first step, two on the objective; each gives three more reviews by the same checker under the same rules",
+    "harness": "one pause because the isolation check ran out of time after the crash"
+   },
+   "crash_test": "the runner was killed on purpose during job t_63ba46c1-r43. The worker ended with it, no result was invented, no task was duplicated, and the work was done again as r44"
+  },
+  "knowledge": {
+   "task": "t_d0063d8c",
+   "status": "ACCEPTED by the runtime's checker",
+   "steps_accepted": {
+    "t_ff7e1be9": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+    "t_c27c6029": "73e5c469abe7434d4b15751f5b198891f1491da5"
+   },
+   "accepted_head": "ae987829dfd245a456d7ce8ab436506ce45ab989",
+   "hidden_tests_on_last_head": "10 of 10",
+   "jobs": 33,
+   "worker_seconds": 6453,
+   "input_tokens": 14940474,
+   "cached_input_tokens": 14249432,
+   "output_tokens": 67221,
+   "skill_receipts": 30,
+   "interventions": {
+    "operator_unblocks": 3,
+    "note": "all on the second step, which starts again from the accepted first step each time"
+   }
+  }
+ },
+ "verification": {
+  "first": "verification-workstation-1-failed.json: 14 of 15 suites; native:Crash gateway did not start within the test limit",
+  "second": "verification-workstation.json: 15 of 15 suites",
+  "failing_container_log": "not available, the container was started with --rm"
+ },
+ "hidden_tests": {
+  "note": "private, run by the lead on exact exports; a pass is not an acceptance",
+  "sha256_prefix": {
+   "health": "79d16b61",
+   "diagnostics": "212db1ab",
+   "knowledge": "17cf2852"
+  }
+ },
+ "comparison": {
+  "result": "inconclusive: neither run was accepted",
+  "limits": [
+   "one pair",
+   "Run B came second and had newer harness code around the same workers",
+   "the brief itself favours several steps",
+   "Run A had more repair rounds"
+  ]
+ },
+ "budget_code_decision": {
+  "decision": "use the per-objective budget code for the rest of Run A and for Runs B, C and D, at exactly f09c222390a10e929689859ea3a209b841dea648",
+  "evidence": [
+   "independent review of 491ce1a..f09c222 (budget, quota and recovery code): changes required at 0ab718b, approved at f09c222",
+   "live signed-in quota reading before every real job since then (84 of 97, allowance-readings.json), highest 85%, included use only"
+  ],
+  "effect_on_comparability": [
+   "worker prompts, skills, model, effort and worker-visible base are the same in both harness revisions",
+   "the first 13 jobs of Run A ran under the older harness at 491ce1a, the rest of Run A and all of Run B under f09c222",
+   "Run B had its own cap of 8 jobs and did not reach it, so the budget rule did not decide its outcome",
+   "an unblocked objective keeps its finished repairs only at f09c222",
+   "Runs C and D ran completely under f09c222, so they compare with Run B and with the later part of Run A, not with its first 13 jobs"
+  ]
+ },
+ "worker_skills": {
+  "offered_and_loaded": {
+   "plan-dependent-steps": "3 of 3",
+   "ponytail": "42 of 42",
+   "ponytail-review": "43 of 43",
+   "repair-root-cause": "31 of 31",
+   "review-boundaries": "41 of 41",
+   "review-exact-head": "43 of 43"
+  },
+  "meaning": "loaded means the session itself printed at least 80% of the skill's lines. It does not show that the skill made the result better; there is no run without skills to compare with"
+ },
+ "rejections": {
+  "total": 40,
+  "classified": 35,
+  "terminal_sequences": 14,
+  "own_tests_or_lint": 4,
+  "other": 17,
+  "note": "total from the native records; 35 have a kept log and were counted by the lead by their first finding, 5 early ones of Run A have none. Three rejections of Run A (native runs 21, 24 and 31) came from an unreliable harness test"
+ },
+ "totals": {
+  "jobs": 97,
+  "worker_seconds": 17547,
+  "input_tokens": 41182358,
+  "cached_input_tokens": 39039416,
+  "output_tokens": 198083,
+  "note": "input tokens include cached ones. No saving is claimed: there is no matched run that was accepted on both sides"
+ },
+ "free_model_delegation": {
+  "scope": "project records only, never a controlled run",
+  "calls": [
+   {
+    "id": "d7f551a63487",
+    "task": "draft a lessons table",
+    "rating": "edited",
+    "note": "one factual error, heavily edited"
+   },
+   {
+    "id": "fdb1227f3d35",
+    "task": "classify 27 review rejections",
+    "rating": "edited",
+    "note": "matched the lead's own count for the two classes that are reported here; 2 of the other 14 were in the wrong class"
+   }
+  ],
+  "saving": "not measured"
+ }
+}

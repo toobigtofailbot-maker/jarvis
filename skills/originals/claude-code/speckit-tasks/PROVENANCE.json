@@ -1,0 +1,16 @@
+{
+ "installed_name": "speckit-tasks",
+ "source_repo": "https://github.com/github/spec-kit",
+ "source_path": "templates/commands/tasks.md",
+ "pinned_commit": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+ "license": "MIT",
+ "modifications": [
+  "rendered by the official Claude integration at this commit, script type py; .specify support in ~/.claude/agent-skill-support/spec-kit"
+ ],
+ "sha256": {
+  "SKILL.md": "34a8bd288de6985c796cfc7b4615139d1042e536ea58321489948596c4a7315c",
+  "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+ },
+ "installed_by": "Claude Code, WP-EDGEPATH-U01 finality, 2026-12-28",
+ "rollback": "delete %USERPROFILE%\\.claude\\skills\\speckit-tasks"
+}

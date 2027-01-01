@@ -16,6 +16,11 @@
     "config/",
     "scripts/",
     "tools/",
+    "skills/",
+    "evidence/",
+    "experiments/",
+    "objectives/",
+    "licenses/",
     "jarvis/__init__.py",
     "jarvis/client.py",
     "jarvis/gateway.py",
@@ -25,9 +30,12 @@
     "jarvis/worker.py",
     "jarvis/capability.py",
     "jarvis/report.py",
+    "jarvis/skills.py",
     "docs/AUTHORIZATION.md"
   ],
   "protected_names": [
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "AGENTS.md",
     "AGENTS.override.md",
     "CLAUDE.md",
@@ -38,9 +46,11 @@
     ".gitignore",
     ".gitleaksignore",
     ".gitleaks.toml",
-    ".mcp.json"
+    ".mcp.json",
+    ".ignore"
   ],
   "max_rounds": 3,
+  "pause_at_percent": 95,
   "timeout_s": 1500,
   "test_timeout_s": 300
 }

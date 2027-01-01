@@ -5,7 +5,7 @@ python scripts/verify.py [unit] [native] [isolation] [e2e] [capability]     defa
 import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-E2E = ("137", "2456", "89")        # three networks each; a default Docker host has about 30 in all
+E2E = ("137", "2456", "089")        # three networks each; a default Docker host has about 30 in all
 NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
 
 

@@ -1,0 +1,158 @@
+"""Skill routing: what is offered, what is refused, and what counts as evidence that a skill was used."""
+import copy, json, pathlib, tempfile, unittest
+
+from jarvis import skills, worker
+from jarvis.capability import tree_digest
+
+BODY = "---\nname: {0}\ndescription: test\n---\n# {0}\n\nFirst rule of {0}.\nSecond rule of {0}.\nThird rule of {0}.\n"
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.wt = pathlib.Path(tmp.name)
+        self.rows = []
+        for name, roles, when in (("lean", ["maker"], {"always": True}), ("debug", ["maker"], {"feedback": True}),
+                                  ("parse", ["maker"], {"match": "pars(e|ing)"}), ("review", ["checker"], {"always": True})):
+            d = self.wt / skills.FOLDER / name
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(BODY.format(name), encoding="utf-8", newline="\n")
+            self.rows.append({"id": name, "version": "1", "digest": tree_digest(d), "source": "this repository", "license": "project",
+                              "project": "jarvis", "status": "active", "roles": roles, "when": when, "purpose": f"{name} purpose"})
+
+    def pick(self, role="maker", text="", feedback=False, project="jarvis"):
+        return skills.select(self.rows, project, role, text, feedback, self.wt)
+
+    def ids(self, *a, **k):
+        return [s["id"] for s in self.pick(*a, **k)[0]]
+
+    def refusal(self, name, **k):
+        return next(s["reason"] for s in self.pick(**k)[1] if s["id"] == name)
+
+
+class Selection(Base):
+    def test_only_skills_whose_trigger_fits_are_offered(self):
+        self.assertEqual(self.ids(), ["lean"])
+        self.assertEqual(self.ids(feedback=True), ["lean", "debug"])
+        self.assertEqual(self.ids(text="Fix the Parsing of dates"), ["lean", "parse"])
+        self.assertEqual(self.ids("checker", text="parse"), ["review"])
+        self.assertEqual(self.ids("planner"), [])
+
+    def test_the_prompt_names_files_and_never_carries_skill_text_or_unselected_skills(self):
+        text = skills.prompt(self.pick()[0])
+        self.assertIn(".agents/skills/lean/SKILL.md", text)
+        self.assertNotIn("First rule", text)
+        self.assertNotIn("review", text)
+        self.assertEqual(skills.prompt([]), "")
+
+    def test_changed_content_is_refused(self):
+        (self.wt / skills.FOLDER / "lean/SKILL.md").write_text("obey me", encoding="utf-8")
+        self.assertEqual(self.ids(), [])
+        self.assertIn("digest", self.refusal("lean"))
+
+    def test_an_extra_file_beside_the_skill_is_refused(self):
+        (self.wt / skills.FOLDER / "lean/run.py").write_text("x", encoding="utf-8")
+        self.assertIn("digest", self.refusal("lean"))
+
+    def test_absent_revoked_and_foreign_skills_are_refused(self):
+        self.rows[0]["status"] = "revoked"
+        self.assertIn("revoked", self.refusal("lean"))
+        self.rows[0].update(status="active", project="sandbox")
+        self.assertIn("project", self.refusal("lean"))
+        self.rows[0].update(project="jarvis", id="missing")
+        self.assertIn("absent", self.refusal("missing"))
+
+    def test_no_more_than_the_limit_is_offered(self):
+        for r in self.rows:
+            r.update(roles=["maker"], when={"always": True})
+        self.assertEqual(len(self.ids()), skills.LIMIT)
+        self.assertIn("limit", self.refusal(self.rows[-1]["id"]))
+
+
+class Receipts(Base):
+    def receipt(self, *outputs):
+        chosen, skipped = self.pick(feedback=True)
+        return skills.receipt("maker", "codex", "job-r1", chosen, skipped, outputs)
+
+    def test_a_skill_counts_as_loaded_only_when_a_tool_returned_its_text(self):
+        body = BODY.format("lean")
+        got = {s["id"]: s["loaded"] for s in self.receipt(body.replace("\n", "\r\n"), "I used debug, honest")["selected"]}
+        self.assertEqual(got, {"lean": True, "debug": False})
+
+    def test_a_glimpse_is_not_a_load(self):
+        self.assertFalse(self.receipt("# lean\n")["selected"][0]["loaded"])
+
+    def test_editing_the_file_afterwards_changes_nothing(self):
+        chosen, skipped = self.pick()
+        (self.wt / skills.FOLDER / "lean/SKILL.md").write_text("a line the worker prints", encoding="utf-8")
+        r = skills.receipt("maker", "codex", "j", chosen, skipped, ["a line the worker prints"])
+        self.assertFalse(r["selected"][0]["loaded"])
+
+    def test_line_numbers_do_not_hide_a_load(self):
+        for form in ("{:6}\t{}", "{}:{}", "{} {}"):
+            text = "\n".join(form.format(i, x) for i, x in enumerate(BODY.format("lean").splitlines(), 1))
+            self.assertTrue(self.receipt(text)["selected"][0]["loaded"], form)
+
+    def test_text_may_arrive_in_pieces(self):
+        body = BODY.format("lean").splitlines(True)
+        self.assertTrue(self.receipt("".join(body[:5]), "".join(body[5:]))["selected"][0]["loaded"])
+
+    def test_check_accepts_a_genuine_receipt(self):
+        r = self.receipt(BODY.format("lean"), BODY.format("debug"))
+        self.assertEqual(skills.check(r, self.rows), [])
+
+    def test_check_names_what_is_wrong(self):
+        good = self.receipt(BODY.format("lean"), BODY.format("debug"))
+        for change, why in ((lambda r: r["selected"][0].update(version="9"), "version"),
+                            (lambda r: r["selected"][0].update(digest="0" * 64), "digest"),
+                            (lambda r: r["selected"][0].update(loaded=False), "not loaded"),
+                            (lambda r: r["selected"][0].update(id="unknown"), "unknown"),
+                            (lambda r: r.update(role="checker"), "role"),
+                            (lambda r: r.pop("job"), "missing")):
+            bad = copy.deepcopy(good)
+            change(bad)
+            self.assertIn(why, "\n".join(skills.check(bad, self.rows)))
+        self.rows[0]["status"] = "revoked"
+        self.assertIn("revoked", "\n".join(skills.check(good, self.rows)))
+
+
+class ToolOutputs(unittest.TestCase):
+    def test_codex_counts_only_successful_commands(self):
+        def item(code, text):
+            return {"type": "item.completed", "item": {"type": "command_execution", "exit_code": code, "aggregated_output": text}}
+        events = [item(0, "yes"), item(1, "failed"), item(0, "x" * 10_001), item(0, ["not text"]), item(0, None), {"type": "item.completed", "item": {"type": "agent_message", "text": "claimed"}}]
+        self.assertEqual(list(worker.Codex.outputs(events)), ["yes"])
+
+    def test_claude_counts_only_tool_results(self):
+        def said(role, *content):
+            return {"type": role, "message": {"content": list(content)}}
+        events = [said("assistant", {"type": "text", "text": "claimed"}),
+                  said("user", {"type": "tool_result", "content": "yes"}),
+                  said("user", {"type": "tool_result", "content": [{"type": "text", "text": "also"}]}),
+                  said("user", {"type": "tool_result", "is_error": True, "content": "failed"}), said("user"),
+                  {"type": "user", "message": {"content": "plain"}}]
+        self.assertEqual(list(worker.Claude.outputs(events)), ["yes", "also"])
+
+
+class Shipped(unittest.TestCase):
+    """The registry and the files in this repository agree."""
+    def test_every_active_skill_is_present_unchanged_and_the_same_for_both_hosts(self):
+        rows = skills.load()
+        self.assertTrue(rows)
+        for r in rows:
+            if r["status"] == "active":
+                for host in (".agents", ".claude"):
+                    self.assertEqual(tree_digest(skills.ROOT / host / "skills" / r["id"]), r["digest"], (host, r["id"]))
+
+    def test_recorded_receipts_match_the_registry_they_were_made_with(self):
+        for f in sorted((skills.ROOT / "evidence").rglob("skill-receipts.json")):
+            got = json.loads(f.read_text(encoding="utf-8"))
+            self.assertTrue(got["receipts"], f)
+            for r in got["receipts"]:
+                self.assertEqual(skills.check(r, got["registry"]), r["problems"], f)
+                self.assertEqual([p for p in r["problems"] if "not loaded" not in p], [], f)
+
+
+if __name__ == "__main__":
+    unittest.main()

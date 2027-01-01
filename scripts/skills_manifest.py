@@ -17,12 +17,16 @@ WANTED = {
 }
 TRADING_ONLY = {"wp-predraft-inspector", "wp-minimum-test-plan", "wp-one-shot-review", "wp-readiness-preflight",
                 "pr-evidence-reconcile", "session-handoff-compact", "canonical-evidence-audit", "runtime-authority-boundary-review"}
+# The installed folders carry no provenance file. Their digests equal these public commits exactly.
+PONYTAIL = {"ponytail": "84740e3d344b69b4a133201fa519eb37a62a2b2a", "ponytail-review": "79c099b752c86096126b7a7105cf756458d4c535",
+            "ponytail-audit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67", "ponytail-debt": "30d6b898ae74d4361da346a2bdefd71c67692e3f",
+            "ponytail-gain": "4b7c7b9028a008c987dbd88ac8241b35e482cadc", "ponytail-help": "84740e3d344b69b4a133201fa519eb37a62a2b2a"}
 NOT_INSTALLED = [
-    ("Microsoft SkillOpt", "https://github.com/microsoft/SkillOpt", "f1c96ee5e3ebbd375693e1b2b2ca7bce47c4a086",
-     "Needs a frozen holdout of accepted JARVIS objectives; revisit after 12."),
+    ("Microsoft SkillOpt", "https://github.com/microsoft/SkillOpt", "db2f42741334c0c045e46323be31c9e877d72722",
+     "Its gate works offline on our fixture but also accepts an edit that widens authority, so it may only propose. Needs a holdout of accepted objectives."),
     ("Microsoft TokenEconomizer", "https://github.com/microsoft/TokenEconomizer", "7cdeb264383e9600445b1d86a6d5a4304a540ead",
-     "Learns from repeated sessions in one repository; revisit after 10 real worker sessions. The runner already limits "
-     "tools and passes accepted lessons to the planner."),
+     "On our fixture it would switch off skills in repositories whose sessions do not read them, and its loop guard cannot "
+     "tell failures apart that differ only in numbers. Workers also ignore user plugins by design."),
     ("Addy Osmani agent-skills", "https://github.com/addyosmani/agent-skills", "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
      "Overlaps installed testing and review skills; adopt one at a time on a measured gap."),
     ("Compound Engineering", "https://github.com/EveryInc/compound-engineering-plugin", "0352f7cf2ca479365503629f964d7b67432e6375",
@@ -45,6 +49,8 @@ def skill(name, group, folders, scope):
         return {"name": name, "group": group, "status": "not-installed"}
     first = next(iter(here.values()))
     prov = json.loads((first / "PROVENANCE.json").read_text(encoding="utf-8")) if (first / "PROVENANCE.json").exists() else {}
+    if name in PONYTAIL and not prov:
+        prov = {"source_repo": "https://github.com/DietrichGebert/ponytail", "pinned_commit": PONYTAIL[name], "license": "MIT"}
     digests = {host: digest(p) for host, p in here.items()}
     return {
         "name": name, "group": group, "status": "installed", "scope": scope,
@@ -54,7 +60,7 @@ def skill(name, group, folders, scope):
         "activation": "Loaded by the host only when its description matches the task",
         "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
         "measured_benefit": None,
-        "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here"
+        "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json"
                        if name in TRADING_ONLY else None,
         "rollback": "delete the project skill folder" if scope == "project" else "owner-managed; JARVIS never edits user-level skills",
     }

@@ -14,6 +14,7 @@ from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
 
 MAX_BODY = 256 * 1024
+JOBS_TO_PLAN, JOBS_PER_TASK = 3, 12    # three rounds of maker, checker and probe follow-up, and three failed attempts
 # Below the container's pids limit, so no single project network can exhaust the threads.
 MAX_CONNECTIONS, MAX_PER_SOURCE = 320, 100
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -275,8 +276,11 @@ class Gateway:
 
     # --- budget (worker invocations, not money) ---
     def reserve(self, who, body):
+        """A period is an objective. Its cap follows from its steps in Hermes, unless the operator set another one."""
         want = who.scope, text(body, "period", 40), text(body, "job", 120), number(body, "units")
-        return {"reserved": self.control.reserve(*want) or self.control.holds(*want)}     # repeating is safe
+        t = self.hermes.task(who.project, want[1])
+        cap = JOBS_TO_PLAN + JOBS_PER_TASK * (1 + len(t["parents"])) if t else 0
+        return {"reserved": self.control.reserve(*want, default=cap) or self.control.holds(*want)}     # repeating is safe
 
     def budget(self, who, body):
         self.control.set_budget(who.scope, text(body, "period", 40), number(body, "cap"))
@@ -303,6 +307,9 @@ class Gateway:
                 return {"unsettled": self.control.unsettled(who.scope)}
             if parts == ["knowledge"]:
                 return {"knowledge": self.control.recall(who.scope)}
+            if len(parts) == 3 and parts[0] == "tasks" and parts[2] == "records":
+                role("operator")
+                return self.control.records(who.scope, parts[1])
             if len(parts) == 2 and parts[0] == "tasks":
                 t = self.hermes.task(who.project, parts[1])
                 if t:

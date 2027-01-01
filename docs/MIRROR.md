@@ -19,3 +19,25 @@ Expected against actual, and what changes because of it.
 
 ## Would do differently
 Get hosted checks running on day one with a trivial change, and do the hostile review before building features on top of the worker boundary.
+
+# MIRROR: JARVIS-002
+| Expected | Actual | Lesson, and where it now lives |
+|---|---|---|
+| Repair rounds converge | Two of four runs were never accepted, and the other two needed three continuations. Every round found a new, rarer defect, in the end a delay of 2000.0000000000001 ms rounded down to a 2000 ms limit | A "must fix" should name a situation that can happen in the described use. Proposed for the next objective; not changed during the measured runs |
+| A reviewer stops when the contract is met | 14 of the 35 rejections with a kept log (40 in all) were about ever rarer terminal escape sequences, in two objectives that each wrote their own filter | A shared, trusted text cleaner would remove the whole class. Proposed for the next objective |
+| Continuing a blocked step keeps its work | It starts again from the last accepted work, so paid-for repairs were lost; an objective does keep them | Proposed: a step keeps its last head too, with a test |
+| The isolation check is quick | It once took longer than its limit after a crash, and the runner stopped with an error | A timeout there now pauses the runner; tested against the old code |
+| Hidden tests and the reviewer agree | The lead's hidden tests passed on the last heads of all four runs while the reviewer still found real, rare defects. In Run D one was serious: a correction from another project could block a valid local one | A hidden test pass is never reported as acceptance |
+| The comparison of several steps with one worker gives an answer | Neither run was accepted, and the brief wants the first part accepted before the second is built, which one worker cannot show | Before a comparison, check the brief for criteria that one side cannot meet |
+| The harness tests are reliable | Killing a process group is not immediate, so a test failed at random, and a worker then loosened that test | On Linux the runner waits until the processes are gone. On Windows a test of the heartbeat still failed once in five runs, because a file was not yet released. Running the original tests against the change exposed the loosening |
+| A daily job cap paces the work | The subscription window filled first | The runner reads the real quota before every job and pauses at 95% |
+| A clean local secret scan predicts the hosted one | The hosted scan reads every branch and failed on invented test values of another one | Scan all remote branches before pushing; exceptions are the same on every open branch |
+| The runtime stays up | A person restarted the computer. Every task and record was there afterwards, but the runtime did not start by itself | Start it again by hand; a server or a restart policy fixes this later |
+
+## Proposed for the next objective, not done here
+1. One trusted function that cleans text for display, used by all modules. The two accepted filters stay as they are until then. Known in them: `diagnostics.py` is slow on one escape character followed by many line breaks (19 s for 50,000 characters; the runner cuts summaries at 3,900), and the preview keeps the character that reverses text direction (U+202E), which `diagnostics.py` removes.
+2. A "must fix" names a situation from the described use. Anything rarer is recorded, not blocking. This changes the acceptance policy, so it needs its own review and a matched trial.
+3. A blocked step keeps its last head, as an objective already does.
+4. `jarvis/diagnose.py` calls an objective in `triage` "waiting", because the brief did not name that state. Run A looks healthier than it is there.
+5. Restart policy for the runtime containers.
+6. On Windows, wait until an ended job's processes have released their files.

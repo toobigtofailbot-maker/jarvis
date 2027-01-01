@@ -45,7 +45,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -68,7 +68,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -91,7 +91,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -114,7 +114,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -160,7 +160,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -206,7 +206,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -375,9 +375,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "84740e3d344b69b4a133201fa519eb37a62a2b2a",
+   "license": "MIT",
    "digests": {
     "claude-code": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
     "codex": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33"
@@ -398,9 +398,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "79c099b752c86096126b7a7105cf756458d4c535",
+   "license": "MIT",
    "digests": {
     "claude-code": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
     "codex": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239"
@@ -421,9 +421,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+   "license": "MIT",
    "digests": {
     "claude-code": "d42624701c82bb128c4718f3117fa07bedad906883eda8a864b1b5d1141aa672",
     "codex": "d42624701c82bb128c4718f3117fa07bedad906883eda8a864b1b5d1141aa672"
@@ -444,9 +444,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "30d6b898ae74d4361da346a2bdefd71c67692e3f",
+   "license": "MIT",
    "digests": {
     "claude-code": "5bd73308df6909a4458a880c5db663be9aedea83e9f559781830dedfd82a5769",
     "codex": "5bd73308df6909a4458a880c5db663be9aedea83e9f559781830dedfd82a5769"
@@ -467,9 +467,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "4b7c7b9028a008c987dbd88ac8241b35e482cadc",
+   "license": "MIT",
    "digests": {
     "claude-code": "7d62d315ed1f6c50280c5002c5c45603ca7cf4e3cf7e7f23b26ec464b77fa0a2",
     "codex": "7d62d315ed1f6c50280c5002c5c45603ca7cf4e3cf7e7f23b26ec464b77fa0a2"
@@ -490,9 +490,9 @@
    "group": "simplification",
    "status": "installed",
    "scope": "user",
-   "source": "unrecorded",
-   "revision": "unrecorded",
-   "license": "unrecorded",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "84740e3d344b69b4a133201fa519eb37a62a2b2a",
+   "license": "MIT",
    "digests": {
     "claude-code": "625790f1f8b8a01f81b6039d374dc3517c2a9db79a1dbdc6b4a9b9f3a7f86fd7",
     "codex": "625790f1f8b8a01f81b6039d374dc3517c2a9db79a1dbdc6b4a9b9f3a7f86fd7"
@@ -666,7 +666,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -712,7 +712,7 @@
    "activation": "Loaded by the host only when its description matches the task",
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
-   "limitations": "Written for the trading repositories; its intent is covered by objective-delivery here",
+   "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
    "rollback": "owner-managed; JARVIS never edits user-level skills"
   },
   {
@@ -875,9 +875,9 @@
    "group": "evaluated",
    "status": "deferred",
    "source": "https://github.com/microsoft/SkillOpt",
-   "revision": "f1c96ee5e3ebbd375693e1b2b2ca7bce47c4a086",
+   "revision": "db2f42741334c0c045e46323be31c9e877d72722",
    "license": "MIT",
-   "limitations": "Needs a frozen holdout of accepted JARVIS objectives; revisit after 12."
+   "limitations": "Its gate works offline on our fixture but also accepts an edit that widens authority, so it may only propose. Needs a holdout of accepted objectives."
   },
   {
    "name": "Microsoft TokenEconomizer",
@@ -886,7 +886,7 @@
    "source": "https://github.com/microsoft/TokenEconomizer",
    "revision": "7cdeb264383e9600445b1d86a6d5a4304a540ead",
    "license": "MIT",
-   "limitations": "Learns from repeated sessions in one repository; revisit after 10 real worker sessions. The runner already limits tools and passes accepted lessons to the planner."
+   "limitations": "On our fixture it would switch off skills in repositories whose sessions do not read them, and its loop guard cannot tell failures apart that differ only in numbers. Workers also ignore user plugins by design."
   },
   {
    "name": "Addy Osmani agent-skills",

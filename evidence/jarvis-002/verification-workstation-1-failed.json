@@ -1,0 +1,135 @@
+{
+ "head": "491ce1aceb33d87d3a86fe0130ef382464bad57f",
+ "dirty": false,
+ "at": "2026-12-31T03:49:36+00:00",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.14.3",
+ "suites": [
+  {
+   "suite": "unit:test_control",
+   "passed": true,
+   "tests": 9,
+   "skipped": 0,
+   "seconds": 3.9,
+   "evidence": []
+  },
+  {
+   "suite": "unit:test_evidence",
+   "passed": true,
+   "tests": 9,
+   "skipped": 0,
+   "seconds": 0.9,
+   "evidence": []
+  },
+  {
+   "suite": "unit:test_report",
+   "passed": true,
+   "tests": 10,
+   "skipped": 0,
+   "seconds": 1.6,
+   "evidence": []
+  },
+  {
+   "suite": "unit:test_skills",
+   "passed": true,
+   "tests": 17,
+   "skipped": 0,
+   "seconds": 1.6,
+   "evidence": []
+  },
+  {
+   "suite": "unit:test_worker",
+   "passed": true,
+   "tests": 33,
+   "skipped": 0,
+   "seconds": 53.8,
+   "evidence": []
+  },
+  {
+   "suite": "native:DefectReproduction",
+   "passed": true,
+   "tests": 1,
+   "skipped": 0,
+   "seconds": 30.7,
+   "evidence": [
+    "unguarded native duplication: 10/10 rounds"
+   ]
+  },
+  {
+   "suite": "native:Ingress",
+   "passed": true,
+   "tests": 7,
+   "skipped": 0,
+   "seconds": 65.6,
+   "evidence": [
+    "300 concurrent submissions from 5 processes -> 1 native task(s)"
+   ]
+  },
+  {
+   "suite": "native:Crash",
+   "passed": false,
+   "tests": 4,
+   "skipped": 0,
+   "seconds": 84.4,
+   "evidence": [
+    "5 SIGKILLs under load: 40 events, max copies 1"
+   ]
+  },
+  {
+   "suite": "native:Authority",
+   "passed": true,
+   "tests": 3,
+   "skipped": 0,
+   "seconds": 51.2,
+   "evidence": []
+  },
+  {
+   "suite": "native:Lifecycle",
+   "passed": true,
+   "tests": 6,
+   "skipped": 0,
+   "seconds": 142.7,
+   "evidence": []
+  },
+  {
+   "suite": "isolation",
+   "passed": true,
+   "tests": 8,
+   "skipped": 1,
+   "seconds": 161.2,
+   "evidence": []
+  },
+  {
+   "suite": "e2e:scripted-worker 137",
+   "passed": true,
+   "tests": 3,
+   "skipped": 0,
+   "seconds": 246.8,
+   "evidence": []
+  },
+  {
+   "suite": "e2e:scripted-worker 2456",
+   "passed": true,
+   "tests": 4,
+   "skipped": 0,
+   "seconds": 223.0,
+   "evidence": []
+  },
+  {
+   "suite": "e2e:scripted-worker 089",
+   "passed": true,
+   "tests": 3,
+   "skipped": 0,
+   "seconds": 184.7,
+   "evidence": []
+  },
+  {
+   "suite": "capability",
+   "passed": true,
+   "tests": 10,
+   "skipped": 0,
+   "seconds": 187.4,
+   "evidence": []
+  }
+ ]
+}

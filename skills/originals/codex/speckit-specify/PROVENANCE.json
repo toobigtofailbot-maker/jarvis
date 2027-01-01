@@ -1,0 +1,15 @@
+{
+  "skill": "speckit-specify",
+  "source_repo": "https://github.com/github/spec-kit",
+  "source_path": "templates/commands/specify.md",
+  "pinned_commit": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+  "license": "MIT",
+  "upstream_sha256_lf": "4af76d356187b4abd6328d485320039c52f632c1d124460ae341e2eec23117df",
+  "copied_files": {
+    "SKILL.md": "ad3329a335f7e324d349a7792eb294f32f2743e4087556291e09c3eb6fb0520c",
+    "LICENSE": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+  },
+  "adaptation": "In Codex, invoke as `$speckit-specify`. Treat the current user request as the arguments. If a mandatory extension hook requires another skill/tool, invoke it only when available; otherwise report the unresolved hook and stop before dependent work. Never claim `EXECUTE_COMMAND` ran without executing it.",
+  "scope": "Codex user",
+  "provenance_basis": "verified supplied U01 register plus source-file hash match"
+}

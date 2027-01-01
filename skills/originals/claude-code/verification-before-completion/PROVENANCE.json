@@ -1,0 +1,14 @@
+{
+ "id": "03",
+ "installed_name": "verification-before-completion",
+ "source_repo": "https://github.com/obra/superpowers",
+ "source_path": "skills/verification-before-completion",
+ "pinned_commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3",
+ "license": "MIT",
+ "modifications": [
+  "none (verbatim copy of audited skill directory)"
+ ],
+ "excluded": "plugin hooks, agents/commands outside skill dir, tests, evals",
+ "installed_by": "Claude Code local, 2026-10-10",
+ "file_count": 1
+}

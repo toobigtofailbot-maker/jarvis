@@ -1,0 +1,608 @@
+{
+ "schema": 1,
+ "note": "Every reading the runner logged before starting a worker job: percent of the fullest window, its reset time, and whether included use is allowed. Two readings (t_8109083b-c35.1, t_8109083b-c36p.1) belong to jobs that then did not start. The first 13 jobs of Run A ran on a harness without this reading.",
+ "readings": [
+  {
+   "run_log": "A-resume",
+   "job": "t_8109083b-r25.1",
+   "percent": 36,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume",
+   "job": "t_8109083b-c26.1",
+   "percent": 36,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume",
+   "job": "t_8109083b-r27.1",
+   "percent": 36,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume",
+   "job": "t_8109083b-c28.1",
+   "percent": 38,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume2",
+   "job": "t_8109083b-c31.1",
+   "percent": 41,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume2",
+   "job": "t_8109083b-r32.1",
+   "percent": 41,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "A-resume2",
+   "job": "t_8109083b-c33.1",
+   "percent": 52,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "A-resume2",
+   "job": "t_8109083b-r34.1",
+   "percent": 56,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "A-resume2",
+   "job": "t_8109083b-c35.1",
+   "percent": 64,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "A-resume3",
+   "job": "t_8109083b-c36.1",
+   "percent": 67,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "A-resume3",
+   "job": "t_8109083b-c36p.1",
+   "percent": 68,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "B",
+   "job": "t_37e647e5-r38.1",
+   "percent": 69,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "B",
+   "job": "t_37e647e5-c39.1",
+   "percent": 77,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "B",
+   "job": "t_37e647e5-r40.1",
+   "percent": 78,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "B",
+   "job": "t_37e647e5-c41.1",
+   "percent": 84,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "B",
+   "job": "t_37e647e5-r42.1",
+   "percent": 85,
+   "resets_at": 1798752784,
+   "included": true
+  },
+  {
+   "run_log": "C-1",
+   "job": "t_6216d42c-plan0.1",
+   "percent": 51,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-1",
+   "job": "t_63ba46c1-r43.1",
+   "percent": 51,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-3",
+   "job": "t_63ba46c1-r44.1",
+   "percent": 51,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-3",
+   "job": "t_63ba46c1-r46.1",
+   "percent": 52,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-3",
+   "job": "t_63ba46c1-c47.1",
+   "percent": 52,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-3",
+   "job": "t_63ba46c1-r48.1",
+   "percent": 52,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-3",
+   "job": "t_63ba46c1-c49.1",
+   "percent": 53,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-r51.1",
+   "percent": 53,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-c52.1",
+   "percent": 53,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-r53.1",
+   "percent": 53,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-c54.1",
+   "percent": 53,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-r55.1",
+   "percent": 54,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-c56.1",
+   "percent": 54,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_63ba46c1-c56p.1",
+   "percent": 54,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-r57.1",
+   "percent": 54,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-c58.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-r59.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-c60.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-c60p.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-r61.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_35ce4aa9-c62.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-c64.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-r65.1",
+   "percent": 55,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-c66.1",
+   "percent": 56,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-c66p.1",
+   "percent": 56,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-r67.1",
+   "percent": 56,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "C-4",
+   "job": "t_6216d42c-c68.1",
+   "percent": 56,
+   "resets_at": 1799202276,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-c71.1",
+   "percent": 0,
+   "resets_at": 1798785828,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-c71p.1",
+   "percent": 1,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-r72.1",
+   "percent": 1,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-c73.1",
+   "percent": 2,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-r74.1",
+   "percent": 3,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-c75.1",
+   "percent": 4,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_6216d42c-c75p.1",
+   "percent": 5,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_d0063d8c-plan0.1",
+   "percent": 5,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_ff7e1be9-r77.1",
+   "percent": 6,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_ff7e1be9-c78.1",
+   "percent": 9,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_c27c6029-r79.1",
+   "percent": 9,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_c27c6029-c80.1",
+   "percent": 12,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_c27c6029-r81.1",
+   "percent": 12,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_c27c6029-r83.1",
+   "percent": 15,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-5",
+   "job": "t_c27c6029-c84.1",
+   "percent": 18,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-6",
+   "job": "t_c27c6029-r86.1",
+   "percent": 19,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-6",
+   "job": "t_c27c6029-r88.1",
+   "percent": 21,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-6",
+   "job": "t_c27c6029-c89.1",
+   "percent": 23,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-6",
+   "job": "t_c27c6029-r90.1",
+   "percent": 24,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-6",
+   "job": "t_c27c6029-c91.1",
+   "percent": 26,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_6216d42c-c94.1",
+   "percent": 27,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_6216d42c-r95.1",
+   "percent": 27,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_6216d42c-c96.1",
+   "percent": 30,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-r97.1",
+   "percent": 31,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-c98.1",
+   "percent": 33,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-r99.1",
+   "percent": 34,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-c100.1",
+   "percent": 36,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-c100p.1",
+   "percent": 37,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-r101.1",
+   "percent": 37,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-c102.1",
+   "percent": 38,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "CD-7",
+   "job": "t_c27c6029-c102p.1",
+   "percent": 39,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-r104.1",
+   "percent": 39,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-c105.1",
+   "percent": 42,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-r106.1",
+   "percent": 42,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-c107.1",
+   "percent": 45,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-r108.1",
+   "percent": 45,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_c27c6029-c109.1",
+   "percent": 47,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-c111.1",
+   "percent": 48,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-c111p.1",
+   "percent": 49,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-r112.1",
+   "percent": 49,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-c113.1",
+   "percent": 50,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-r114.1",
+   "percent": 51,
+   "resets_at": 1798785837,
+   "included": true
+  },
+  {
+   "run_log": "D-8",
+   "job": "t_d0063d8c-c115.1",
+   "percent": 53,
+   "resets_at": 1798785837,
+   "included": true
+  }
+ ]
+}

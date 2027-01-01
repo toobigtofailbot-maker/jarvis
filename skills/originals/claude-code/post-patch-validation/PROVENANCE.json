@@ -1,0 +1,14 @@
+{
+ "id": "06",
+ "installed_name": "post-patch-validation",
+ "source_repo": "https://github.com/trailofbits/skills",
+ "source_path": "plugins/post-patch-validation/skills/post-patch-validation",
+ "pinned_commit": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+ "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+ "modifications": [
+  "none (verbatim copy of audited skill directory)"
+ ],
+ "excluded": "plugin hooks, agents/commands outside skill dir, tests, evals",
+ "installed_by": "Claude Code local, 2026-10-10",
+ "file_count": 5
+}

@@ -79,13 +79,24 @@ class Provider:
         return str(found[0]) if found else None
 
     def _query(self, *args, cwd=None):
-        return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+        try:
+            return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:       # no answer proves nothing, neither sign-in nor isolation
+            raise AuthUnavailable(f"{self.name} did not answer in time; run the same command again") from None
 
     def check_isolation(self, secrets, no_write):
         """Prove the kernel denies this provider's commands every secret file and any write to `no_write` folders."""
         raise IsolationUnavailable(f"{self.name} runs its tools as the current user, who can read {secrets[0]}; "
                                    "run it under a separate OS user or container")
+
+    @staticmethod
+    def plain(prompt):
+        """The prompt without anything the CLI itself would act on."""
+        return prompt
+
+    def quota(self):
+        """How full the subscription is, or None when the provider does not say."""
 
     def version(self):
         return self._query("--version").stdout.strip()
@@ -100,6 +111,33 @@ class Codex(Provider):
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
             raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
         return "chatgpt-subscription"
+
+    def quota(self, timeout_s=20):
+        """Codex's own account report, or None. `included` turns False when more use would have to be paid for."""
+        ask = ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "jarvis", "version": "0"}}},
+               {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"})
+        p = contained = None
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd, open(Path(cwd) / "out", "wb") as out:
+            try:        # to a file, because a child that keeps a pipe open would hold us up
+                p = subprocess.Popen([*self.exe, "app-server"], cwd=cwd, env=worker_env(), stdin=subprocess.PIPE, stdout=out,
+                                     stderr=subprocess.DEVNULL, bufsize=0, **_group())
+                contained = _contain(p)
+                p.stdin.write("".join(json.dumps(m) + "\n" for m in ask).encode())
+                deadline = time.monotonic() + timeout_s
+                while time.monotonic() < deadline and os.path.getsize(out.name) < 1_000_000:
+                    over = p.poll() is not None
+                    with open(out.name, "rb") as f:     # a flood must not keep us reading
+                        lines = f.read(1_000_000).decode("utf-8", "replace").splitlines()
+                    r = next((e for e in _parse(lines) if e.get("id") == 2), None)
+                    if r or over:
+                        return _quota(r["result"])
+                    time.sleep(0.1)
+            except (OSError, LookupError, TypeError, AttributeError, RecursionError):
+                pass            # no answer, or not one we understand
+            finally:
+                if p:
+                    _kill_tree(p, contained)
+                    p.stdin.close()
 
     def check_isolation(self, secrets, no_write):
         nt = os.name == "nt"
@@ -134,6 +172,7 @@ class Codex(Provider):
     def argv(self, job, run_dir):
         cmd = [*self.exe, "exec"]
         opts = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
+                "-c", "skills.include_instructions=false",      # the runner names the skills that fit, not the CLI
                 "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
                 "--effort", job.effort, "--web-search", "disabled",
                 "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
@@ -146,6 +185,21 @@ class Codex(Provider):
             path.write_text(json.dumps(job.schema), encoding="utf-8")
             opts += ["--output-schema", str(path)]
         return cmd + (["resume", *opts, job.session_id, "-"] if job.session_id else ["--no-subagents", *opts, "-"])
+
+    @staticmethod
+    def plain(prompt):
+        """Codex pastes in any skill of the owner that a prompt names as $skill, so break every mention. The role prompts explain."""
+        return re.sub(r"\$(?=\w)", "$ ", prompt)
+
+    @staticmethod
+    def outputs(events):
+        """What commands printed. Codex shows the model only part of a long output, so long ones do not count."""
+        for e in events:
+            item = e.get("item") or {}
+            if e.get("type") == "item.completed" and item.get("type") == "command_execution" and item.get("exit_code") == 0:
+                text = item.get("aggregated_output")
+                if isinstance(text, str) and len(text) <= 10_000:
+                    yield text
 
     def parse(self, events):
         r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
@@ -191,6 +245,16 @@ class Claude(Provider):
             cmd += ["--resume", job.session_id]
         return cmd
 
+    @staticmethod
+    def outputs(events):
+        """Text that tools really returned to the model."""
+        for e in events:
+            content = (e.get("message") or {}).get("content") if e.get("type") == "user" else None
+            for c in content if isinstance(content, list) else []:
+                if c.get("type") == "tool_result" and not c.get("is_error"):
+                    inner = c.get("content")
+                    yield inner if isinstance(inner, str) else "".join(x.get("text", "") for x in inner or [])
+
     def parse(self, events):
         r = {"session_id": None, "final": None, "usage": None, "ok": False, "terminal": False, "error": None}
         for e in events:
@@ -213,18 +277,36 @@ def _write_atomic(path, data):
     os.replace(tmp, path)
 
 
+def _parse(lines):
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue        # a torn last line after a crash
+        if isinstance(e, dict):
+            yield e
+
+
+def _quota(r):
+    def number(x, top):
+        return x if type(x) in (int, float) and 0 <= x <= top else None
+    limits = r.get("rateLimits")        # may be missing while `ordinaryUsageAllowed` still says no
+    windows = [x for x in map(limits.get, ("primary", "secondary")) if isinstance(x, dict)] if isinstance(limits, dict) else []
+    known = [(number(x.get("usedPercent"), 1000), number(x.get("resetsAt"), 10**10)) for x in windows]
+    percent, resets_at = max((k for k in known if k[0] is not None), key=lambda k: k[0], default=(None, None))
+    included = r.get("ordinaryUsageAllowed")
+    return {"percent": percent, "resets_at": resets_at, "included": included if isinstance(included, bool) else None}
+
+
+def _group():
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+
+
 def _events(path):
-    out = []
-    if path.exists():
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    e = json.loads(line)
-                except ValueError:
-                    continue        # a torn last line after a crash
-                if isinstance(e, dict):
-                    out.append(e)
-    return out
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return list(_parse(f))
 
 
 def _born(pid):
@@ -249,6 +331,13 @@ def _born(pid):
         k.CloseHandle(h)
 
 
+def _boot():
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return None
+
+
 def _kill_group(pid):
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
@@ -257,6 +346,27 @@ def _kill_group(pid):
             os.killpg(pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
+
+
+def _group_alive(pgid):
+    """Whether a process of this POSIX group can still run. A zombie cannot."""
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _, group = stat.read_text(errors="replace").rpartition(")")[2].split()[:3]
+        except (OSError, ValueError):
+            continue            # it ended while we looked
+        if int(group) == pgid and state not in "ZX":
+            return True
+    return False
+
+
+def _await_group_end(pgid):
+    """The kernel kills a group in its own time, and the caller commits the worktree next."""
+    deadline = time.monotonic() + 10
+    while _group_alive(pgid):
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"processes of worker {pgid} could not be stopped")
+        time.sleep(0.01)
 
 
 def _contain(p):
@@ -280,6 +390,8 @@ def _kill_tree(p, contained):
     else:
         _kill_group(p.pid)
     p.wait(30)
+    if not contained:
+        _await_group_end(p.pid)
 
 
 def attempt_dir(root, job_id, attempt):
@@ -301,16 +413,15 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     fresh.mkdir(parents=True)
     _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
                                    "version": provider.version()})
-    (fresh / "prompt.txt").write_text(job.prompt, encoding="utf-8")
+    (fresh / "prompt.txt").write_text(provider.plain(job.prompt), encoding="utf-8")
     fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
-    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
-        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **group)
+        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **_group())
         contained = None
         try:
             contained = _contain(p)
-            _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid)})
+            _write_atomic(d / "pid.json", {"pid": p.pid, "born": _born(p.pid), "boot": _boot()})
             beat = time.monotonic()
             deadline = beat + job.timeout_s
             while p.poll() is None:
@@ -330,6 +441,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
                     break
         finally:
             _kill_tree(p, contained)
+            (d / "pid.json").unlink(missing_ok=True)       # its number may now go to an unrelated process
     return _finish(provider, d, state, p.returncode, time.time() - started)
 
 
@@ -368,14 +480,19 @@ def recover(provider, root, job_id, attempt):
         return json.loads((d / "result.json").read_text(encoding="utf-8"))
     if (d / "pid.json").exists():       # an orphaned worker must not keep editing the worktree
         old = json.loads((d / "pid.json").read_text(encoding="utf-8"))
-        if old["born"] and _born(old["pid"]) == old["born"]:
+        born = _born(old["pid"])
+        # On POSIX a finished worker can leave its group behind. Until the group ends, no new process gets its number.
+        left = born is None and old.get("boot") and old["boot"] == _boot() and _group_alive(old["pid"])
+        if left or old["born"] and born == old["born"]:
             _kill_group(old["pid"])
             for _ in range(100):
-                if _born(old["pid"]) != old["born"]:
+                if left or _born(old["pid"]) != old["born"]:
                     break
                 time.sleep(0.1)
             else:
                 raise RuntimeError(f"orphaned worker {old['pid']} could not be stopped")
+            _await_group_end(old["pid"])
+        (d / "pid.json").unlink()
     return _finish(provider, d, None, None, None)
 
 
