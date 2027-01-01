@@ -24,7 +24,7 @@ def registry(repo):
     row = {"version": "1", "source": "this repository", "license": "project", "project": "jarvis", "status": "active",
            "when": {"always": True}, "purpose": "keep changes small"}
     return [{**row, "id": "tidy", "roles": ["maker"], "digest": capability.tree_digest(repo / skills.FOLDER / "tidy")},
-            {**row, "id": "stale", "roles": ["checker"], "digest": "0" * 64}]
+            {**row, "id": "stale", "roles": ["checker"], "digest": "0" * 64, "when": {"match": "."}}]
 
 
 def build(url, state, repo, marks, name="runner"):
