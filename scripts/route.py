@@ -1,7 +1,7 @@
 """Pick the skills a development task needs, say what really ran, and notice new ones.
 
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
-python scripts/route.py --where "task text" [--data code|private] [--shareable] [--without cloud,local,codex,freellmapi]
+python scripts/route.py --where "task text" [--data code|private] [--shareable] [--conserve] [--without cloud,local,codex,freellmapi]
                                           where to run it, why, and what to fall back to. It starts nothing.
 python scripts/route.py --receipt "task text" --events FILE...
                                           a cloud session runs no hooks: check saved list_events pages of it for the
@@ -154,6 +154,15 @@ def where(text, rules, data=None, shareable=False, without=()):
         off |= {"codex", "freellmapi"}
     places = [p for p in rules["kinds"][kind]["places"] if p not in off]
     return {"kind": kind, "place": places[0] if places else "wait", "fallback": places[1:], "why": rules["kinds"][kind]["why"]}
+
+
+def allowance(setting, conserve=False, now=None):
+    """How hard to use the plan. The allowance is one for all the owner's projects, and nothing here can read it:
+    someone sets `mode` to conserve when the credit runs low. Only the promotion's end date is known in advance."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    over = now >= datetime.datetime.fromisoformat(setting["promo_ends"])
+    mode = "conserve" if conserve or over or setting["mode"] != "promo" else "promo"
+    return {"allowance": mode, "parallel": setting["parallel"][mode]}
 
 
 def session_events(paths):
@@ -522,6 +531,7 @@ def main(argv):
         a.add_argument("--data", choices=["private", "code"], action="append", default=[],
                        help="code: only source, public text and made-up test data, so it may leave the workstation")
         a.add_argument("--shareable", action="store_true", help="the text may go to a free model, as for jarvis.delegate")
+        a.add_argument("--conserve", action="store_true", help="the promotional credit is nearly gone")
         a.add_argument("--without", action="append", default=[], help="places not available now, comma separated")
         names = a.parse_args(argv[1:])
         off = [x for value in names.without for x in value.split(",") if x]
@@ -529,7 +539,8 @@ def main(argv):
             a.error("give one task and at most one --data")
         if set(off) - {"cloud", "local", "codex", "freellmapi"}:
             a.error("--without takes cloud, local, codex, freellmapi")
-        print(json.dumps(where(names.task, table["where"], next(iter(names.data), None), names.shareable, off)))
+        placed = where(names.task, table["where"], next(iter(names.data), None), names.shareable, off)
+        print(json.dumps(placed | allowance(table["where"]["allowance"], names.conserve)))
     elif "--usage" in argv:
         print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
     elif "--discover" in argv:

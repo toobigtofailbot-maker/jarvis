@@ -1,5 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import sys
+import datetime, sys
 import json, os, pathlib, shutil, subprocess, tempfile, unittest
 from unittest import mock
 
@@ -338,6 +338,17 @@ class Where(unittest.TestCase):
         self.assertEqual(self.cli("  "), (2, {}))
         _, got = self.cli("fix it", "--data", "code", "--without", "local", "--without", "cloud")
         self.assertEqual(got["place"], "wait")
+
+
+class Allowance(unittest.TestCase):
+    def test_conserve_when_told_or_when_the_promotion_is_over(self):
+        setting = route.load(route.MAP)["where"]["allowance"]
+        at = datetime.datetime.fromisoformat
+        before, after = at("2027-01-02T15:00:00+00:00"), at("2027-01-02T15:11:00+00:00")
+        self.assertEqual(route.allowance(setting, now=before), {"allowance": "promo", "parallel": 5})
+        for got in (route.allowance(setting, now=after), route.allowance(setting, True, before),
+                    route.allowance(setting | {"mode": "conserve"}, now=before)):
+            self.assertEqual(got, {"allowance": "conserve", "parallel": 2})
 
 
 class Receipt(unittest.TestCase):

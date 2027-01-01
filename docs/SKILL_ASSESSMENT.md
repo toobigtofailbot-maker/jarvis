@@ -134,4 +134,6 @@ A cloud thread of a Claude Project loads the repository's `CLAUDE.md` and skills
 
 Nothing is recommended off the workstation unless the caller declares `--data code`: the task and all it reads are source, public text or made-up test data. Word patterns cannot recognise every private task; they only add caution, and they keep such wording away from free models even when declared. `--without local` means the workstation is away, which also removes Codex and FreeLLMAPI. No place in the list is paid; whether paid extra usage is off is an account setting this code cannot read.
 
+**Shared allowance.** One promotional credit and one weekly allowance serve all the owner's projects, and nothing here can read either. The answer includes `parallel`, how many substantial threads JARVIS should run at once: 5 while `where.allowance.mode` in `config/routing.json` is `promo`, 2 once someone sets it to `conserve`, passes `--conserve`, or the promotion's end date passes. In conserve, finish and consolidate, and start no research that is not needed. Nothing ever moves to paid usage.
+
 Quality is handled by the kind (judgement is never sent to a free model), cost by the order. Docker does run in a cloud machine when `dockerd` is started by hand, but the JARVIS images, Hermes state and Codex sign-in are on the workstation.

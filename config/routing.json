@@ -200,6 +200,14 @@
     ],
     "why": "Not declared as code or public text, so it stays on the workstation. Add --data code if the task and everything it reads are source, public text or made-up data."
    }
+  },
+  "allowance": {
+   "mode": "promo",
+   "promo_ends": "2027-01-02T15:11:00+00:00",
+   "parallel": {
+    "promo": 5,
+    "conserve": 2
+   }
   }
  }
 }
