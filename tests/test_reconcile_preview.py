@@ -59,6 +59,9 @@ class ReconcilePreviewTests(unittest.TestCase):
         self.check_preview(
             [record("A", "a\x1b[3\x001mb")], [], ["Will be true", "A: ab"], 0,
         )
+        self.check_preview(
+            [record("A", "a\x1b\x00[31mred\x1b[0mb")], [], ["Will be true", "A: aredb"], 0,
+        )
 
     def test_lone_surrogate(self):
         self.check_preview(

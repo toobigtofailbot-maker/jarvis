@@ -21,13 +21,14 @@ def read_export(path):
 
 
 def display(value):
+    # ESC and CSI allow embedded controls except CAN, SUB and ESC.
+    escape = r"\x1b[\x00-\x17\x19\x1c-\x1f\x7f]*"
     # Match terminal strings and CSI sequences before individual escape codes.
     text = re.sub(
-        r"(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"
-        r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f)[^\x1b\x9c]*(?:\x1b\\|\x9c|$)"
-        # CSI allows embedded controls except CAN, SUB and ESC.
-        r"|(?:\x1b\[|\x9b)[\x00-\x17\x19\x1c-\x3f\x7f]*[@-~]"
-        r"|\x1b[ -/]*[0-~]",
+        rf"(?:{escape}\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|{escape}\\|\x9c|$)"
+        rf"|(?:{escape}[PX^_]|\x90|\x98|\x9e|\x9f)[^\x1b\x9c]*(?:{escape}\\|\x9c|$)"
+        rf"|(?:{escape}\[|\x9b)[\x00-\x17\x19\x1c-\x3f\x7f]*[@-~]"
+        rf"|{escape}[ -/]*[0-~]",
         "", value)
     return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", text)
 
