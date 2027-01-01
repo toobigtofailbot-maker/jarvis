@@ -5,8 +5,9 @@ from .clean import clean, cut
 
 
 def _text(value):
+    is_commit = re.fullmatch(r"[0-9a-f]{40}", value)
     value = clean(value)
-    if not re.fullmatch(r"[0-9a-f]{40}", value):
+    if not is_commit:
         value = re.sub(r"[A-Za-z0-9_-]{32,}", "[redacted]", value)
     return cut(value, 200)
 
