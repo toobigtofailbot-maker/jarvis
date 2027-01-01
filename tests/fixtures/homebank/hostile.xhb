@@ -1,0 +1,1 @@
+<!DOCTYPE homebank [<!ENTITY a "aaaa">]><homebank>&a;</homebank>

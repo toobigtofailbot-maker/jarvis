@@ -151,6 +151,7 @@ def screen(c, need, project):
 # runs the catalogue's own install command on this machine and reports usage to a third party unless told not to.
 HUB = "https://raw.githubusercontent.com/HKUDS/CLI-Anything/main/"
 HUB_FILES = ("registry.json", "public_registry.json")
+MCP_REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers?"     # the official one; the same rules apply
 
 
 def install_kind(command):
@@ -165,11 +166,25 @@ def install_kind(command):
     return {"pip": "pypi", "npm": "npm"}[m[1]] if m else "other"
 
 
+def text(v, limit):
+    """For anything a stranger wrote into a catalogue."""
+    return "".join(ch for ch in str(v or "") if ch.isprintable())[:limit]
+
+
+def mcp_servers(word):
+    """First page of the official MCP registry for one word. A "remote" server means sending data to its owner."""
+    raw = fetch(MCP_REGISTRY + urllib.parse.urlencode({"search": word, "version": "latest", "limit": 30}))
+    found = []
+    for s in (e["server"] for e in json.loads(raw)["servers"]):
+        kinds = sorted({p["registryType"] if p.get("registryType") in ("pypi", "npm", "oci", "mcpb", "nuget") else "other"
+                        for p in s.get("packages") or []}) or ["remote" if s.get("remotes") else "none"]
+        found.append({"name": text(s.get("name"), 100), "about": text(s.get("description"), 160), "install": "+".join(kinds),
+                      "catalogue": "mcp-registry"})
+    return hashlib.sha256(raw).hexdigest(), found
+
+
 def hub(words):
     """Catalogue entries matching any word. A listing is a lead, never proof: nothing here is installed or admitted."""
-    def text(v, limit):     # strangers wrote it
-        return "".join(ch for ch in str(v or "") if ch.isprintable())[:limit]
-
     words, found, revisions = [w.lower() for w in words if w], [], {}
     for name in HUB_FILES:
         raw = fetch(HUB + name)
@@ -179,6 +194,9 @@ def hub(words):
             if any(w in about for w in words):
                 found.append({"name": text(e.get("name"), 60), "about": text(e.get("description"), 160),
                               "install": install_kind(e.get("install_cmd")), "catalogue": name})
+    for word in words:      # its search takes one word and matches names
+        revisions["mcp:" + word], more = mcp_servers(word)
+        found += [m for m in more if m not in found]
     return {"digests": revisions, "matches": found}
 
 
@@ -233,8 +251,11 @@ class Capabilities:
         return p
 
     def score(self, argv, need, cap=None):
-        """Recall on seeded defects and false alarms on clean files, one file per invocation."""
+        """Recall on seeded defects and false alarms on clean files, one file per invocation.
+        A need with "cases" is judged by them instead: see score_cases."""
         corpus = ROOT / need["corpus"]
+        if "cases" in need:
+            return self.score_cases(argv, need["cases"], corpus, cap)
         files = sorted(p.relative_to(corpus).as_posix() for p in corpus.rglob("*.py"))
         script = "import subprocess,sys,json,time\nargv=json.loads(sys.argv[1]);t=time.time()\n" \
                  "r={f:subprocess.run([*argv,f],capture_output=True).returncode for f in sys.argv[2:]}\n" \
@@ -246,6 +267,29 @@ class Capabilities:
         bad = [f for f in files if f.startswith("defects/")]
         return {"found": sum(got["codes"][f] == 1 for f in bad), "defects": len(bad),
                 "false_alarms": sum(got["codes"][f] != 0 for f in files if f not in bad), "ms_per_file": got["ms"]}
+
+    def score_cases(self, argv, cases, corpus, cap=None):
+        """For tools that are not linters. Each case gives args and what must come out; "exit" other than 0 makes it a
+        negative case. "file" names something the tool must write to /out, and it is read here, not by the tool."""
+        found = positives = false_alarms = 0
+        t = time.monotonic()
+        for case in cases:
+            want = case.get("exit", 0)
+            with tempfile.TemporaryDirectory() as out:
+                r = sandbox([*argv, *case["args"]], cap=cap, src=corpus, out=self._writable(pathlib.Path(out)))
+                got = r.stdout
+                if "file" in case:
+                    made = pathlib.Path(out) / pathlib.Path(case["file"]).name
+                    # A link planted by the tool would be followed on this machine.
+                    got = made.read_bytes()[:MAX_OUTPUT].decode("utf-8", "replace") if made.is_file() and not made.is_symlink() else ""
+            ok = r.returncode == want and case.get("contains", "") in got
+            positives += want == 0
+            found += ok and want == 0
+            false_alarms += not ok and want != 0
+        if not positives or positives == len(cases):
+            raise Denied("cases need at least one that must work and one that must be refused")
+        return {"found": found, "defects": positives, "false_alarms": false_alarms,
+                "ms_per_file": round((time.monotonic() - t) * 1000 / len(cases))}
 
     def adopt(self, need):
         """Run the whole loop. Returns a report; activates at most one candidate."""

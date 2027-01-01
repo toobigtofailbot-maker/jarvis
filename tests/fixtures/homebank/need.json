@@ -1,0 +1,9 @@
+{
+  "corpus": "tests/fixtures/homebank",
+  "cases": [
+    {"args": ["balance", "ok.xhb"], "contains": "87.50"},
+    {"args": ["new", "/out/w.xhb", "--account", "Bank", "--initial", "49.75"], "file": "w.xhb", "contains": "initial=\"49.75\""},
+    {"args": ["balance", "hostile.xhb"], "exit": 1},
+    {"args": ["add", "ok.xhb", "--account", "Bank", "--amount", "abc"], "exit": 1}
+  ]
+}

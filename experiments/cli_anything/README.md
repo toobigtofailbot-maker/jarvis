@@ -51,15 +51,50 @@ Security, by route: an API call does only what the API allows. A harness or gene
 ## Rule for any CLI, adopted or generated
 Accept it only after a check that reads the real artifact with something other than the CLI (here, the exported CSV), plus a no-network run. The tool's own success message and its own tests are not evidence.
 
-## Other ecosystems, short list
-1. Playwright CLI: tried above. Cheaper than Playwright MCP here, far dearer than a script. Not adopted.
-2. Vendors' own CLIs with agent skills (the catalogue lists several, installed by npm): prefer these over generated harnesses. Not tried.
-3. The official MCP registry as a second discovery source. Not tried.
+## A new command line, built with the method
+`homebank_cli.py` is for [HomeBank](http://homebank.free.fr/) 5.7.4 (personal finance, desktop only; its own command line opens files and has no data commands, and it has no API or MCP server that we know of). HARNESS.md was followed by hand: the `/cli-anything` generator is a Claude Code plugin command and was not installed. Its packaging, REPL, SKILL.md and publishing phases were skipped, and because HomeBank has no headless mode the tool edits the file itself, which the method advises against. Commands: `new`, `add`, `balance`.
+
+The independent check is HomeBank opening the file on a virtual screen. Its "Today" balance, $110.25, matched the tool, including with a void and a reminder transaction added by hand.
+
+| Defect | Found by | The tool's own tests |
+|---|---|---|
+| HomeBank refused the file: single-quoted XML declaration | the real application | passed |
+| HomeBank refused the file: format version newer than its own | the real application | passed |
+| Every rewrite made the file readable by its owner only | the sandbox run as another user | passed |
+
+Negative tests: bad amounts and dates, control characters, unknown account, no overwrite on `new`, entity and foreign files refused, data the app added kept. In the sandbox (no network, read-only, other user) it passes `tests/fixtures/homebank/need.json`, 2 of 2 working cases and both refusals.
+
+Effort: about 10 minutes, about 2,000 tokens of code and tests and five screenshots (about 6,800 tokens), all estimates. The session's real token use is not visible. A small file format with the application at hand is cheap; one without a way to check it in the real application should not be built. Build one when a task recurs, no API, library or CLI exists, and a program other than the new tool can read its output.
+
+## Other ecosystems
+1. Official MCP registry (`registry.modelcontextprotocol.io`): **tried**, and now searched by `capability hub`. It gives versions and package types, and one word matches names only.
+2. Vendors' own CLIs with agent skills (npm; several are in CLI-Hub's public catalogue). Prefer these over generated harnesses. Playwright CLI was the one tried, above.
+3. Agent Skills collections on GitHub. Text that steers a model, so each needs reading before use. Not tried.
+
+`mcp-server-spreadsheet` 0.3.3 (MIT), found in the registry, did the spreadsheet task with no network and an empty environment (`mcp_sheet.py`, LibreOffice reading the result):
+
+| Method | Correct | Calls | Fixed | Task | Seconds |
+|---|---|---|---|---|---|
+| mcp-server-spreadsheet | 3/3 | 2 | 6321 (25 tools) | 58 | 0.7 |
+
+Admission would refuse it: it has dependencies, and one of them (`odfpy`) ships only as source. Not activated.
+
+## From a catalogue hit to an active tool
+| Step | May JARVIS do it alone? | What stops it today |
+|---|---|---|
+| 1. Find: `capability hub <words>` | yes | nothing |
+| 2. Write the need: licences, grants, cases, candidates | drafts it; the cases are the acceptance | a person or an independent checker must agree the cases before they count. Hub hits are not fed in automatically |
+| 3. Screen licence, age, size, digest, grants | yes, deterministic | only a PyPI wheel with no dependencies. No npm, no pinned git, no `oci` or `mcpb` |
+| 4. Install in the sandbox | yes | same limit; no desktop applications in the image |
+| 5. Test against a baseline | yes. **Added here:** `cases`, including files the tool writes, read outside it | was linter-only before. No multi-step or MCP cases |
+| 6. Activate, lock, revoke | yes (`adopt`) | `config/capabilities.lock.json` is a reviewed file, so the change still goes through a pull request |
+
+The next missing check is a dependency set locked by digest and screened package by package. It widens what may run, so it is its own reviewed change, not part of this one.
 
 ## Not done
-- No harness can be activated: admission accepts only a dependency-free PyPI wheel in the sandbox image. A git subdirectory with dependencies and a desktop application needs a pinned-commit install path and a per-application image, which should wait for a harness that beats a library.
-- No new CLI was generated.
+- Nothing was activated and no harness path for git or desktop applications was built.
+- The sandbox runs here used a stand-in image (the pinned Python base without `git`, whose install this network blocks).
 - Nothing was run on Windows, under Codex or under Hermes.
 
 ## Rerun
-`python3 office.py <venv>/bin/cli-anything-libreoffice` and `python3 web.py <dir with node_modules>` (`npm i --ignore-scripts @playwright/cli@0.1.27 @playwright/mcp@0.0.88`). Both need the tools named in their first lines; `web.py` uses `/opt/pw-browsers/chromium` and turns the browser sandbox off for its own loopback page.
+`python3 office.py <venv>/bin/cli-anything-libreoffice`, `python3 mcp_sheet.py <venv>/bin/mcp-server-spreadsheet` (no network, see its first lines) and `python3 web.py <dir with node_modules>` (`npm i --ignore-scripts @playwright/cli@0.1.27 @playwright/mcp@0.0.88`). Both need the tools named in their first lines; `web.py` uses `/opt/pw-browsers/chromium` and turns the browser sandbox off for its own loopback page.

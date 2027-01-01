@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<homebank v="1.4" d="050704">
+  <properties title="Bank" curr="1" />
+  <cur key="1" iso="USD" name="US Dollar" symb="$" syprf="1" dchar="." gchar="," frac="2" rate="0" mdate="0" />
+  <account key="1" pos="1" type="1" curr="1" name="Bank" initial="100" />
+  <ope date="739980" amount="-12.50" account="1" wording="Lunch" />
+</homebank>
