@@ -45,6 +45,21 @@ class Routing(unittest.TestCase):
         self.assertEqual(route.unknown({"a", "new"}, {"capabilities": [{"name": "a"}]}), ["new"])
 
 
+class Context7(unittest.TestCase):
+    def test_every_name_it_is_called_by_counts(self):
+        for name in ("context7__query-docs", "Context7__query-docs", "plugin_Context7_Context7__query-docs"):
+            self.assertTrue(route.CONTEXT7.fullmatch(name), name)
+        self.assertIsNone(route.CONTEXT7.fullmatch("other__query-docs"))
+
+    def test_required_for_changed_apis_and_only_suggested_otherwise(self):
+        table = route.load(route.MAP)
+        for text, required in (("upgrade the SDK", True), ("port it to pydantic version 2", True),
+                               ("fix the unexpected keyword argument in the API call", True), ("use the sqlite API", False),
+                               ("add a React component", False)):
+            r = route.route(text, table, set(), "claude")
+            self.assertEqual(("context7" in r["use"], "context7" in r["required"]), (True, required), text)
+
+
 class Gate(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -385,7 +400,7 @@ class Receipt(unittest.TestCase):
             ("Skill", {"skill": "repair-root-cause"})))
         self.assertEqual((got["missing"], got["unavailable"], got["outcome"]),
                          ([], ["verification-before-completion"], "met"))
-        lib = route.receipt("use the sqlite API", self.TABLE, self.events(("mcp__Context7__query-docs", {})))
+        lib = route.receipt("upgrade the sqlite API", self.TABLE, self.events(("mcp__Context7__query-docs", {})))
         self.assertIn("context7", lib["opened"])
         self.assertEqual(route.receipt("x", self.TABLE, [])["outcome"], "unverifiable")
 

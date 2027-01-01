@@ -37,7 +37,7 @@ ASIDE = re.compile(r"(?:please,? |(?P<ask>can you |could you ))?(?:"
                    rf"|(?:skip|(?:do not|don't) (?:open|load|use)) (?P<names>{SKILL}(?:(?:, and |, | and ){SKILL})*))"
                    r"(?:,? please| for this(?: one| task| change)?| this time)*(?(ask)[.!?]?|[.!]?)", re.I)
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
-CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs", re.I)
+CONTEXT7 = re.compile(r"(?:(?:plugin_context7_)?context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs", re.I)
 HOME = pathlib.Path.home()
 SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
               ROOT / ".claude/skills", ROOT / ".agents/skills")
