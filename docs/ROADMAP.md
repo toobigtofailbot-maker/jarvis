@@ -9,7 +9,7 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | M4 engineering/self-build pilot | matched objective trials, autonomous planning and self-development routine | B13–15, B18, B19, B25 | objective accepted independently, quotas measured, fewer owner interventions |
 | M5 isolated VPS operation | dedicated instance, backup & restore, metrics, safe connectors | B04, B09, B10, B12, B22, B26 | 24h realistic soak, real recovery, per-project identity, provider failure |
 | M6 production scoped projects | one personal research project, then content/business/trading oversight only inside separate authorized scope | all relevant live gates | operational acceptance and ongoing monitor |
-## Status, 2026-12-31
+## Status, 2027-01-01
 | Milestone | Status | Left |
 |---|---|---|
 | M0 foundation | completed and verified | |
