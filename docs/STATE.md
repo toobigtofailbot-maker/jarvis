@@ -2,29 +2,39 @@
 Updated 2026-12-31. Git and Hermes win over this file when they disagree.
 
 ## Now
-- JARVIS-001 is merged. JARVIS-002 is in progress on `claude/project-thread-946qes`, pull request 2.
-- The harness for it (skill registry and receipts, checker probes, evidence export) was reviewed and approved at `491ce1a`. All real objectives of JARVIS-002 run from exactly that commit.
-- Objective `health-watchdog` (`t_8109083b`): planned as two dependent steps. The first is accepted at `49c6780`. The second waits for its third review at `b6e8a45`, which exists only on the workstation. Paused because the day's 14 worker jobs are used.
-- Evidence so far is on branch `claude/jarvis-002-pilots`.
+- JARVIS-001 is merged. JARVIS-002 is pull request 2, built on the workstation and waiting for the authorised reviewer, who squash merges it.
+- Three objectives ran with real workers at the reviewed harness `f09c222`, the first part of one at `491ce1a`. Two are accepted and their code is in this branch. One is not. Results, limits and open points: [report](../evidence/jarvis-002/REPORT.md).
+
+| Objective | Task | Result |
+|---|---|---|
+| Show why an objective is stuck | `t_6216d42c` | accepted at `0bc050f`: `jarvis/diagnostics.py`, `jarvis/diagnose.py` |
+| Preview corrections to lessons | `t_d0063d8c` | accepted at `ae98782`: `jarvis/reconcile.py`, `jarvis/reconcile_preview.py` |
+| Watch the runtime's health | `t_8109083b` | not accepted; last head `bb335bb`, only on the workstation |
+| The same with one worker | `t_37e647e5` | not accepted; last head `92e07ec`, only on the workstation |
+
 - Nothing is deployed. No server was bought.
 
 ## Next
-1. Set the worker cap for the day, then run the same runner command again on the workstation. It continues at the open review.
-2. Run the single-worker comparison, `diagnostics` (with one deliberate runner kill) and `knowledge` from `objectives/jarvis-002/`.
-3. Merge the accepted work, run the hidden tests, review independently, finish the ledger and return the package.
+1. Independent reviewer: assess and squash merge pull request 2, then pull request 4 after its rebuild.
+2. JARVIS-003 is direction only ([ROADMAP](ROADMAP.md)). It should first take the proposals at the end of [MIRROR](MIRROR.md).
+
+## To continue on the workstation
+1. After a computer restart: `docker start jarvis-gateway-1 jarvis-worker-a-1 jarvis-worker-b-1 jarvis-verifier-a-1`.
+2. A new objective: submit it, then run `python -m jarvis.runner` as in [OPERATIONS](OPERATIONS.md). The running gateway is the image from before this branch: until it is rebuilt, the operator sets a budget row whose period is the objective's id.
+3. Only one runner per state folder. It refuses a second one.
 
 ## Waiting for the owner
 | Need | Opens |
 |---|---|
-| Worker cap above 14 for the day | The remaining objectives |
-| Paid GitHub plan, or a public repository | Branch protection; until then nothing technical stops a direct push to `main` |
-| Dedicated server (not the trading server) | Per-project isolation of real workers, soak, recovery drill |
-| `claude auth login` plus a separate OS user or container for it | Claude Code as a second worker, and a checker from another provider |
+| Nothing today | |
+| Later: a dedicated server, when the conditions in [ROADMAP](ROADMAP.md) hold | Separate OS users per project, soak, recovery drill, outside monitor |
+| Later: `claude auth login` with a separate OS user or container | Claude Code as a second worker and a checker from another provider |
 
 ## Recovery points
 | Point | Where |
 |---|---|
 | Foundation as received | `5de737b`, first commit on `main` |
 | JARVIS-001 as merged | `7bbc5c7` |
-| Harness used by the JARVIS-002 objectives | `491ce1a` |
-| Runtime state | `.state/backups/`, made with `stack.py backup`; one was made before JARVIS-002 |
+| `main` before JARVIS-002 | `ab8e364` |
+| Harness used by the objectives | `491ce1a`, then `f09c222` |
+| Runtime state | `.state/backups/`, made with `stack.py backup` |
