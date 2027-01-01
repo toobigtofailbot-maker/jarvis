@@ -270,5 +270,57 @@ class Committed(unittest.TestCase):
         self.assertEqual(assessed - known, set())
 
 
+class Where(unittest.TestCase):
+    RULES = route.load(route.MAP)["where"]
+    PRIVATE = ("classify the saved Instagram collection", "index the files in my iCloud folder",
+               "summarise the private memory records", "draft a summary of personal data in the export",
+               "rewrite the note for someone@example.com", "review the chat transcripts")
+
+    def places(self, text, **kw):
+        r = route.where(text, self.RULES, **kw)
+        return [r["place"], *r["fallback"]]
+
+    def test_a_private_task_never_leaves_the_workstation(self):
+        for text in self.PRIVATE:
+            for kw in ({}, {"shareable": True}, {"without": ("codex",)}):
+                self.assertEqual(self.places(text, **kw), ["local"], (text, kw))
+            self.assertEqual(self.places(text, without=("local",)), ["wait"], text)
+        self.assertEqual(self.places("summarise these notes", data="private", shareable=True), ["local"])
+
+    def test_declaring_code_lifts_only_the_words_and_never_reaches_a_free_model(self):
+        self.assertEqual(self.places("build the Instagram import parser", data="code")[0], "cloud")
+        self.assertNotIn("freellmapi", self.places("draft the Instagram parser docs", data="code", shareable=True))
+        self.assertEqual(self.places("mail someone@example.com the parser", data="code"), ["local"])
+
+    def test_capability_and_judgement_come_before_cost(self):
+        self.assertEqual(self.places("run the Docker isolation suite"), ["local", "codex"])
+        self.assertEqual(self.places("start a Claude worker on this"), ["wait"])
+        self.assertEqual(self.places("draft the README wording"), ["cloud", "local", "codex"])      # not declared shareable
+        self.assertEqual(self.places("draft the README wording", shareable=True), ["freellmapi", "cloud", "local"])
+        self.assertNotIn("freellmapi", self.places("draft a security review", shareable=True))
+        self.assertEqual(self.places("fix the parser", without=("cloud",)), ["local", "codex"])
+        self.assertEqual(self.places("fix the parser", without=("local",)), ["cloud"])
+
+    def test_a_mistyped_option_is_refused_and_not_read_as_the_task(self):
+        for extra in (["--dta", "private"], ["--data", "privat"], ["--without", "clod"]):
+            r = subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--where", "fix it", *extra],
+                               capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout), (2, ""), extra)
+
+
+class Receipt(unittest.TestCase):
+    def test_only_calls_in_the_cloud_sessions_events_count(self):
+        call = lambda name, args: {"assistant": {"internal_anthropic_catchall": {"message": {"content": [
+            {"type": "tool_use", "name": name, "input": args}]}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp, "page.json")
+            page.write_text(json.dumps({"ccr": {"data": [
+                call("Skill", {"skill": "ponytail"}), call("mcp__Context7__query-docs", {}),
+                {"assistant": {"message": {"content": [{"type": "text", "text": "I used objective-delivery"}]}}}]}}))
+            got = route.receipt(["ponytail", "context7", "objective-delivery"], route.session_events([page]),
+                                {"ponytail", "objective-delivery"})
+        self.assertEqual((got["missing"], got["outcome"]), (["objective-delivery"], "unmet"))
+        self.assertEqual(route.receipt([], [], set())["outcome"], "unverifiable")
+
 if __name__ == "__main__":
     unittest.main()

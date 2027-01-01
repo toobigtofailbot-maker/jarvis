@@ -145,5 +145,55 @@
  "equivalents": {
   "systematic-debugging": "repair-root-cause",
   "post-patch-validation": "repair-root-cause"
+ },
+ "where": {
+  "private": "instagram|icloud|\\bprivate\\b[^.\\n]{0,30}\\b(data|memor|collection|media|file|message|note|export)|\\bpersonal (data|information|details)|\\bmemory (data|records?|contents?|export|database|notes)|\\b(his|her|their|my|karl'?s|owner'?s) (\\w+ )?(memor|collection|export|message|photo|video)|\\b(chat|session) (logs?|transcripts?)|account email",
+  "disabled": "\\bclaude (runtime )?workers?\\b",
+  "workstation": "\\bdocker\\b|\\bhermes\\b|\\b(live|native) (runtime|test|run)\\b|\\bcodex workers?\\b|\\bworkstation\\b|\\blocal (file|folder|checkout)s?\\b",
+  "draft": "\\b(draft|summari[sz]e|rewrite|rephrase|boilerplate|proofread)",
+  "judgement": "\\b(review|verdict|accept|secur|authori[sz]|approv)",
+  "kinds": {
+   "private": {
+    "places": [
+     "local"
+    ],
+    "why": "Private data stays on the workstation. There is no fallback to the cloud, Codex or a free model."
+   },
+   "disabled": {
+    "places": [],
+    "why": "Claude runtime workers are disabled until the account email exposure is resolved."
+   },
+   "workstation": {
+    "places": [
+     "local",
+     "codex"
+    ],
+    "why": "It needs Docker, Hermes, Codex workers or local files, which are on the workstation."
+   },
+   "draft": {
+    "places": [
+     "freellmapi",
+     "cloud",
+     "local"
+    ],
+    "why": "A rough draft of shareable text is cheap to check. Send it with jarvis.delegate, whose screen and admission still apply."
+   },
+   "review": {
+    "places": [
+     "cloud",
+     "codex",
+     "local"
+    ],
+    "why": "A fresh session judges the exact head. It is never the session that made the change."
+   },
+   "build": {
+    "places": [
+     "cloud",
+     "local",
+     "codex"
+    ],
+    "why": "Nothing ties it to the workstation. A cloud session uses promotional credit while there is some, then plan limits; never turn on paid extra usage."
+   }
+  }
  }
 }

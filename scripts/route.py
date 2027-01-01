@@ -1,6 +1,11 @@
 """Pick the skills a development task needs, say what really ran, and notice new ones.
 
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+python scripts/route.py --where "task text" [--data private|code] [--shareable] [--without cloud,local,codex,freellmapi]
+                                          where to run it, why, and what to fall back to. It starts nothing.
+python scripts/route.py --receipt "task text" --events FILE...
+                                          a cloud session runs no hooks: check saved list_events pages of it for the
+                                          skills its route requires. Exits 1 unless all were opened.
 python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
 python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
 python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt, and asks a
@@ -12,7 +17,7 @@ python scripts/route.py --stop             Stop hook: a session that changed fil
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
 A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
-import concurrent.futures, datetime, itertools, json, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, datetime, itertools, json, os, pathlib, re, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
@@ -32,7 +37,7 @@ ASIDE = re.compile(r"(?:(?:please|can you|could you),? )?(?:"
                    rf"|(?:skip|(?:do not|don't) (?:open|load|use)) (?P<names>{SKILL}(?:(?:, and |, | and ){SKILL})*))"
                    r"(?:,? please| for this(?: one| task| change)?| this time)*[.!?]?", re.I)
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
-CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
+CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs", re.I)
 HOME = pathlib.Path.home()
 SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
               ROOT / ".claude/skills", ROOT / ".agents/skills")
@@ -114,6 +119,56 @@ def brief(r, table):
     if r["required"]:
         lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each; a skip line does not replace one.")
     return "\n".join(lines + ["Read only what you need. Before finishing, say which you actually used."])
+
+
+def where(text, rules, data=None, shareable=False, without=()):
+    """The first place that may run a task, then what to fall back to. Privacy and capability come before cost.
+
+    A fallback is only ever a later entry of the same list, so what is kept off a place stays off it. `data` and
+    `shareable` are the caller's word about the task's data; the word patterns are a backstop, not proof.
+    """
+    sys.path.insert(0, str(ROOT))
+    from jarvis.delegate import SENSITIVE       # the same screen that guards what is sent to a free model
+    marked = bool(re.search(rules["private"], text, re.I))
+    private = data == "private" or (marked and data != "code") or any(p.search(text) for _, p in SENSITIVE)
+    if private:
+        kind = "private"
+    elif re.search(rules["disabled"], text, re.I):
+        kind = "disabled"
+    elif re.search(rules["workstation"], text, re.I):
+        kind = "workstation"
+    elif shareable and not marked and re.search(rules["draft"], text, re.I) and not re.search(rules["judgement"], text, re.I):
+        kind = "draft"
+    else:
+        kind = "review" if re.search(rules["judgement"], text, re.I) else "build"
+    off = set(without)
+    if "local" in off:                          # the workstation is away, and with it everything that runs there
+        off |= {"codex", "freellmapi"}
+    places = [p for p in rules["kinds"][kind]["places"] if p not in off]
+    return {"kind": kind, "place": places[0] if places else "wait", "fallback": places[1:], "why": rules["kinds"][kind]["why"]}
+
+
+def session_events(paths):
+    """The calls in saved `list_events` pages of a cloud session, shaped like local log lines."""
+    for path in paths:
+        page = load(path)
+        for e in (page.get("ccr") or page)["data"]:
+            body = e.get("assistant")
+            if isinstance(body, dict):
+                body = body.get("internal_anthropic_catchall", body)
+                yield {"type": "assistant", "message": body.get("message")}
+
+
+def receipt(required, events, known):
+    """Which required skills a session opened, from its own events. Declared use is not counted."""
+    events = list(events)
+    found = observed(events, known)
+    opened = {name for kind, name, _ in found if kind == "skill"}
+    if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
+        opened.add("context7")
+    missing = [n for n in required if n not in opened]
+    return {"required": required, "opened": sorted(opened), "missing": missing,
+            "outcome": "unverifiable" if not events else "unmet" if missing else "met"}
 
 
 def unknown(have, manifest):
@@ -416,7 +471,27 @@ def gate(payload, known, folder=STATE):
 
 def main(argv):
     table, manifest = load(MAP), load(MANIFEST)
-    if "--usage" in argv:
+    if argv[:1] in (["--where"], ["--receipt"]):
+        # Its own strict parser: a mistyped option must be refused, never read as part of the task.
+        a = argparse.ArgumentParser(prog="route.py " + argv[0], allow_abbrev=False)
+        a.add_argument("task")
+        if argv[0] == "--receipt":
+            a.add_argument("--events", nargs="+", required=True)
+            a = a.parse_args(argv[1:])
+            required = route(a.task, table, installed("claude"), "claude")["required"]
+            result = receipt(required, session_events(a.events), installed() | {c["name"] for c in manifest["capabilities"]})
+            print(json.dumps(result))
+            sys.exit(0 if result["outcome"] == "met" else 1)
+        a.add_argument("--data", choices=["private", "code"],
+                       help="private: never leaves the workstation; code: only source and made-up test data")
+        a.add_argument("--shareable", action="store_true", help="the text may go to a free model, as for jarvis.delegate")
+        a.add_argument("--without", default="", help="places that are not available now, comma separated")
+        names = a.parse_args(argv[1:])
+        off = [x for x in names.without.split(",") if x]
+        if set(off) - {"cloud", "local", "codex", "freellmapi"}:
+            a.error("--without takes cloud, local, codex, freellmapi")
+        print(json.dumps(where(names.task, table["where"], names.data, names.shareable, off)))
+    elif "--usage" in argv:
         print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
     elif "--discover" in argv:
         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
