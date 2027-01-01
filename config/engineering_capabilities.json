@@ -2299,6 +2299,1678 @@
    "skip_when": "always"
   },
   {
+   "name": "artifact-template-analytics-dashboard",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9477bfb6dc5b81f2ccaa00a8d4395faba5f236fcd10f3c385b89c6b4c747858c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: analytics dashboard",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-business-review",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "5a4378af0c735a16a468bfb8950f42f0af648654a0ef662ea76c8b97eb60ee7f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: business review",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-design-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e474114d1e7821907e55539a022bba00a596c2c9231808c94eb73e4725ff3afe"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: design report",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-experiment-analysis",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f647b9e7aab429f37b8ba95e84444ced5c0d193900f81b21215c9d6244cc98e0"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: experiment analysis",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-financial-budget",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "545a7d7d84eb510712bc439db48750a6bb8a6c3cb28bde706b3968642778a762"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: financial budget",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-investment-committee-memo",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ebb21a03a23a577e908db548a18cad9a63a70df52956c0edd731af5835adbcd3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: investment committee memo",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-legal-memorandum",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "8e158b9448378d0b0da56ecaa60ee18b90571dc3d39c5096f46303d2a37cf6e8"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: legal memorandum",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-market-trends-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "04b3e56c8537edfcea88d70aca2ced1ef51ea9406d1498076b439d51fcaf1810"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: market trends report",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-minimal-letterhead",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "dc7b9f9f180c7777dca5241dcebb39d5522fd3da3d1a60f59cc4dc4ab23f1c76"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: minimal letterhead",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-operating-calendar",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b404955d1b131698ce1ef2c6b9880f37c23be9e7eb5a161fbad7186cdb66e221"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: operating calendar",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-operating-review",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c97b2e0f11c4a1d044bf74c41746adbf14f57d89404a339a6f54453078ddbd07"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: operating review",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-project-kickoff",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "7f19d9c97025790eebe9308e5c7d6abee93a9c2ced9e89950aa24e2223e1c1ad"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: project kickoff",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-project-tracker",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "cecf2937a72803a98af640a7dab545c1b4b5ac125d2d38061e789bb62b216f50"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: project tracker",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-sales-pipeline",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "fde1f21b18e2c45018c6397dfb2411f91ea084161d247f63ee6d942f8f13d093"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: sales pipeline",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-simple-dark-mode",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "73d349f6a194dd72ca4a441985827cde662361c2980447fd5ddd6d9b1eccf174"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: simple dark mode",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-simple-light-mode",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "35d29bd588309457c8eb71510fe49ce4cbd90507759fc9620eb6025a81335d10"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: simple light mode",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-strategy-memorandum",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "0ef7149d12e4a177c3f954ccd27f9ae24a6b73f08eb88e45f5a3904e208f4c59"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: strategy memorandum",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-system-design",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "5286a1309325193b1dc10c6dab6b87656dceb8b0a5c1036aecf751868bee60ef"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: system design",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-team-alignment",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "530787a4f5721e4fc3f6fad741d6fb2df56098eaf3a8d922f01d8da0c41bb564"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: team alignment",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-three-statement-forecast",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "7730b6da5ba8af7fe519c21371cb608c74523bed1b29b5a591aee5705018f7bd"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: three statement forecast",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "catalyst-calendar",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "2a4cafb2bfecae846f42a59f2a5843b69ab7e0647e724b959d3e6382844f3b17"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Dated events for listed companies",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "cloud-desktop",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b35168da253a1b76ce86cea90f314cbb99c36ac15a63d20a20700dd9787b7665"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Drive apps in a cloud browser and desktop",
+   "use_when": "Codex Cloud UI testing",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "company-tearsheet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "374a0701a3137c1451922d24f6e3eee3e5c9d87ed95cab2589830c919207d94d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "One-page issuer summary with sources",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "comps-valuation",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9a7e332479e8a74f4b54e8c15941f806cbeb2f67b7dd266db8184285e7a9dc26"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Peer multiple valuation",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "computer-use",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-bundled/computer-use",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d8c8b9aa354d69a7c5958d4fb352154f80e6543a36246558ff0810e45f047b4f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Control Windows applications",
+   "use_when": "the owner asks to operate an app",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "create-pet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f5fe4f1ab001610035f3d5f183b47466f3e1ff70013ab1ece408f6a828f29971"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Make a pet",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "create-statusline",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "18b32e127ce44ff652eacf7da013854ff4be37e77f8f0f8e1601208d15004e46"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Build a Codex status line",
+   "use_when": "the owner wants one",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "dcf-model-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4d9c2234e96b1a2bcf620339a00e8068947a8cc6465c08d340ed535f364d9f96"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Discounted cash flow workbook",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "deck-report-qc",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f91f5992658ba212537ba982ba83e4aeed341b7b516c09ba87fce8fa275612c1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "First-pass check of research decks",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "documents",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/documents",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "44a710018458f71d856a7dd94b119a60f14bb06b2312234d648268d08d47e2de"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read, create and redline Word files",
+   "use_when": "the deliverable is .docx",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "earnings-deep-dive",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4a43f604b52ba63b8f0bdf37120ed3e5782db7b713faa5cb6d2ba9a2bec04f7c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Analysis after results",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "earnings-preview",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "a2a5a35abb273f38d86c2af01f54a7b329fb3f1798cb11c32ba2cbc63dd0120f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Expectations before results",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "economic-impact-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "26989bbf4bc46a36efb20718d85b8109de4831a72dcb2bf56e0b1dc96173f500"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Effect of an event or policy on companies",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "equity-model-update",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4699ed2c7d35d9ed0d0ae6ae40b25b7eaf0a1b3a0bfec0b73485fd04868d146d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Update a company model from sources",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "event-driven-analyzer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ed6e89478081d4596b9fe5254dea7aae4678c0df6ac517daa74f415448d368a7"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Paths and payoffs of dated events",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "excel-live-control",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/spreadsheets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b105d2c5cfea9c5e297b9eab26c5df914a065e5e79b05a8bab978c02dca0ab81"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Drive an open Excel workbook",
+   "use_when": "the owner asks for live editing",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "financials-normalizer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "11b49865bcf98d1f84f54e8f21e4c788f97a5882d555058fbd62ef12b33244c1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Put reported financials on one basis",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "generate-audio",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/audiogen",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e9454177ce1e12ad6e651902068e44b4340f69714f8b79800f7c0f28a446ad30"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "media",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Generate sounds and speech",
+   "use_when": "audio is wanted",
+   "skip_when": "JARVIS engineering"
+  },
+  {
+   "name": "gh-address-comments",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d44e6772540efbe268362385b1aca86560b1b42add0f55acc0848ebdfb2037db"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Work through actionable review comments",
+   "use_when": "review feedback in a Codex session",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "gh-fix-ci",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d8fa80950db1880ecc8eebabc5bf79c10d214e1b217d40cad7e7318d10130e48"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Debug failing GitHub Actions checks",
+   "use_when": "a red check with no systematic-debugging available",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "github",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "889e2769524efe947fd2afc3e6a1b8c090bbec81dac336a22a398cf2106c4301"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Triage repositories, pull requests and issues through a connector",
+   "use_when": "a Codex session without gh",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "idea-generation",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "214f73cad5d05e168413aa340a0dd19fb3a2c810985b8e31ad8b2f4fe755225f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Screen research candidates",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "imagegen",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1876e138079d6ad9f1931463769924c2b8315e20a1250ba5b4e31426a3e5f111"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Generate or edit bitmap images",
+   "use_when": "a document or UI needs a picture",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "initiating-coverage",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "fa900ef49fc5d12026ee0fcc4b19a02530131ea8eae6b543d1e720e4643d0aea"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "First full report on a company",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "iphone-ipad-apps-and-games",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9e749facc4bb0c84afba1d3487c18d6a57a7a61339d825c3e953f5cfb6230b76"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Build and try an iOS app",
+   "use_when": "an iOS app is wanted",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "long-short-pitch",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "251617c76e5225b74fb2dab0f56ae1fd111d12aa81d3bd119a3c5fe77d537b99"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Trade pitch document",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "maintain-space",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9370b3e69dcc50a2001a0b8b78e0dc11e8799bd801f61c3d9acef9b9618e3ce0"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Refresh Pages from new evidence",
+   "use_when": "the owner asks",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "manage-schedules",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9a4dc7dc16febb4ea22fcd47dd913ab792d6dbdc8ed6eb53213fdd8570b22f90"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Review schedules on a Space",
+   "use_when": "the owner asks; it must not become a second scheduler",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "match-settings-to-the-task",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "69f4157065855cb7aac808d163651745722262bd46a67d64ab67b43ab9bd38f2"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Change Codex's own settings to fit a task",
+   "use_when": "the owner asks; never unattended, it changes authority",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "meeting-prep",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e8e91fdb029dd881bf8ce5f4066a1bb9c33e0256e9ede880a801d7cc385d7dba"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Brief before an investor meeting",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "memo-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "294d22c8dccc91f3a3032f3195f79ba0fb789a2bbd9610a1d75e7380e6cc387b"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Formal investment memo",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "model-audit-tieout",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f854cbed4c99665793b6e614063185e853b43cca3ae6a143e2472f23444dd3e3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Check a financial model",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "organize-space",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c40c900941a7326141c629fbd7b9a5e8eb129db99218d4f99d9ffb63c1e3730c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Reorganise a ChatGPT Space",
+   "use_when": "the owner asks",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "page-comments",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f9f48258e95691ae97cf0d1862cdc9a3aae606cfd23750889b8a4df0d6c9d57e"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Answer comments on a Page",
+   "use_when": "a Page comment starts the task",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "pdf",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/pdf",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "bc7ad78f3ae4d818d1f11180f7d7ae1d1167d87696e6306ee17fb07b5505aa74"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read, create and check PDF files",
+   "use_when": "the deliverable or input is a PDF",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "pets",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c84f3b8df8e6714572b731c879e831def0ef464b28ca00617c76ee3003a73585"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Manage animated pets",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "plan",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-bundled/plan",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e3170bd531254e88555cc8d0574e3d755f478d25cbf8c4b300a5cead1da1cea5"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "planning",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Ask focused questions and write a plan",
+   "use_when": "the owner asks Codex to plan",
+   "skip_when": "JARVIS: plan-dependent-steps and Spec-Kit cover it"
+  },
+  {
+   "name": "plugin-management",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/plugin-management",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "df9f64494890eace9ec0a8b566001900588a4a87297a0dc33336d1b7e83cf0a1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "plugins",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Use the plugin management tools",
+   "use_when": "the owner manages Codex plugins",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "portfolio-risk-management",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c199cf0c966b2c4186c90cc9a04c1c6e150884f562bd1a3bb53495f73e94b18d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Position sizes and hedges",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "presentations",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/presentations",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "bf574f4b393113af3b240443a23a9a4dae5cbd8148bb1dddc2553aaeba18b036"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Create and edit slide decks",
+   "use_when": "a deck is asked for",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "public-equity-investing",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "280193339ff4af54686aa2e30cde546dd0b68a4e865711e05de7ca3ec7c16e2a"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Router for the equity research set",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "runtime",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "3bb20f8c04d2571e5b40eb5866f88737b3d4433ccf6d12acf990a2d2096b495b"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Codex Cloud settings and troubleshooting",
+   "use_when": "Codex Cloud misbehaves",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "scenario-sensitivity-generator",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "3ea8b4f0cd56d28ed27edeed201906f99f5ab89a981ad79a351b264426c8670f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Scenarios and sensitivities",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "sites",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/sites",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1ba4c666a1fdc067e8a1d04a80788d827936e7178a80b64f9e1e789ed59e0903"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "sites",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Build and publish a website",
+   "use_when": "the owner asks for a site; publishing needs approval",
+   "skip_when": "JARVIS has no website"
+  },
+  {
+   "name": "sites-remix",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/sites",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "65685e498da9a6d1e1797517dfcdcfa16345232988381288ee452a4111997205"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "sites",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Copy a built site into a new one",
+   "use_when": "a Sites project exists",
+   "skip_when": "JARVIS has no website"
+  },
+  {
+   "name": "skill-installer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ef0de37bd206330e9dac676f7ee4cc5985961925207968e157a23f949659660f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Install Codex skills from a list or repository",
+   "use_when": "only after ADOPT LOOP admission",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "spreadsheets",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/spreadsheets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e7ee78d56fe27ed71e94f0b818f28d7fa5a7cae7ccfb4aeb900f0d7fbf19e4bf"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Create and analyse workbooks",
+   "use_when": "a spreadsheet is the input or output",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "template-creator",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/template-creator",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "0b8521fea41be7da687d49a5abd067f6e5f44cf2eaeb9903dcaf7b34ee819bf6"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Turn a file into a reusable template skill",
+   "use_when": "a repeated document format",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "thesis-tracker",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "aa2335761bc60519b4aa41b3ebb94c7b29f83cc31437ec442619fa2461fc9c07"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Track an investment thesis",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "three-statement-model-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "6438a85c992075b82f2898e6fde22b8442901314e9751d65d5065cedab68b580"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Linked financial statement model",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "update-pet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1e1ba043dc02ef77607ded35ed0db943ee465a75cf2f45f0973c4e326a8299f3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Fix a pet",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "user-context",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f8f127c68d80691c65eaec3bf22810ee01af910f9e5f294b696176bf4ff8a040"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Stores the user's preferences for these workflows",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "video-understanding",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/video-tool",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "efcc3025ec3ad62832151763e7f42195b0808dc3db50a1280b939c6fa265fdaf"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "media",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Analyse a video",
+   "use_when": "a video is the input",
+   "skip_when": "JARVIS engineering"
+  },
+  {
+   "name": "visualize",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/visualize",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9faaceff4504b238cf9d2b8abe70f6a6505c14ec00d9e080e0fb8b0e7765faed"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "visual",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Make charts and small interactive views",
+   "use_when": "numbers are hard to read as text",
+   "skip_when": "when a table or sentence is enough"
+  },
+  {
+   "name": "write-page",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "05ec649af802a12dc5579f88c21a675ba8e5c9deb4dda4bec55b27b27ce0387e"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Create or edit ChatGPT Pages",
+   "use_when": "the owner uses Pages",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "yeet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "636240d0a8190d529d90ff551b5c15a4440e7c0dfa7018b7d1481ae18ceeace9"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Commit, push and open a pull request in one go",
+   "use_when": "only when the owner asks for exactly that; it skips independent review",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
    "name": "context7",
    "group": "routing",
    "status": "configured",

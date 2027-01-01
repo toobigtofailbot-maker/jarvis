@@ -3,16 +3,23 @@
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
 python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
 python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
-python scripts/route.py --hook             Claude Code UserPromptSubmit hook: reads the prompt from stdin
+python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+                                          or say "skipped <name>: <why>". It is sent back twice, then recorded as unmet.
 
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
-A route is advice and a log line is evidence of use. Neither grants any permission.
+A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
 import datetime, itertools, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
 MANIFEST = ROOT / "config/engineering_capabilities.json"
+STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
+EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
+BLOCKS = 2
+# Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
+CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
 HOME = pathlib.Path.home()
 SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
               ROOT / ".claude/skills", ROOT / ".agents/skills")
@@ -32,13 +39,19 @@ def installed(host=None):
     skip = {"claude": ".codex", "codex": ".claude"}.get(host)
     dirs = [d for d in SKILL_DIRS if not (skip and d.parent.name in (skip, ".agents" if host == "claude" else skip))]
     names = {p.parent.name for d in dirs for p in d.glob("*/SKILL.md")}
-    # Plugins and Codex's own system skills sit deeper.
-    for h, folder in (("claude", ".claude/plugins/cache"), ("codex", ".codex/plugins/cache"), ("codex", ".codex/skills/.system")):
-        if host in (None, h):
-            for p in (HOME / folder).rglob("SKILL.md"):     # a one-skill plugin keeps it in its version folder
-                versioned = re.fullmatch(r"[0-9][0-9.]*", p.parent.name)
-                names.add(p.parent.parent.name if versioned else p.parent.name)
+    names |= {n for n, (_, h, _) in bundled().items() if host in (None, h.split("-")[0])}
     return names
+
+
+def bundled(home=HOME):
+    """Skills that plugins and Codex itself ship, deeper than the skill folders: name -> (plugin, host, folder)."""
+    found = {}
+    for host, folder in (("claude-code", ".claude/plugins/cache"), ("codex", ".codex/plugins/cache"), ("codex", ".codex/skills/.system")):
+        for p in sorted((home / folder).rglob("SKILL.md")):
+            versioned = re.fullmatch(r"[0-9][0-9.]*", p.parent.name)      # a one-skill plugin keeps it in its version folder
+            plugin = "/".join(p.relative_to(home / folder).parts[:2]) if folder.endswith("cache") else "codex-system"
+            found[p.parent.parent.name if versioned else p.parent.name] = (plugin, host, p.parent)
+    return found
 
 
 def this_host():
@@ -49,6 +62,7 @@ def route(text, table, have, host="claude"):
     """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host."""
     stages = [s for s in table["stages"] if not s.get("match") or re.search(s["match"], text, re.I)]
     use, optional, missing = [], [], []
+    required = [n for s in stages for n in s.get("require", [])]
     built_in = table["built_in"].get(host, [])
     for stage in stages:
         for name in stage["use"]:
@@ -57,7 +71,8 @@ def route(text, table, have, host="claude"):
             (use if name in have or name in built_in else missing).append(name)
         optional += [n for n, why in stage.get("also", {}).items() if n in have and re.search(why, text, re.I)]
     return {"stages": [s["id"] for s in stages], "use": use,
-            "optional": [n for n in dict.fromkeys(optional) if n not in use], "missing": missing}
+            "optional": [n for n in dict.fromkeys(optional) if n not in use], "missing": missing,
+            "required": [n for n in dict.fromkeys(required) if n in use]}
 
 
 def brief(r, table):
@@ -67,6 +82,8 @@ def brief(r, table):
     if r["missing"]:
         lines.append("Not on this host, use the equivalent and say so: "
                      + ", ".join(f"{n} -> {table['equivalents'].get(n, 'none recorded')}" for n in r["missing"]) + ".")
+    if r["required"]:
+        lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each, or write \"skipped <name>: <why>\".")
     return "\n".join(lines + ["Read only what you need. Before finishing, say which you actually used."])
 
 
@@ -204,6 +221,61 @@ def upstream(manifest):
                        "partly" if head in names.values() else "moved"}
 
 
+def _state(session, folder):
+    return folder / (re.sub(r"[^A-Za-z0-9-]", "", str(session))[:80] or "unknown") / "state.json"
+
+
+def remember(session, result, folder=STATE):
+    """Add what this prompt's route requires to what the session already owes."""
+    path = _state(session, folder)
+    state = load(path) if path.is_file() else {"required": [], "blocks": 0}
+    state["required"] = list(dict.fromkeys(state["required"] + result["required"]))
+    state["blocks"] = 0                     # a new prompt is a new chance to finish properly
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state), encoding="utf-8")
+
+
+def skipped(message):
+    return set(re.findall(r"(?im)^[\W_]*skipped[\s`*]+([a-z0-9][a-z0-9-]*)[\s`*]*[:(]\s*\S", message or ""))
+
+
+def edited(event):
+    """Did this log line change a file through an edit tool? Codex logs a FileChange, or wraps apply_patch in `exec`."""
+    payload = event.get("payload")
+    item = payload.get("item") if isinstance(payload, dict) else None
+    if isinstance(item, dict) and item.get("type") in ("FileChange", "file_change"):
+        return True
+    return any(name in EDITS or "tools.apply_patch(" in str(args) for name, args in _calls(event))
+
+
+def gate(payload, known, folder=STATE):
+    """The Stop hook. Returns what to print: a block with its reason, or nothing."""
+    session = payload.get("session_id")
+    path = _state(session, folder)
+    if not path.is_file():
+        return {}
+    state = load(path)
+    transcript = payload.get("transcript_path")
+    events = list(_json_lines(transcript)) if transcript and pathlib.Path(transcript).is_file() else []
+    changed = any(edited(e) for e in events if isinstance(e, dict))
+    found = observed([e for e in events if isinstance(e, dict)], known)
+    opened = {name for kind, name, _ in found if kind == "skill"}
+    if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
+        opened.add("context7")
+    said = set(state.get("skipped", [])) | skipped(payload.get("last_assistant_message"))     # a reason given once stands
+    unmet = [n for n in state["required"] if n not in opened | said] if changed else []
+    block = bool(unmet) and state["blocks"] < BLOCKS
+    state["blocks"] += block
+    state.update(changed=changed, opened=sorted(opened), skipped=sorted(said), unmet=unmet,
+                 outcome="unverifiable" if not events else "sent back" if block else "unmet" if unmet else "met",
+                 transcript_read=bool(events))
+    path.write_text(json.dumps(state), encoding="utf-8")
+    if not block:
+        return {}
+    return {"decision": "block", "reason": f"Skill route not met: {', '.join(unmet)}. Open each one and apply it, "
+            "or add a line \"skipped <name>: <why>\" to your answer."}
+
+
 def main(argv):
     table, manifest = load(MAP), load(MANIFEST)
     if "--usage" in argv:
@@ -213,10 +285,16 @@ def main(argv):
         if "--upstream" in argv:
             for row in upstream(manifest):
                 print(f"{row['state']:12} {row['source']}  ({len(row['skills'])} skills)")
+    elif "--stop" in argv:
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        print(json.dumps(gate(payload, installed() | {c["name"] for c in manifest["capabilities"]})))
     elif "--hook" in argv:
-        text = (json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")).get("prompt", "")
-        have = installed("claude")
-        print(brief(route(text, table, have), table))
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        host = "codex" if "turn_id" in payload else "claude"
+        have = installed(host)
+        result = route(payload.get("prompt", ""), table, have, host)
+        remember(payload.get("session_id"), result)
+        print(brief(result, table))
         new = unknown(have, manifest)
         if new:
             print(f"{len(new)} installed skills are not assessed yet: {', '.join(new[:5])}. "

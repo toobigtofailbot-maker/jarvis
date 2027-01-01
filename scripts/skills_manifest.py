@@ -2,7 +2,10 @@
 
 Writes config/engineering_capabilities.json from files on disk, never from an inventory.
 """
-import datetime, hashlib, json, pathlib
+import datetime, hashlib, json, pathlib, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from scripts.route import bundled
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOSTS = {"claude-code": pathlib.Path.home() / ".claude/skills", "codex": pathlib.Path.home() / ".codex/skills",
@@ -145,6 +148,11 @@ def main():
     own &= set(known)
     if unassessed:
         print("project skills not assessed, not published:", unassessed)
+    for n, (plugin, host, folder) in sorted(bundled().items()):
+        if n in known and n not in wanted and n not in own:
+            rows.append({"name": n, "group": "bundled", "status": "installed", "scope": "user", "source": f"{host} bundle {plugin}",
+                         "revision": "ships with the host", "license": "unrecorded", "digests": {host: digest(folder)},
+                         "supported_runtimes": [host], "rollback": "turn the plugin off in the host; owner-managed"})
     for n in sorted(own, reverse=True):
         row = skill(n, "engineering", {"claude-code": ROOT / ".claude/skills" / n, "codex": ROOT / ".agents/skills" / n}, "project")
         if not n.startswith("ponytail"):

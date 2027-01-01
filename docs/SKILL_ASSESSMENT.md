@@ -6,7 +6,7 @@ Words used here: **installed** means the files are on the host; **opened** means
 
 ## In short
 - Context7 now has real receipts in Codex, and receipts from earlier JARVIS sessions were recovered. Claude Code gets it from `.mcp.json` after you approve the server once.
-- The JARVIS runtime already routes its own few skills and records loading (`jarvis/skills.py`). Development sessions had no routing. They now have `scripts/route.py`, driven by `config/routing.json`.
+- The JARVIS runtime already routes its own few skills and records loading (`jarvis/skills.py`). Development sessions had no routing. They now have `scripts/route.py`, driven by `config/routing.json`, with hooks that hold a session to it. Workers are not covered by the hooks.
 - Most installed skills do not appear as opened in the JARVIS logs that could be read. Many are for web design or for your trading projects and should stay out of JARVIS.
 - Only Ruff has a measured benefit (8 of 8 seeded defects against 5 for pyflakes and 1 for a syntax check). For every other capability the benefit is unknown.
 
@@ -18,12 +18,15 @@ Words used here: **installed** means the files are on the host; **opened** means
 
 **Cost and limits** ([plans page](https://context7.com/docs/plans-pricing), read 2027-01-01). A free account has 1,000 calls a month, then stops, with 20 a day after that. Without a key it works at a lower, unpublished rate. JARVIS uses it without a key: no account was created and nothing is charged. Pro is $10 a seat a month and was not bought.
 
+**Recurring use.** The router requires `context7` when the session edits files and the task says API, SDK, library, framework, upgrade, integration or dependency, or names SQLite, FTS5, Hermes, Docker, React or Next.js (the `library` stage in `config/routing.json`). Other library names are not recognised until added there. Mentions of flags, configuration or Codex only suggest it.
+
 **If it fails.** Use the official documentation and write down that Context7 was not used and why.
 
 **Receipts** (`evidence/skills/context7/`):
 
 | Question | Library id | Decision it supported |
 |---|---|---|
+| How do Codex hooks block a stop, and are they trusted? | `/openai/codex` | Codex project hooks need `/hooks` trust, so Codex enforcement waits for you |
 | What does `--strict-mcp-config` skip? | `/websites/code_claude` | JARVIS Claude workers pass this flag, so adding `.mcp.json` to the repository gives them no new server |
 | Which way does FTS5 `bm25()` rank, how are weights passed? | `/websites/sqlite_docs` | Lower is better and weights are positional. This is what the memory search in pull request 8 relies on; that code was not checked here |
 
@@ -66,19 +69,44 @@ Earlier sessions (old account, claude.ai connector) made their own queries; they
 
 **Where each applies.** Development (Claude Code and Codex) uses the table above. The runtime (Hermes workers) uses only `config/skills.json`, at most three skills per job, admitted by digest. A skill moves from development to runtime only through that registry and a test. Where a record says B for a skill that is not in it, the runtime does that job with an equivalent listed there (`equivalent_of`) or, for the Hermes audit skill and Ruff, outside skill routing. Design, web and other-project skills belong in neither for JARVIS.
 
-## How routing and discovery work
-- `python scripts/route.py "<task>"` names the bundle. `--record` keeps the choice in `runs/routing.jsonl`, without the task text.
-- `AGENTS.md` tells Claude Code and Codex sessions to run it first. That is an instruction, not an enforcement. A hook in `.claude/settings.json` was built and then left out: Claude workers run inside a checkout of this repository, so they would have run a hook script that a maker could have edited. `--hook` is there for when workers are started with hooks off, which changes `jarvis/worker.py` and needs its own review.
-- `--usage` reads this project's local Claude Code and Codex logs and lists what was opened or called. A read that failed still counts. Of other projects it reads only the first lines of each log, at most 20, to learn the folder. Compare it with the recorded route.
-- `--discover` lists installed skills the registry does not know. They are not written to the public registry until someone assesses them. It also lists plugin and built-in Codex skills, which the registry generator does not record one by one. On this computer that is about 70, mostly office, finance and page templates that Codex ships. None is assessed, and none is needed for JARVIS work so far. `--discover --upstream` asks GitHub whether pinned sources moved.
+## How routing is enforced
+- A `UserPromptSubmit` hook routes each prompt and records what the route requires (`runs/routing/<session>/state.json`).
+- A `Stop` hook checks the session log. If the session edited files and a required skill was neither opened nor answered with `skipped <name>: <why>`, the session is sent back with the list. This happens twice; the third time it may stop and the record says `unmet`.
+- Required: `objective-delivery` and `ponytail` always; `context7` for the words listed under Context7 above; `systematic-debugging` for failures; `security-review` for authority and secrets; `ponytail-review` for reviews; `verification-before-completion` when finishing.
+- Claude Code reads the hooks from `.claude/settings.json`, Codex from `.codex/hooks.json`. Codex runs project hooks only after you trust them with `/hooks`. Until then Codex has only the line in `AGENTS.md`.
+
+**What has been verified.** Unit tests, and a replay of the hook commands on one real Claude Code log and one real Codex log (`evidence/skills/hook-replay.json`). Neither host has been seen firing the hooks itself: Codex needs your `/hooks` trust, and a Claude Code session has to be started in this folder after the change.
+
+**What this does not enforce.** JARVIS workers run with hooks off, so worker runs are not covered: their skills are chosen by `jarvis/skills.py`, which records whether each was loaded and blocks nothing. A session that changes files only through shell commands is not detected as having changed them. Opened is not applied. A person can turn hooks off.
+
+**Merge order.** The pull request that turns hooks off in workers (branch `claude/worker-privacy`) merges first. Without it a Claude worker would run a hook script from its own checkout.
+
+## How discovery works
+- `--usage` reads this project's local Claude Code and Codex logs and lists what was opened or called. A read that failed still counts. Of other projects it reads only the first lines of each log, at most 20, to learn the folder.
+- `--discover` lists installed skills the registry does not know, including plugin and built-in ones. They are not written to the public registry until someone assesses them. `--discover --upstream` asks GitHub whether pinned sources moved.
 - After adding a skill: add a line to `config/skill_assessment.tsv`, run `python scripts/skills_manifest.py`, and follow `ADOPT_LOOP_2_1_R.md` before relying on it.
 
-The matching is by keywords. It can offer too much or miss a need; the session still decides and says what it skipped. Rollback: remove the line in `AGENTS.md` and the `.mcp.json` file.
+The matching is by keywords. It can offer too much or miss a need. Rollback: remove the `hooks` entry, `.codex/hooks.json` and `.mcp.json`.
+
+## The 76 bundled plugin skills
+These ship with Codex plugins and Codex itself. Each has a record in [SKILL_RECORDS.md](SKILL_RECORDS.md). None appears as opened in JARVIS, so none has a measured benefit.
+
+| Group | Decision | Why |
+|---|---|---|
+| Public equity research (23) | keep out of JARVIS | your finance work; JARVIS imports no financial authority |
+| Office templates (20) | keep out | layouts, used when you ask for one |
+| Documents (6) | keep | the way to produce Word, PDF, slide and spreadsheet files |
+| GitHub (4) | do not use in JARVIS | `gh` and the project rules cover it; `yeet` skips independent review |
+| Pages (5), pets (3), sites (2), media (2) | keep out | unrelated to engineering; schedules and publishing would add authority |
+| Desktop and cloud (4) | keep out of unattended runs | they reach the desktop or a browser |
+| Codex system (4), plugins, planning, charts | use when asked | never let an unattended run change Codex's own settings |
+
+**Measured cost.** A trivial Codex run took about 18,200 input tokens with your settings and 13,800 without your settings and rules, so roughly 4,300 tokens a session come from your personal configuration (two runs each, `evidence/skills/codex-config-overhead.json`). That covers skills, plugins and other settings together; the share of each was not isolated. Codex also warns that it shortens skill descriptions to fit its budget. Turning off the finance, template, pets and Pages plugins is the obvious thing to try, and it is your setting to change.
 
 Upstream on 2027-01-01: ICM, Addy Osmani, TokenEconomizer and OpenAI's skills are at the pinned commit. Ponytail and Superpowers are only partly: the default branch matches some of the pinned skills, and others are pinned at older commits. Caveman, Spec-Kit, SkillOpt, Anthropic, Sentry, Trail of Bits, Vercel, OpenAI Codex and Compound Engineering have moved. Nothing was updated; a move is a reason to read the change.
 
 ## Recommended next
-1. Approve the Context7 server when Claude Code asks.
+1. Approve the Context7 server when Claude Code asks, and trust the project hooks in Codex with `/hooks`.
 2. Use `ponytail-audit` and `ponytail-debt` once pull request 8 is merged.
 3. Try `property-based-testing` on the memory record parser.
 4. Run one matched comparison of Context7 against official-page search on a few real JARVIS questions, counting tokens and wrong answers. Do the same for Caveman only if output tokens matter.
@@ -86,4 +114,4 @@ Upstream on 2027-01-01: ICM, Addy Osmani, TokenEconomizer and OpenAI's skills ar
 Not recommended now: Composio, Apify, the full Superpowers pack, Compound Engineering, any paid plan.
 
 ## Not known
-Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. Claude Code was not run headless here, because the command line could not sign in from inside this session.
+Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. Claude Code was not run headless here. Your user settings point the command line at a local proxy (127.0.0.1), and without those settings it is not signed in, so no Claude Code receipt for Context7 exists from this work.

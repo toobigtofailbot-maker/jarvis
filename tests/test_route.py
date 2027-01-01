@@ -1,5 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import json, unittest
+import json, pathlib, shutil, subprocess, tempfile, unittest
 
 from scripts import route
 
@@ -43,11 +43,79 @@ class Routing(unittest.TestCase):
         self.assertEqual(route.unknown({"a", "new"}, {"capabilities": [{"name": "a"}]}), ["new"])
 
 
+class Gate(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = pathlib.Path(tmp.name)
+        route.remember("s1", {"required": ["lean", "context7"]}, self.dir)
+
+    def stop(self, calls, message=""):
+        log = self.dir / "log.jsonl"
+        log.write_text("\n".join(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": n, "input": a}]}}) for n, a in calls), encoding="utf-8")
+        return route.gate({"session_id": "s1", "transcript_path": str(log), "last_assistant_message": message},
+                          {"lean", "context7"}, self.dir)
+
+    def test_a_session_that_changed_nothing_owes_nothing(self):
+        self.assertEqual(self.stop([("Read", {"file_path": "x"})]), {})
+
+    def test_it_is_sent_back_twice_and_then_recorded_as_unmet(self):
+        edit = [("Edit", {"file_path": "x"})]
+        self.assertIn("lean, context7", self.stop(edit)["reason"])
+        self.assertEqual(self.stop(edit)["decision"], "block")
+        self.assertEqual(self.stop(edit), {})
+        self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unmet")
+
+    def test_opening_or_a_stated_skip_meets_the_route(self):
+        calls = [("Edit", {"file_path": "x"}), ("Skill", {"skill": "lean"})]
+        self.assertEqual(self.stop(calls, "Done.\n- skipped `context7`: no library involved"), {})
+        self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "met")
+        route.remember("s2", {"required": ["context7"]}, self.dir)       # prose about skipping is not a stated skip
+        self.assertEqual(route.skipped("I skipped context7"), set())
+
+    def test_codex_edits_are_seen_however_they_are_logged(self):
+        wrapped = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec",
+                                                        "input": "await tools.apply_patch(patch)"}}
+        change = {"type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "FileChange"}}}
+        looked = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": "ls"}}
+        self.assertEqual([route.edited(e) for e in (wrapped, change, looked)], [True, True, False])
+
+    def test_a_skip_given_once_stands_and_no_log_is_not_called_met(self):
+        calls = [("Edit", {}), ("Skill", {"skill": "lean"})]
+        self.assertEqual(self.stop(calls, "skipped context7: no library"), {})
+        self.assertEqual(self.stop(calls, "Anything else?"), {})
+        self.assertEqual(route.gate({"session_id": "s1", "transcript_path": None}, set(), self.dir), {})
+        self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unverifiable")
+
+    def test_another_servers_query_docs_is_not_context7(self):
+        calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__other__query-docs", {})]
+        self.assertIn("context7", self.stop(calls)["reason"])
+
+    def test_a_documentation_query_counts_as_context7(self):
+        calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__context7__query-docs", {})]
+        self.assertEqual(self.stop(calls), {})
+
+
+class Commands(unittest.TestCase):
+    def test_the_codex_hook_commands_work_from_a_folder_below_the_project(self):
+        hooks = json.loads((route.ROOT / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
+        for event in ("UserPromptSubmit", "Stop"):
+            done = subprocess.run(hooks[event][0]["hooks"][0]["command"], shell=True, cwd=route.ROOT / "tests",
+                                  input=json.dumps({"session_id": "test-command", "turn_id": "1", "prompt": "fix a bug"}),
+                                  capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("Skill route" if event == "UserPromptSubmit" else "{", done.stdout)
+        shutil.rmtree(route.STATE / "test-command", ignore_errors=True)
+
+
 class Committed(unittest.TestCase):
     def test_the_routing_map_names_only_registry_entries_and_all_are_assessed(self):
         table, manifest = route.load(route.MAP), route.load(route.MANIFEST)
         known = {c["name"] for c in manifest["capabilities"]}
         named = {n for s in table["stages"] for n in [*s["use"], *s.get("also", {})]}
+        for s in table["stages"]:
+            self.assertLessEqual(set(s.get("require", [])), set(s["use"]), s["id"])
         self.assertEqual(named - known, set())
         self.assertEqual([c["name"] for c in manifest["capabilities"] if "disposition" not in c], [])
         rows = {c["name"]: c for c in manifest["capabilities"]}

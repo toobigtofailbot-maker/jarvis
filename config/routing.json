@@ -8,7 +8,11 @@
    ],
    "also": {
     "caveman": "\\b(brief|terse|fewer tokens|less tokens)\\b"
-   }
+   },
+   "require": [
+    "objective-delivery",
+    "ponytail"
+   ]
   },
   {
    "id": "plan",
@@ -35,6 +39,16 @@
    }
   },
   {
+   "id": "library",
+   "match": "\\b(api|sdk|librar(y|ies)|framework|upgrad(e|ing)|integrat(e|ion|ing)|dependenc(y|ies)|sqlite|fts5|hermes|docker|react|next\\.js)\\b",
+   "use": [
+    "context7"
+   ],
+   "require": [
+    "context7"
+   ]
+  },
+  {
    "id": "debug",
    "match": "\\b(bug|fail|error|broken|crash|regress|repair|fix|finding)",
    "use": [
@@ -44,7 +58,10 @@
    "also": {
     "variant-analysis": "variant|elsewhere|same bug",
     "fp-check": "false positive|exploit"
-   }
+   },
+   "require": [
+    "systematic-debugging"
+   ]
   },
   {
    "id": "security",
@@ -58,7 +75,10 @@
     "semgrep": "scan|semgrep",
     "supply-chain-risk-auditor": "depend|supply",
     "insecure-defaults": "default|fail.?open"
-   }
+   },
+   "require": [
+    "security-review"
+   ]
   },
   {
    "id": "test",
@@ -79,7 +99,10 @@
    "also": {
     "differential-review": "secur|diff",
     "spec-to-code-compliance": "spec"
-   }
+   },
+   "require": [
+    "ponytail-review"
+   ]
   },
   {
    "id": "ui",
@@ -103,6 +126,9 @@
    "id": "finish",
    "match": "\\b(done|finish|complete|ship|commit|pull request|pr\\b|hand.?off)",
    "use": [
+    "verification-before-completion"
+   ],
+   "require": [
     "verification-before-completion"
    ]
   }

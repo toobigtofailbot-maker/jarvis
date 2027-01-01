@@ -97,3 +97,79 @@ apple-design plugin 1.0.0	design	none	archive	Apple-style design	that style is a
 Codex bundled plugins	codex	A	benchmark	Office files, browser and computer control	the owner asks for one	unattended or read-only runs
 Hermes bundled skills	hermes	B	benchmark	Skills shipped inside Hermes	a measured gap in JARVIS routing	workers, until admitted one by one
 Codex CLI 0.142.0 (global)	codex	none	replace	Old global command line	never	use the pinned worker CLI
+github	github	A	replace	Triage repositories, pull requests and issues through a connector	a Codex session without gh	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+gh-address-comments	github	A	replace	Work through actionable review comments	review feedback in a Codex session	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+gh-fix-ci	github	A	replace	Debug failing GitHub Actions checks	a red check with no systematic-debugging available	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+yeet	github	A	replace	Commit, push and open a pull request in one go	only when the owner asks for exactly that; it skips independent review	JARVIS: gh, the Claude GitHub tools and the project rules already do this
+skill-installer	codex-system	A	retain	Install Codex skills from a list or repository	only after ADOPT LOOP admission	unattended workers
+imagegen	codex-system	A	retain	Generate or edit bitmap images	a document or UI needs a picture	unattended workers
+create-statusline	codex-system	A	retain	Build a Codex status line	the owner wants one	unattended workers
+match-settings-to-the-task	codex-system	A	retain	Change Codex's own settings to fit a task	the owner asks; never unattended, it changes authority	unattended workers
+documents	documents	A	retain	Read, create and redline Word files	the deliverable is .docx	JARVIS code and Markdown work
+pdf	documents	A	retain	Read, create and check PDF files	the deliverable or input is a PDF	JARVIS code and Markdown work
+presentations	documents	A	retain	Create and edit slide decks	a deck is asked for	JARVIS code and Markdown work
+spreadsheets	documents	A	retain	Create and analyse workbooks	a spreadsheet is the input or output	JARVIS code and Markdown work
+excel-live-control	documents	A	retain	Drive an open Excel workbook	the owner asks for live editing	JARVIS code and Markdown work
+template-creator	documents	A	retain	Turn a file into a reusable template skill	a repeated document format	JARVIS code and Markdown work
+computer-use	desktop	none	archive	Control Windows applications	the owner asks to operate an app	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+cloud-desktop	desktop	none	archive	Drive apps in a cloud browser and desktop	Codex Cloud UI testing	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+runtime	desktop	none	archive	Codex Cloud settings and troubleshooting	Codex Cloud misbehaves	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+iphone-ipad-apps-and-games	desktop	none	archive	Build and try an iOS app	an iOS app is wanted	JARVIS; these reach the desktop or a browser, so keep them out of unattended runs
+plan	planning	A	replace	Ask focused questions and write a plan	the owner asks Codex to plan	JARVIS: plan-dependent-steps and Spec-Kit cover it
+plugin-management	plugins	A	retain	Use the plugin management tools	the owner manages Codex plugins	unattended workers
+generate-audio	media	none	archive	Generate sounds and speech	audio is wanted	JARVIS engineering
+video-understanding	media	none	archive	Analyse a video	a video is the input	JARVIS engineering
+visualize	visual	A	benchmark	Make charts and small interactive views	numbers are hard to read as text	when a table or sentence is enough
+write-page	pages	none	archive	Create or edit ChatGPT Pages	the owner uses Pages	JARVIS keeps documents in Git
+organize-space	pages	none	archive	Reorganise a ChatGPT Space	the owner asks	JARVIS keeps documents in Git
+maintain-space	pages	none	archive	Refresh Pages from new evidence	the owner asks	JARVIS keeps documents in Git
+manage-schedules	pages	none	archive	Review schedules on a Space	the owner asks; it must not become a second scheduler	JARVIS keeps documents in Git
+page-comments	pages	none	archive	Answer comments on a Page	a Page comment starts the task	JARVIS keeps documents in Git
+pets	pets	none	archive	Manage animated pets	entertainment only	all engineering
+create-pet	pets	none	archive	Make a pet	entertainment only	all engineering
+update-pet	pets	none	archive	Fix a pet	entertainment only	all engineering
+sites	sites	none	archive	Build and publish a website	the owner asks for a site; publishing needs approval	JARVIS has no website
+sites-remix	sites	none	archive	Copy a built site into a new one	a Sites project exists	JARVIS has no website
+artifact-template-business-review	office-templates	none	archive	A ready presentation layout: business review	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-market-trends-report	office-templates	none	archive	A ready presentation layout: market trends report	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-operating-review	office-templates	none	archive	A ready presentation layout: operating review	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-project-kickoff	office-templates	none	archive	A ready presentation layout: project kickoff	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-simple-dark-mode	office-templates	none	archive	A ready presentation layout: simple dark mode	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-simple-light-mode	office-templates	none	archive	A ready presentation layout: simple light mode	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-team-alignment	office-templates	none	archive	A ready presentation layout: team alignment	the owner asks for that presentation	JARVIS work; no overlap with any engineering skill
+artifact-template-analytics-dashboard	office-templates	none	archive	A ready spreadsheet layout: analytics dashboard	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-financial-budget	office-templates	none	archive	A ready spreadsheet layout: financial budget	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-operating-calendar	office-templates	none	archive	A ready spreadsheet layout: operating calendar	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-project-tracker	office-templates	none	archive	A ready spreadsheet layout: project tracker	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-sales-pipeline	office-templates	none	archive	A ready spreadsheet layout: sales pipeline	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-three-statement-forecast	office-templates	none	archive	A ready spreadsheet layout: three statement forecast	the owner asks for that spreadsheet	JARVIS work; no overlap with any engineering skill
+artifact-template-design-report	office-templates	none	archive	A ready document layout: design report	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-experiment-analysis	office-templates	none	archive	A ready document layout: experiment analysis	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-investment-committee-memo	office-templates	none	archive	A ready document layout: investment committee memo	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-legal-memorandum	office-templates	none	archive	A ready document layout: legal memorandum	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-minimal-letterhead	office-templates	none	archive	A ready document layout: minimal letterhead	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-strategy-memorandum	office-templates	none	archive	A ready document layout: strategy memorandum	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+artifact-template-system-design	office-templates	none	archive	A ready document layout: system design	the owner asks for that document	JARVIS work; no overlap with any engineering skill
+public-equity-investing	public-equity	none	archive	Router for the equity research set	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+catalyst-calendar	public-equity	none	archive	Dated events for listed companies	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+company-tearsheet	public-equity	none	archive	One-page issuer summary with sources	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+comps-valuation	public-equity	none	archive	Peer multiple valuation	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+dcf-model-builder	public-equity	none	archive	Discounted cash flow workbook	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+deck-report-qc	public-equity	none	archive	First-pass check of research decks	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+earnings-deep-dive	public-equity	none	archive	Analysis after results	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+earnings-preview	public-equity	none	archive	Expectations before results	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+economic-impact-report	public-equity	none	archive	Effect of an event or policy on companies	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+equity-model-update	public-equity	none	archive	Update a company model from sources	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+event-driven-analyzer	public-equity	none	archive	Paths and payoffs of dated events	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+financials-normalizer	public-equity	none	archive	Put reported financials on one basis	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+idea-generation	public-equity	none	archive	Screen research candidates	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+initiating-coverage	public-equity	none	archive	First full report on a company	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+long-short-pitch	public-equity	none	archive	Trade pitch document	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+meeting-prep	public-equity	none	archive	Brief before an investor meeting	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+memo-builder	public-equity	none	archive	Formal investment memo	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+model-audit-tieout	public-equity	none	archive	Check a financial model	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+portfolio-risk-management	public-equity	none	archive	Position sizes and hedges	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+scenario-sensitivity-generator	public-equity	none	archive	Scenarios and sensitivities	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+thesis-tracker	public-equity	none	archive	Track an investment thesis	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+three-statement-model-builder	public-equity	none	archive	Linked financial statement model	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
+user-context	public-equity	none	archive	Stores the user's preferences for these workflows	the owner's finance work, outside JARVIS	JARVIS: no financial authority is imported
