@@ -17,10 +17,10 @@ The OCR models come inside the `rapidocr` package.
 ## OUTDIR/evidence.json
 `media_sha256`, `untrusted_content` (always true), `duration`, `metadata`, `speech` {`language`, `language_probability`, `segments` [`start`, `end`, `text`, `avg_logprob`, `no_speech_prob`]}, `screen_text` [`t`, `last_t`, `text`, `score`], `visual` {`model`, `frame_times`, `description`}, `frames` [`t`, `file`], `truncated`, `failures` {step: reason}, `seconds` {step: n}.
 
-`null` means unknown: the step did not run or failed, and `failures` says why. An empty list means it ran and found nothing.
+`null` means unknown: the step did not run or failed, and `failures` says why. A step that stopped part way keeps what it read and also has an entry in `failures`. An empty list means it ran and found nothing.
 
 ## Handling hostile files
-- The demuxer is chosen from the first bytes, and FFmpeg gets a buffer, never a name. Playlists, URLs and anything else are refused.
+- The demuxer is chosen from the first bytes, and FFmpeg gets a buffer, never a name. Playlists, URLs, HEIC, AVIF and anything else are refused.
 - Limits: 300 MB, 600 seconds (the rest is cut and `truncated` is set), 4096x2304 pixels, 40 frames.
 - One external program, `llama-mtmd-cli`, is run with an argument list and this module's own frame names. No shell.
 - Everything read from a file, including the vision model's description of it, is data. It may contain instructions; nothing here acts on them, and the caller must not either.
@@ -66,7 +66,14 @@ A Linux runner gave error rates within 0.04 of these and was faster (turbo about
 
 **Recommendation: `large-v3-turbo` for `whisper/`.** It was the most accurate in three of four languages and needs about 40 seconds for a 90 second Reel on the runner. `small` is the lighter choice. faster-whisper stays: it installs from the lock file with no extra binary. Its English error with `small` (0.26 against whisper.cpp's 0.13) is not explained.
 
+## End to end
+On Windows Server 2025 and Ubuntu 24.04 runners, at commit `7163dd0` with a script since removed, `media.py` ran on a generated 20 second spoken clip and a silent one with faster-whisper `small` and Qwen3-VL-4B-Instruct Q4_K_M on llama.cpp b13849. No step failed. Speech took 4 to 12 seconds, screen text 3 to 14, and the description 6 to 8 minutes (345 to 499 seconds). Its account of both clips matched them, though it calls repeated frames separate. The description is by far the slowest step: leave `vlm/` out when it is not worth that.
+
+The pull request workflow runs the tests without models, so speech and description are not exercised there.
+
 ## Not proven
 - Nothing here was measured on a real Reel, on music under speech, on several speakers or on filmed screens.
+- `large-v3-turbo` was measured with faster-whisper directly, not run through `media.py`.
+- The 40 frame cap and rotated video have no test.
 - The timings are from cloud machines, not from the person's Windows computer.
 - The tools are pinned and hashed but not admitted through `jarvis.capability`, whose sandbox runs Linux containers. Models are fetched by hand and their hashes are not checked at run time.

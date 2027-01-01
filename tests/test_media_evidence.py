@@ -1,5 +1,6 @@
 """The parts of tools/discovery/media.py that need no third-party package: what is refused before any decoder runs."""
-import contextlib, importlib.util, io, json, pathlib, tempfile, unittest
+import contextlib, importlib.util, io, json, os, pathlib, tempfile, unittest
+from unittest import mock
 
 PATH = pathlib.Path(__file__).resolve().parent.parent / "tools/discovery/media.py"
 spec = importlib.util.spec_from_file_location("media_evidence", PATH)
@@ -47,6 +48,34 @@ class Refused(unittest.TestCase):
         self.assertEqual(media.sniff(b"\0\0\0\x18ftypisom\0\0\0\0"), ("av", "mov"))
         self.assertEqual(media.sniff(b"\x1aE\xdf\xa3" + b"\0" * 12), ("av", "matroska"))
         self.assertEqual(media.sniff(b"\x89PNG\r\n\x1a\n" + b"\0" * 8), ("image", None))
+
+    def test_a_file_that_cannot_be_read_is_recorded(self):
+        (self.tmp / "a.mp4").write_bytes(b"x")
+        real = pathlib.Path.open
+
+        def locked(path, *args, **kwargs):
+            if path.name == "a.mp4":
+                raise PermissionError("locked")
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(pathlib.Path, "open", locked):
+            evidence = media.extract(self.tmp / "a.mp4", self.tmp / "out", self.tmp)
+        self.assertIn("locked", evidence["failures"]["input"])
+
+    def test_photos_in_the_video_container_are_refused(self):
+        for brand in (b"heic", b"mif1", b"avif"):
+            with self.assertRaises(media.Rejected):
+                media.sniff(b"\0\0\0\x18ftyp" + brand + b"\0\0\0\0")
+
+    def test_a_program_in_the_current_directory_is_never_picked(self):
+        name = "llama-mtmd-cli.exe" if os.name == "nt" else "llama-mtmd-cli"
+        (self.tmp / name).write_bytes(b"planted")
+        (self.tmp / name).chmod(0o755)
+        before = os.getcwd()
+        os.chdir(self.tmp)
+        self.addCleanup(os.chdir, before)
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([".", ""]), "LOCALAPPDATA": ""}):
+            self.assertIsNone(media.find_llama(self.tmp / "models"))
 
     def test_wrong_arguments_do_nothing(self):
         with contextlib.redirect_stderr(io.StringIO()):

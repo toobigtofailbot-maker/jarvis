@@ -98,6 +98,34 @@ class Media(unittest.TestCase):
         code, e, _ = self.extract(path)
         self.assertEqual((code, e["frames"]), (2, []))
 
+    def test_audio_that_starts_late_keeps_its_place(self):
+        import io
+        import numpy as np, media
+        path = self.tmp / "late.mp4"
+        with av.open(str(path), "w") as out:
+            v = out.add_stream("libx264", rate=10)
+            v.codec_context.width, v.codec_context.height, v.codec_context.pix_fmt = 64, 64, "yuv420p"
+            a = out.add_stream("aac", rate=16000, layout="mono")
+            for i in range(40):
+                out.mux(v.encode(av.VideoFrame(64, 64, "yuv420p")))
+            out.mux(v.encode(None))
+            tone = (np.sin(np.arange(16000) / 5) * 20000).astype("int16")
+            frame = av.AudioFrame.from_ndarray(tone[None, :], format="s16", layout="mono")
+            frame.sample_rate, frame.pts = 16000, 32000          # two seconds in
+            out.mux(a.encode(frame))
+            out.mux(a.encode(None))
+        audio = media.decode_speech(io.BytesIO(path.read_bytes()), "mov", {})
+        first = np.argmax(np.abs(audio) > 0.1) / 16000
+        self.assertAlmostEqual(first, 2.0, delta=0.15)
+
+    def test_long_media_is_cut_and_says_so(self):
+        path = self.tmp / "long.wav"
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000)
+            w.writeframes(bytes(2 * 8000 * 601))
+        _, e, _ = self.extract(path)
+        self.assertTrue(e["truncated"])
+
     @unittest.skipUnless(MODELS and SPEECH, "no speech model and spoken file given")
     def test_speech_has_text_and_times_and_silence_has_none(self):
         _, e, _ = self.extract(SPEECH, MODELS)

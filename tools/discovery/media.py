@@ -6,7 +6,7 @@ Writes OUTDIR/evidence.json and OUTDIR/frames/. Runs in its own pinned environme
 this file) and downloads nothing. The file and everything read out of it are untrusted: nothing found in it
 is ever executed, opened or followed. Interface and measurements: docs/MEDIA_EVIDENCE.md.
 """
-import hashlib, heapq, io, json, os, pathlib, shutil, subprocess, sys, threading, time
+import hashlib, heapq, io, json, os, pathlib, subprocess, sys, threading, time
 
 MAX_BYTES = 300_000_000
 MAX_SECONDS = 600             # longer media is cut here, and evidence.json says so
@@ -27,7 +27,8 @@ class Rejected(Exception):
 
 def sniff(head):
     """(kind, demuxer) from magic bytes. The name and extension are never used, and playlists match nothing."""
-    if head[4:8] == b"ftyp":
+    # HEIC and AVIF share the container; FFmpeg would show one tile of a photo as the whole picture.
+    if head[4:8] == b"ftyp" and head[8:12] not in (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"avif", b"avis"):
         return ("av", "mov")
     if head[:4] == b"\x1aE\xdf\xa3":
         return ("av", "matroska")
@@ -71,7 +72,7 @@ def metadata(data, demuxer):
         }
 
 
-def video_frames(data, demuxer, outdir, duration):
+def video_frames(data, demuxer, outdir, duration, notes):
     """Keep one frame every interval plus the largest scene changes. Returns [{t,file}]."""
     from PIL import ImageChops
     interval = max(1.0, min(duration or MAX_SECONDS, MAX_SECONDS) / (MAX_FRAMES / 2))
@@ -81,34 +82,40 @@ def video_frames(data, demuxer, outdir, duration):
         stream = c.streams.video[0]
         stream.codec_context.options = {"max_pixels": str(MAX_PIXELS)}
         start = float(stream.start_time * stream.time_base) if stream.start_time is not None else 0.0
-        for n, frame in enumerate(c.decode(stream)):
-            t = max(0.0, frame.time - start) if frame.time is not None else n / float(stream.average_rate or 30)
-            if t > MAX_SECONDS or n > MAX_SECONDS * 120:
-                break
-            if frame.width * frame.height > MAX_PIXELS:
-                raise Rejected("a frame is larger than the limit")
-            # Share of clearly changed pixels. A mean over a tiny thumbnail misses a new caption on a still picture.
-            small = frame.reformat(width=256, height=256, format="gray").to_image().convert("L")
-            score = sum(ImageChops.difference(small, previous).histogram()[40:]) / 65536 if previous else 1.0
-            due = t >= next_due
-            changed = score > 0.01 and t - last_change >= 0.4
-            if not (due or changed):
-                continue
-            image = frame.to_image()
-            if frame.rotation:
-                image = image.rotate(frame.rotation, expand=True)
-            image.thumbnail((1600, 1600))
-            jpeg = io.BytesIO()
-            image.save(jpeg, "JPEG", quality=90)
-            previous = small
-            if due and len(regular) < MAX_FRAMES // 2 + 1:
-                regular.append((t, jpeg.getvalue()))
-                next_due = t + interval
-            else:
-                last_change = t
-                heapq.heappush(changes, (score, t, jpeg.getvalue()))
-                if len(changes) > MAX_FRAMES - MAX_FRAMES // 2 - 1:
-                    heapq.heappop(changes)
+        try:
+            for n, frame in enumerate(c.decode(stream)):
+                t = max(0.0, frame.time - start) if frame.time is not None else n / float(stream.average_rate or 30)
+                if t > MAX_SECONDS or n > MAX_SECONDS * 120:
+                    notes["cut"] = True
+                    break
+                if frame.width * frame.height > MAX_PIXELS:
+                    raise Rejected("a frame is larger than the limit")
+                # Share of clearly changed pixels. A mean over a tiny thumbnail misses a new caption on a still picture.
+                small = frame.reformat(width=256, height=256, format="gray").to_image().convert("L")
+                score = sum(ImageChops.difference(small, previous).histogram()[40:]) / 65536 if previous else 1.0
+                due = t >= next_due and len(regular) <= MAX_FRAMES // 2
+                changed = score > 0.01 and t - last_change >= 0.4
+                if not (due or changed):
+                    continue
+                image = frame.to_image()
+                if frame.rotation:
+                    image = image.rotate(frame.rotation, expand=True)
+                image.thumbnail((1600, 1600))
+                jpeg = io.BytesIO()
+                image.save(jpeg, "JPEG", quality=90)
+                previous = small
+                if due:
+                    regular.append((t, jpeg.getvalue()))
+                    next_due = t + interval
+                else:
+                    last_change = t
+                    heapq.heappush(changes, (score, t, jpeg.getvalue()))
+                    if len(changes) > MAX_FRAMES - MAX_FRAMES // 2 - 1:
+                        heapq.heappop(changes)
+        except Rejected:
+            raise
+        except Exception as e:      # damaged part way through: what was read still counts
+            notes["error"] = f"stopped early: {type(e).__name__}: {e}"[:400]
     return write_frames(outdir, sorted(regular + [(t, j) for _, t, j in changes]))
 
 
@@ -136,21 +143,36 @@ def write_frames(outdir, frames):
     return out
 
 
-def decode_speech(data, demuxer):
-    """16 kHz mono float32, at most MAX_SECONDS, whatever the header claims."""
+def decode_speech(data, demuxer, notes):
+    """16 kHz mono float32, at most MAX_SECONDS, whatever the header claims.
+
+    Sample 0 is where the picture starts, and gaps are silence, so speech times match frame times.
+    """
     import av, numpy as np
     data.seek(0)
     chunks, total, limit = [], 0, MAX_SECONDS * 16000
     resampler = av.AudioResampler(format="flt", layout="mono", rate=16000)
     with open_av(data, demuxer) as c:
-        for frame in c.decode(c.streams.audio[0]):
-            for out in resampler.resample(frame):
+        v = next(iter(c.streams.video), None)
+        origin = float(v.start_time * v.time_base) if v and v.start_time is not None else None
+        try:
+            for frame in c.decode(c.streams.audio[0]):
+                if frame.time is not None:
+                    origin = frame.time if origin is None else origin
+                    gap = min(int((frame.time - origin) * 16000), limit) - total
+                    if gap > 1600:      # under a tenth of a second is jitter
+                        chunks.append(np.zeros(gap, dtype="float32"))
+                        total += gap
+                for out in resampler.resample(frame):
+                    chunks.append(out.to_ndarray()[0])
+                    total += out.samples
+                if total >= limit:
+                    notes["cut"] = True
+                    break
+            for out in resampler.resample(None):
                 chunks.append(out.to_ndarray()[0])
-                total += out.samples
-            if total >= limit:
-                break
-        for out in resampler.resample(None):
-            chunks.append(out.to_ndarray()[0])
+        except Exception as e:
+            notes["error"] = f"stopped early: {type(e).__name__}: {e}"[:400]
     return np.concatenate(chunks)[:limit] if chunks else np.zeros(0, dtype="float32")
 
 
@@ -196,13 +218,17 @@ def screen_text(outdir, frames):
 
 
 def find_llama(models):
-    """MODELSDIR/llama, then PATH, then the winget package. The current directory is never searched."""
-    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
-    found = shutil.which("llama-mtmd-cli", path=str(models / "llama")) or shutil.which("llama-mtmd-cli")
-    if not found and os.environ.get("LOCALAPPDATA"):
+    """MODELSDIR/llama, then absolute PATH folders, then the winget package.
+
+    Not shutil.which: on Windows before Python 3.12 it searches the current directory first.
+    """
+    name = "llama-mtmd-cli.exe" if os.name == "nt" else "llama-mtmd-cli"
+    folders = [models.resolve() / "llama"]
+    folders += [pathlib.Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p)]
+    if os.environ.get("LOCALAPPDATA"):
         packages = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WinGet" / "Packages"
-        found = next(map(str, sorted(packages.glob("ggml.llamacpp_*/**/llama-mtmd-cli.exe"))), None)
-    return found
+        folders += sorted(p.parent for p in packages.glob(f"ggml.llamacpp_*/**/{name}"))
+    return next((str(f / name) for f in folders if (f / name).is_file() and os.access(f / name, os.X_OK)), None)
 
 
 def describe(outdir, frames, models):
@@ -234,9 +260,18 @@ def extract(source, outdir, models):
                 "failures": {}, "seconds": {}}
 
     def step(name, work):
-        began = time.monotonic()
+        began, notes = time.monotonic(), {}
+        # Written first, so a run that is killed here says which step never finished.
+        evidence["failures"][name] = "not finished: the run was stopped during this step"
+        save(outdir, evidence)
         try:
-            return work()
+            result = work(notes)
+            del evidence["failures"][name]
+            if "error" in notes:
+                evidence["failures"][name] = notes["error"]
+            if notes.get("cut"):
+                evidence["truncated"] = True
+            return result
         except Exception as e:      # one lost modality is recorded, the rest still runs
             evidence["failures"][name] = f"{type(e).__name__}: {e}"[:400]
         finally:
@@ -256,30 +291,34 @@ def extract(source, outdir, models):
         kind, demuxer = sniff(data.getvalue()[:16])
 
         if kind == "image":
-            picture = step("frames", lambda: image_frame(data, outdir))
+            picture = step("frames", lambda notes: image_frame(data, outdir))
             if picture:
                 evidence["metadata"], evidence["frames"] = {"video": picture[0], "audio": None}, picture[1]
         else:
-            info = step("metadata", lambda: metadata(data, demuxer))
+            info = step("metadata", lambda notes: metadata(data, demuxer))
             if info is None:
                 raise Rejected(evidence["failures"]["metadata"])
             evidence["metadata"], evidence["duration"] = info, info["duration"]
             evidence["truncated"] = (info["duration"] or 0) > MAX_SECONDS
             if info["video"]:
-                evidence["frames"] = step("frames", lambda: video_frames(data, demuxer, outdir, info["duration"])) or []
+                evidence["frames"] = step("frames", lambda notes: video_frames(data, demuxer, outdir, info["duration"], notes)) or []
+                if not evidence["frames"]:
+                    evidence["failures"].setdefault("frames", "no frame could be decoded")
             if info["audio"]:
-                evidence["speech"] = step("speech", lambda: speech(decode_speech(data, demuxer), models / "whisper"))
+                evidence["speech"] = step(
+                    "speech", lambda notes: speech(decode_speech(data, demuxer, notes), models / "whisper"))
             else:
                 evidence["speech"] = {"language": None, "language_probability": None, "segments": []}
-    except Rejected as e:
+    except (Rejected, OSError) as e:       # OSError: locked, no permission, or a cloud file that is not here
         evidence["failures"]["input"] = str(e)[:400]
         save(outdir, evidence)
         return evidence
     if evidence["frames"]:
-        evidence["screen_text"] = step("screen_text", lambda: screen_text(outdir, evidence["frames"]))
-        evidence["visual"] = step("visual", lambda: describe(outdir, evidence["frames"], models))
+        evidence["screen_text"] = step("screen_text", lambda notes: screen_text(outdir, evidence["frames"]))
+        evidence["visual"] = step("visual", lambda notes: describe(outdir, evidence["frames"], models))
     elif "frames" not in evidence["failures"]:
         evidence["screen_text"] = []       # nothing to look at, which is not the same as unknown
+        evidence["failures"]["visual"] = "no picture in this file"
     save(outdir, evidence)
     return evidence
 
