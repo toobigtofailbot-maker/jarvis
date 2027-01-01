@@ -127,7 +127,8 @@ class Diagnostics(unittest.TestCase):
     def test_controls_inside_terminal_sequences(self):
         for title in ("A\x1bPqhidden\x07private\x1b\\B", "A\x1b[3\x001mB",
                       "A\x1b\x07[31mB", "A\x1b[31\x07mB", "A\x9b3\x1c1mB",
-                      "A\x1b\x09]0;hidden\x07B", "A\x1b\x07Pqhidden\x1b\\B"):
+                      "A\x1b\x09]0;hidden\x07B", "A\x1b\x07Pqhidden\x1b\\B",
+                      "A\x9dhidden\x9cB", "A\x1b[3\x851mB"):
             with self.subTest(title=title):
                 snapshot = {"tasks": [task("o", title=title, status="blocked", runs=[run(title)])]}
                 entry, = diagnose(snapshot)["objectives"]
@@ -139,6 +140,7 @@ class Diagnostics(unittest.TestCase):
         prefix = "!" * 190
         cases = [
             (token, token),
+            ("A\x85B", "A B"),
             (token + "-", "[redacted]"),
             (commit, commit),
             (commit.upper(), "[redacted]"),
@@ -151,8 +153,10 @@ class Diagnostics(unittest.TestCase):
                 entry, = diagnose({"tasks": [task(raw)]})["objectives"]
                 self.assertEqual(entry["id"], expected)
 
-    def test_redaction_across_charset_selection_with_bell(self):
-        raw = "x" * 16 + "\x1b(\x07B" + "x" * 16
-        snapshot = {"tasks": [task("o", title=raw, status="blocked", runs=[run(raw)])]}
-        entry, = diagnose(snapshot)["objectives"]
-        self.assertEqual((entry["title"], entry["detail"]), ("[redacted]", "[redacted]"))
+    def test_redaction_across_escapes_with_controls(self):
+        for escape in ("\x1b(\x07B", "\x1b[3\x80;1m", "\x9b3\x80;1m"):
+            with self.subTest(escape=escape):
+                raw = "x" * 16 + escape + "x" * 16
+                snapshot = {"tasks": [task("o", title=raw, status="blocked", runs=[run(raw)])]}
+                entry, = diagnose(snapshot)["objectives"]
+                self.assertEqual((entry["title"], entry["detail"]), ("[redacted]", "[redacted]"))

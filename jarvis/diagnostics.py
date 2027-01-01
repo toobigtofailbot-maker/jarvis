@@ -3,7 +3,7 @@ import re
 import unicodedata
 
 
-_CONTROLS = r"\x07-\x0d\x1c-\x1f"
+_CONTROLS = r"\x07-\x0d\x1c-\x1f\x85"
 _ESC = rf"\x1b[{_CONTROLS}]*"
 _ESCAPES = re.compile(
     rf"(?:{_ESC}\]|\x9d).*?(?:\x07|{_ESC}\\|\x9c|$)"
@@ -16,7 +16,7 @@ _ESCAPES = re.compile(
 
 def _text(value):
     # Remove ignored controls without losing escape delimiters or whitespace.
-    value = re.sub(r"[\x00-\x06\x08\x0e-\x1a\x7f]", "", value)
+    value = re.sub(r"[\x00-\x06\x08\x0e-\x1a\x7f-\x84\x86-\x8f\x91-\x97\x99-\x9a]", "", value)
     value = _ESCAPES.sub("", value)
     value = "".join(
         char for char in value
