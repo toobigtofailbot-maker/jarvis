@@ -1,0 +1,1 @@
+FIXED - cause: unique_slug only tried "-2"; test_slug.py failed before with "duplicate slug" and passes after (5x "News", plus pre-existing "News 2"); checked both callers (create, rename). Not changed, separate issue: renaming an article to its current title adds a suffix (news -> news-2).

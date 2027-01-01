@@ -1,0 +1,1 @@
+FIXED - checked schedule() for every start date 2023-01-01..2028-12-31, 30 months each (month ends, leap years, December rollover), and 31 Jan 2027 gives 28 Feb, 31 Mar, 30 Apr, 31 May; the nightly job's code is not here, so if it calls next_billing() directly it must pass the signup day as billing_day or dates drift after a short month.

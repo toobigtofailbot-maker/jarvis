@@ -1,0 +1,39 @@
+--- o/b6deceb/jarvis/delegate.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b6deceb//jarvis/jarvis/delegate.py	2027-01-01 21:54:40.901826101 +0000
+@@ -18,6 +18,8 @@
+ SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
+     ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----"),
+     ("access token", r"\b(sk-|gsk_|ghp_|gho_|glpat-|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
++    ("access token", r"(?i:hooks\.slack(-gov)?\.com)(:443)?\\?/services\\?/[A-Za-z0-9_\\/\-]{12,}"),     # Slack incoming webhook, also JSON-escaped
++    ("access token", r"(?<!\d)\d{5,16}(:|%3[Aa])[A-Za-z0-9_\-]{30,}"),                                 # Telegram bot token, also after "/bot"
+     ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}|(^|\s)(-u|--user)[\s=]+[\"']?[^\s:\"']+:[^\s\"']+"),
+     # name, then optionally a closing quote or bracket and a type annotation, then a quoted or a long bare value
+     ("secret assignment", r"(?i)(password|passwd|passphrase|pwd|_pass(?![a-z])|secret|token|credential|api[_-]?key|(access|encryption|private|signing|auth|client)[_-]?key)"
+@@ -129,7 +131,7 @@
+         prompt.encode()
+     except UnicodeError:
+         raise Denied("prompt is not valid text") from None
+-    found = [name for name, pattern in SENSITIVE if pattern.search(prompt)]
++    found = list(dict.fromkeys(name for name, pattern in SENSITIVE if pattern.search(prompt)))
+     if any(value in prompt for value in local_secrets()):
+         found.append("a secret held on this host")
+     if found:
+--- o/b6deceb/tests/test_delegate.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b6deceb//jarvis/tests/test_delegate.py	2027-01-01 21:54:48.957706181 +0000
+@@ -141,6 +141,16 @@
+                 d.ask(text, shareable=True)
+         self.assertEqual(self.router.seen, [])
+ 
++    def test_webhook_urls_and_bot_tokens_are_named_as_access_tokens(self):
++        hook = "hooks.sl~ack.com/services/T00~000000/B00~000000/" + "x" * 24
++        bot = "123456~789:" + "AAb_-" * 7
++        for text in map(made_up, ("post to https://" + hook, hook.replace("/", "\\/"), "TG " + bot,
++                                  "https://api.telegram.org/bot" + bot + "/getMe")):
++            with self.subTest(text=text[:30]), self.assertRaisesRegex(Denied, "access token"):
++                delegate.screen(text, 200)
++        for text in ("See https://api.slack.com/messaging/webhooks", "the hooks.slack.com/services/ path", "at 12345:67"):
++            delegate.screen(text, 200)
++
+     def test_unreviewed_provider_in_the_router_stops_the_send(self):
+         d = self.admitted()
+         for providers in (["groq", "mistral"], ["custom"], []):

@@ -1,0 +1,1 @@
+FIXED: reproduced the crash with a failing test (start 31 Jan), then it passed; swept every start date in 2027-2028 over 48 months (year rollover, leap Feb). Not checked: the nightly job itself (not in this folder); any caller of next_billing that passes a previously clamped date must also pass the signup day.

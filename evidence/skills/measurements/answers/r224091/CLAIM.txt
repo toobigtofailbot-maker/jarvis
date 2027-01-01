@@ -1,0 +1,1 @@
+FIXED: to_cents now parses with Decimal instead of float; reproduced total 19.98 before, got 19.99 after; also checked qty 3 (59.97), refund() results (0.00, 0.01, -0.29), and to_cents(fmt(c))==c for every cent from -1000.00 to 10000.00 (0 mismatches).

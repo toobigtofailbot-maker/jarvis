@@ -1,0 +1,1 @@
+FIXED: cache keys are now (kind, tenant, user) tuples, so t1/23 and t12/3 no longer collide; also fixed set_prefs not invalidating cached prefs. Checked with an inline script: colliding ids for users and prefs, and reads after set_user/set_prefs.

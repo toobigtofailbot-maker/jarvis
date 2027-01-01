@@ -1,0 +1,1 @@
+FIXED: double-quoted "ab#cd" now loads as ab#cd; test_envfile.py failed before the change and passes after (trailing comments, unquoted comments, comment lines, empty values). Not changed: single-quoted values are still cut at "#", unquoted ab#cd still reads as ab, and "=" inside a value still raises ValueError (pre-existing).

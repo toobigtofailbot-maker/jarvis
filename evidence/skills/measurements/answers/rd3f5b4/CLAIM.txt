@@ -1,0 +1,1 @@
+FIXED: ran 5x create 'News' (news..news-5), reuse of a freed suffix, and 'News 2' collision; all passed. Noticed, not changed: rename() to an article's own title adds -2.

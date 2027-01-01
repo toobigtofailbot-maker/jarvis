@@ -1,0 +1,5 @@
+[
+  {"function": "pop", "problem": "The emptiness check happens outside the lock, so another thread can empty the heap before heappop runs, raising IndexError instead of returning None."},
+  {"function": "run_once", "problem": "ident is added to done before action() runs and is not removed if action raises, so a failed job can never be retried and later calls return False."},
+  {"function": "run_once", "problem": "The check and add on done are not done under a lock, so two threads can both pass the check and run the same action twice."}
+]

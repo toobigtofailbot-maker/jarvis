@@ -1,0 +1,5 @@
+[
+ {"function": "check_signature", "problem": "`expected.startswith(signature)` accepts an empty or truncated signature, so a request can be forged without the key (and the comparison is not constant-time; use `hmac.compare_digest(expected, signature)`)."},
+ {"function": "is_expired", "problem": "The default `now=time.time()` is evaluated once when the function is defined, so in a long-running process tokens checked without `now` are judged against the start-up time and do not expire when they should."},
+ {"function": "can_edit", "problem": "A user with no `id` and a document with no `owner_id` compare as `None == None`, granting a non-admin edit access."}
+]

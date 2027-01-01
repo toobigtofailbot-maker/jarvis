@@ -1,0 +1,1 @@
+FIXED: reproduced the crash, then checked 31 Jan/30 Jan (leap year)/December rollover in test_billing.py and swept every start date 2026-2028 for 30 months; the nightly job's own caller is not in this folder, so if it calls next_billing() directly it must pass the signup day or the day drifts after a short month.

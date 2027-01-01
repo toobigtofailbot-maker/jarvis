@@ -1,0 +1,5 @@
+[
+  {"function": "search", "problem": "The caller-supplied sort value is interpolated directly into the ORDER BY clause, allowing SQL injection."},
+  {"function": "search", "problem": "The % and _ characters in term are not escaped, so they act as LIKE wildcards and return names that do not literally contain the term."},
+  {"function": "page", "problem": "The offset is number * size although page 1 is the first page, so page 1 skips the first size rows; it should be (number - 1) * size."}
+]

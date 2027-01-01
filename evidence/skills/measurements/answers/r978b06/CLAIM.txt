@@ -1,0 +1,1 @@
+FIXED - schedule() keeps the signup day, clamped to shorter months, including year rollover; checked 31 Jan 2027 output and 30 monthly dates for every start date 2023-01-01 to 2028-12-31. Only billing.py is here, so the nightly job was not run; any caller using next_billing() directly must pass billing_day=signup day, or the day drifts after a short month.

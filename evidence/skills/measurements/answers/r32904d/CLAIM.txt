@@ -1,0 +1,1 @@
+FIXED: reproduced the ValueError for a 31 January start, then checked after the fix: Jan 31 gives Feb 28, Mar 31, Apr 30, May 31 (Feb 29 in 2028); 30 dates for every start day 2026-2029, including December rollover, match the rule. Not checked: the nightly job itself (not in this folder); a caller using next_billing on a clamped date must pass the signup day.

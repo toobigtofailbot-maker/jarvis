@@ -1,0 +1,30 @@
+--- o/b23c417/jarvis/delegate.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b23c417//jarvis/jarvis/delegate.py	2027-01-01 21:55:04.959110293 +0000
+@@ -17,7 +17,9 @@
+ # A backstop for mistakes, not proof that text may be shared: the caller's declaration is the first control.
+ SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
+     ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----"),
+-    ("access token", r"\b(sk-|gsk_|ghp_|gho_|glpat-|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
++    ("access token", r"\b(sk-|gsk_|ghp_|gho_|glpat-|github_pat_|freellmapi-|AKIA|AIza|xox[abp]-)[A-Za-z0-9_\-]{12,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"
++                     r"|(?i:hooks\.slack(-gov)?\.com/services/)\w+/\w+/\w+"           # Slack incoming webhook
++                     r"|(?<!\d)\d{6,12}:[A-Za-z0-9_\-]{35}(?![A-Za-z0-9_\-])"),    # Telegram bot token, also after /bot
+     ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}|(^|\s)(-u|--user)[\s=]+[\"']?[^\s:\"']+:[^\s\"']+"),
+     # name, then optionally a closing quote or bracket and a type annotation, then a quoted or a long bare value
+     ("secret assignment", r"(?i)(password|passwd|passphrase|pwd|_pass(?![a-z])|secret|token|credential|api[_-]?key|(access|encryption|private|signing|auth|client)[_-]?key)"
+--- o/b23c417/tests/test_delegate.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b23c417//jarvis/tests/test_delegate.py	2027-01-01 21:54:50.390013673 +0000
+@@ -107,6 +107,14 @@
+                     delegate.screen("harmless", 100)
+         self.assertEqual(self.router.seen, [])
+ 
++    def test_webhook_urls_and_bot_tokens_are_access_tokens(self):
++        hook = "hooks.slack.com/services/" + "/".join(("T0AB1", "B0CD2", "ab1" * 8))
++        bot = "123456789:" + "Ab_-1" * 7
++        for text in (f"post to https://{hook} now", hook.upper(), bot, f"https://api.telegram.org/bot{bot}/getMe"):
++            with self.subTest(text=text), self.assertRaisesRegex(Denied, "access token"):
++                delegate.screen(text, 200)
++        delegate.screen("see https://hooks.slack.com/services/ and port 123456:8080", 200)
++
+     def test_key_comes_from_the_ignored_env_file_when_unset(self):
+         with tempfile.TemporaryDirectory() as root:
+             (pathlib.Path(root) / ".env").write_text("OTHER=1\nFREELLMAPI_KEY=from-file\n", encoding="utf-8")

@@ -1,0 +1,1 @@
+FIXED - ran load() on PASSWORD="ab#cd" (returns ab#cd); compared quoted, trailing-comment, unquoted, blank and comment-line cases against the original. Not changed: single-quoted values containing # are still cut, and values containing = outside double quotes still raise ValueError.

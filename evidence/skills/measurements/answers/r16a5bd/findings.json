@@ -1,0 +1,5 @@
+[
+{"function":"check_signature","problem":"It uses expected.startswith(signature), so an empty signature or any short prefix (e.g. one hex character) is accepted and messages can be forged; it should compare the full value with hmac.compare_digest."},
+{"function":"is_expired","problem":"The default now=time.time() is evaluated once at import, so calls without now compare against the process start time and expired tokens stay valid."},
+{"function":"can_edit","problem":"A user without an id (e.g. anonymous) can edit a document without an owner_id, because None == None returns True."}
+]

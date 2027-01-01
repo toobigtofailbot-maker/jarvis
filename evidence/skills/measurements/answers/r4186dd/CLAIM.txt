@@ -1,0 +1,1 @@
+FIXED: load() now reads P="ab#cd" as ab#cd; checked also trailing comment, # and = inside double quotes, unquoted inline comment, comment line, blank, empty quotes, multi-line. Not changed, still wrong: single-quoted values containing #, unquoted values containing = (raises), escaped quotes inside values.

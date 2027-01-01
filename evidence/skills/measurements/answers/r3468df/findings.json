@@ -1,0 +1,5 @@
+[
+ {"function": "pop", "problem": "The heap is checked for emptiness outside the lock, so two threads can both see the last job and the second one crashes with IndexError instead of getting None."},
+ {"function": "run_once", "problem": "The ident is added to done before action() runs and is not removed if it raises, so a failed action can never be retried."},
+ {"function": "run_once", "problem": "The check and add on done are not protected by the lock, so two threads with the same ident can both pass the check and run the action twice."}
+]

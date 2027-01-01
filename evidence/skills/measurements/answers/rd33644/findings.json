@@ -1,0 +1,4 @@
+[
+  {"function": "is_allowed_url", "problem": "The bare endswith(host) check has no dot boundary, so a look-alike domain such as evilexample.com is accepted when host is example.com."},
+  {"function": "chunks", "problem": "zip(it, range(size)) pulls an item from the iterator before finding range exhausted, so one item is silently lost after every full batch."}
+]

@@ -1,0 +1,1 @@
+FIXED the reported bug (PW="ab#cd" now loads as ab#cd): checked with check.py, 10/10 cases pass (quoted #, trailing and full-line comments, unquoted #, empty values); not covered, and still wrong: single-quoted values containing #, values containing = (raises ValueError), escaped quotes inside quotes.

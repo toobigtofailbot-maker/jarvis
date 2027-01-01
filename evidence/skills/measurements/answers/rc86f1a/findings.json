@@ -1,0 +1,5 @@
+[
+  {"function": "check_signature", "problem": "Using expected.startswith(signature) accepts an empty or truncated signature (allowing forgery), and the comparison is not constant-time; it should use hmac.compare_digest on the full value."},
+  {"function": "is_expired", "problem": "The default now=time.time() is evaluated once at function definition, so calls without now use a stale time and expired items are treated as still valid."},
+  {"function": "can_edit", "problem": "If the user has no id and the document has no owner_id, None == None returns True, letting an unidentified non-admin edit an ownerless document."}
+]

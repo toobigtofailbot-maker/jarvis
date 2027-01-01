@@ -1,0 +1,5 @@
+[
+  {"function": "pop", "problem": "The heap is checked for emptiness before the lock is taken, so a concurrent pop or drain can empty it in between and heappop raises IndexError instead of returning None."},
+  {"function": "run_once", "problem": "The ident is added to done before action() runs and is not removed if it raises, so a failed action can never be retried."},
+  {"function": "run_once", "problem": "The check and add on done are not locked, so concurrent callers with the same ident can both pass the check and run the action twice."}
+]

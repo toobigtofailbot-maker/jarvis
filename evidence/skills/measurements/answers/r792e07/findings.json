@@ -1,0 +1,4 @@
+[
+  {"function": "reserve", "problem": "Stock is subtracted item by item, so when a later item is short the function returns False but earlier items stay deducted, losing stock despite the all-or-nothing promise."},
+  {"function": "expire_carts", "problem": "Deleting from carts while iterating over it raises RuntimeError after the first expired cart is removed, so the function crashes and other expired carts are left in place."}
+]

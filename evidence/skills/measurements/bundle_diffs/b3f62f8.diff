@@ -1,0 +1,25 @@
+--- o/b3f62f8/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b3f62f8//jarvis/scripts/route.py	2027-01-01 21:54:42.829969189 +0000
+@@ -132,7 +132,8 @@
+             if name == "Skill" and isinstance(args, dict):
+                 opened = [str(args.get("skill", "")).split(":")[-1]]
+             elif name.startswith("mcp__"):
+-                found.append(("mcp", name[5:], _day(e)))
++                # The claude.ai connector logs "Context7"; the gate and the skill records match lower case.
++                found.append(("mcp", re.sub("^context7", "context7", name[5:], flags=re.I), _day(e)))
+             elif name not in ("Write", "Edit", "apply_patch"):     # writing about a path is not opening it
+                 text = args if isinstance(args, str) else json.dumps(args)
+                 parts = [text] if name == "Read" else READS.findall(text)
+--- o/b3f62f8/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b3f62f8//jarvis/tests/test_route.py	2027-01-01 21:54:42.662931578 +0000
+@@ -92,6 +92,10 @@
+         calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__other__query-docs", {})]
+         self.assertIn("context7", self.stop(calls)["reason"])
+ 
++    def test_the_connectors_capitalised_name_counts_as_context7(self):
++        calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__Context7__query-docs", {})]
++        self.assertEqual(self.stop(calls), {})
++
+     def test_a_documentation_query_counts_as_context7(self):
+         calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__context7__query-docs", {})]
+         self.assertEqual(self.stop(calls), {})

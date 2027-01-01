@@ -1,0 +1,72 @@
+--- o/bde06ce/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bde06ce//jarvis/scripts/route.py	2027-01-01 21:54:47.782548891 +0000
+@@ -2,6 +2,7 @@
+ 
+ python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+ python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
++                                          --since YYYY-MM-DD counts only that day (UTC) and later
+ python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
+ python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+ python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+@@ -189,11 +190,17 @@
+             yield e
+ 
+ 
+-def usage(paths, known):
++def usage(paths, known, since=""):
++    """`since` is YYYY-MM-DD: older and undated events are left out, and so are logs with nothing else."""
+     rows, sessions = {}, {}
+     for host, path in paths:
++        events = inside(_json_lines(path))
++        if since:
++            events = [e for e in events if _day(e) >= since]
++            if not events:
++                continue
+         sessions[host] = sessions.get(host, 0) + 1
+-        for kind, name, day in observed(inside(_json_lines(path)), known):
++        for kind, name, day in observed(events, known):
+             r = rows.setdefault((host, kind, name), {"host": host, "kind": kind, "name": name, "times": 0, "logs": set(), "last": day})
+             r["times"] += 1
+             r["logs"].add(path)
+@@ -279,7 +286,16 @@
+ def main(argv):
+     table, manifest = load(MAP), load(MANIFEST)
+     if "--usage" in argv:
+-        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
++        since = ""
++        if "--since" in argv:
++            since = (argv[argv.index("--since") + 1:] or [""])[0]
++            try:        # fromisoformat also takes 20270101 and 2027-W01-1, which would not compare as text
++                valid = datetime.date.fromisoformat(since).isoformat() == since
++            except ValueError:
++                valid = False
++            if not valid:
++                sys.exit("--since needs a date as YYYY-MM-DD")
++        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}, since), indent=1))
+     elif "--discover" in argv:
+         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
+         if "--upstream" in argv:
+--- o/bde06ce/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bde06ce//jarvis/tests/test_route.py	2027-01-01 21:54:47.782701220 +0000
+@@ -39,6 +39,21 @@
+         for other in ("/work/jarvis-other", "/work/elsewhere/jarvis-notes", None):
+             self.assertFalse(route.ours(other, "/work/jarvis"), other)
+ 
++    def test_since_counts_only_that_day_and_later(self):
++        call = lambda day: {"cwd": str(route.WORKSPACE), "timestamp": day + "T00:00:00Z", "type": "assistant",
++                            "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "lean"}}]}}
++        with tempfile.TemporaryDirectory() as tmp:
++            paths = []
++            for name, days in (("old", ["2026-12-31"]), ("both", ["2026-12-31", "2027-01-01"])):
++                path = pathlib.Path(tmp) / name
++                path.write_text("\n".join(json.dumps(call(d)) for d in days), encoding="utf-8")
++                paths.append(("claude-code", path))
++            u = route.usage(paths, {"lean"}, "2027-01-01")
++        self.assertEqual((u["sessions"], [(r["times"], r["logs"]) for r in u["seen"]]), ({"claude-code": 1}, [(1, 1)]))
++        for bad in (["--since"], ["--since", "20270101"], ["--since", "2027-02-30"]):
++            with self.assertRaises(SystemExit, msg=bad):
++                route.main(["--usage", *bad])
++
+     def test_an_installed_skill_the_registry_does_not_know_is_reported(self):
+         self.assertEqual(route.unknown({"a", "new"}, {"capabilities": [{"name": "a"}]}), ["new"])
+ 

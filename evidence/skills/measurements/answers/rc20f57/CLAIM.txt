@@ -1,0 +1,1 @@
+FIXED: "ab#cd" now parses as ab#cd; checked test_envfile.py (failed before, passes after: trailing comments, comment/blank lines, load). Not covered, outside this report: single-quoted or unquoted # is still cut, a value containing = raises ValueError, escaped quotes are not handled.
