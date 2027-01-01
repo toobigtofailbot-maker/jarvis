@@ -82,7 +82,7 @@ class Flags(unittest.TestCase):
         for cls, var in ((w.Codex, "CODEX_HOME"), (w.Claude, "CLAUDE_CONFIG_DIR")):
             seen, real = [], subprocess.Popen
 
-            def spy(cmd, *a, **k):
+            def spy(cmd, *a, seen=seen, real=real, **k):
                 seen.append((cmd, k.get("env")))
                 return real(cmd, *a, **k)
             provider = cls([sys.executable, FAKE, cls.name])
