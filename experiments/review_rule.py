@@ -36,6 +36,7 @@ def rule(source):
 
 def main():
     api, codex = Client("http://127.0.0.1:8787", pathlib.Path(sys.argv[1]).read_text()), worker.Codex()
+    codex.check_auth()      # validates the worker's sign-in and home before anything is run
     plain = (ROOT / "context/jarvis/03_check/CONTEXT.md").read_text(encoding="utf-8")
     rules = {"before": rule(git("show", f"{BEFORE}:jarvis/runner.py")), "after": rule(git("show", f"{AFTER}:jarvis/runner.py")),
              "plain": rule((ROOT / "jarvis/runner.py").read_text(encoding="utf-8"))}

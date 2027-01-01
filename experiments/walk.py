@@ -29,6 +29,7 @@ SCHEMA = _object(**{k: _object(answer=TEXT, file=TEXT) for k in QUESTIONS})
 
 def main():
     codex, n = worker.Codex(), int((sys.argv[1:] or ["2"])[0])
+    codex.check_auth()      # validates the worker's sign-in and home before anything is run
 
     def one(job):
         side, i = job

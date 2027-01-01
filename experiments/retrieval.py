@@ -47,10 +47,12 @@ def ask(rows, name):
     here = ROOT / ".state/retrieval"
     (here / "empty").mkdir(parents=True, exist_ok=True)
     text = ASK.format(wanted=wanted, facts="\n".join(f"{i}. {r['title']}: {r['body']}" for i, r in enumerate(rows)))
-    r = worker.run(worker.Codex(), worker.Job(f"ask-{name}", text, str(here / "empty"), "read", schema=schema, timeout_s=900), here / "jobs")
+    codex = worker.Codex()
+    codex.check_auth()      # validates the worker's sign-in and home before anything is run
+    r = worker.run(codex, worker.Job(f"ask-{name}", text, str(here / "empty"), "read", schema=schema, timeout_s=900), here / "jobs")
     assert sorted(f["number"] for f in r["final"]["facts"]) == wanted, r["state"]
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"retrieval-questions-{name}.json").write_text(json.dumps({"provider": worker.Codex().version(), "usage": r["usage"], **r["final"]}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (OUT / f"retrieval-questions-{name}.json").write_text(json.dumps({"provider": codex.version(), "usage": r["usage"], **r["final"]}, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 def overlap(rows, query):
