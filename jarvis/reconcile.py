@@ -58,7 +58,8 @@ def reconcile(project, records, corrections) -> dict:
             reason = "stale"
         else:
             reason = None
-        seen.add(cid)
+        if row.get("project") == project:
+            seen.add(cid)
         if reason:
             rejected.append(dict(id=cid, reason=reason))
             continue

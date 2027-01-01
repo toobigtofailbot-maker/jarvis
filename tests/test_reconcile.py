@@ -32,14 +32,14 @@ class ReconcileTests(unittest.TestCase):
         })
         self.assertEqual((records, corrections), original)
 
-    def test_foreign_records_do_not_reserve_ids(self):
+    def test_foreign_records_and_corrections_do_not_reserve_ids(self):
         records = [record("A", "local")]
-        corrections = [correction("B", "A", 2), correction("C", "A", 3, project="Q")]
+        corrections = [correction("B", "A", 2, project="Q"), correction("B", "A", 3)]
         result = reconcile("P", records, corrections)
         foreign = [record("A", "foreign", 9, "Q"), record("B", "updated", 10, "Q")]
         self.assertEqual(reconcile("P", foreign + records, corrections), result)
-        self.assertEqual(result["active"], [dict(id="A", lesson="updated", at=2, history=["B"])])
-        self.assertEqual(result["rejected"], [dict(id="C", reason="other-project")])
+        self.assertEqual(result["active"], [dict(id="A", lesson="updated", at=3, history=["B"])])
+        self.assertEqual(result["rejected"], [dict(id="B", reason="other-project")])
 
     def test_rejection_precedence_and_removed_targets(self):
         records = [record("A", "old"), record("Z", "deleted marker")]
