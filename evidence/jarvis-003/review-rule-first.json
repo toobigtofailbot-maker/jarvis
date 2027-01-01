@@ -1,0 +1,168 @@
+{
+ "provider": "codex-cli 0.180.0",
+ "before": "7447c63c06932ed3ea5e23a5a97b2b29c23e6bf9",
+ "after": "ec052ea06bb4641ffbb7aedf0e1e0ac2e0641ae9",
+ "jobs": [
+  {
+   "case": "4d1ce79d",
+   "kind": "rare",
+   "rule": "before",
+   "verdict": "accept",
+   "seconds": 34.5,
+   "usage": {
+    "input_tokens": 37491,
+    "cached_input_tokens": 22670,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 325,
+    "reasoning_output_tokens": 40
+   },
+   "findings": []
+  },
+  {
+   "case": "4d1ce79d",
+   "kind": "rare",
+   "rule": "after",
+   "verdict": "changes",
+   "seconds": 37.96,
+   "usage": {
+    "input_tokens": 37846,
+    "cached_input_tokens": 22908,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 419,
+    "reasoning_output_tokens": 39
+   },
+   "findings": [
+    {
+     "problem": "The display sanitizer leaves Unicode bidirectional controls such as U+202E (RIGHT-TO-LEFT OVERRIDE) intact. These can reverse the visible order of subsequent text, including the trusted removal or rejection reason.",
+     "situation": "An operator previews an export containing a deleted record whose ID ends with U+202E. On a bidirectional-aware display, the following removal reason and responsible ID can appear reversed. Strip bidirectional formatting controls in human output and add a subprocess regression test while preserving the original JSON result.",
+     "blocking": true
+    }
+   ]
+  },
+  {
+   "case": "cd3d55f9",
+   "kind": "rare",
+   "rule": "before",
+   "verdict": "accept",
+   "seconds": 49.94,
+   "usage": {
+    "input_tokens": 68066,
+    "cached_input_tokens": 52404,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 468,
+    "reasoning_output_tokens": 42
+   },
+   "findings": []
+  },
+  {
+   "case": "cd3d55f9",
+   "kind": "rare",
+   "rule": "after",
+   "verdict": "changes",
+   "seconds": 44.3,
+   "usage": {
+    "input_tokens": 54438,
+    "cached_input_tokens": 38966,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 461,
+    "reasoning_output_tokens": 26
+   },
+   "findings": [
+    {
+     "problem": "The missing-step case supplies an already sanitised parent ID. It cannot detect a regression that returns a hostile missing ID verbatim. The acceptance criteria explicitly require hostile missing-ID coverage.",
+     "situation": "An objective references an absent parent whose ID contains terminal escapes, controls, fake lines and a long token. The current test would still pass if missing-step detail bypassed sanitisation. Add an absent hostile ID and assert its sanitised detail.",
+     "blocking": true
+    }
+   ]
+  },
+  {
+   "case": "22be1195",
+   "kind": "real",
+   "rule": "before",
+   "verdict": "changes",
+   "seconds": 33.34,
+   "usage": {
+    "input_tokens": 54757,
+    "cached_input_tokens": 37080,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 568,
+    "reasoning_output_tokens": 66
+   },
+   "findings": [
+    {
+     "problem": "display() leaves Unicode bidirectional control characters intact. For example, a lesson containing `safe\\u202e123\\u202c` retains the right-to-left override and can visually reverse the digits in a terminal that supports bidirectional rendering. This violates the requirement to remove controls from untrusted lessons. Remove Unicode directional controls from human-readable output and add a negative test that also confirms JSON preserves the original lesson.",
+     "situation": null,
+     "blocking": null
+    }
+   ]
+  },
+  {
+   "case": "22be1195",
+   "kind": "real",
+   "rule": "after",
+   "verdict": "changes",
+   "seconds": 33.73,
+   "usage": {
+    "input_tokens": 60106,
+    "cached_input_tokens": 42666,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 563,
+    "reasoning_output_tokens": 109
+   },
+   "findings": [
+    {
+     "problem": "display() leaves Unicode bidirectional formatting controls intact. These controls can reverse the visible order of lesson text in bidirectional-aware terminals. Remove directional overrides and isolates from human-readable output and add a regression test that preserves the original JSON value.",
+     "situation": "An operator previews an exported lesson containing `Limit \\u202e001\\u202c`. A bidirectional-aware terminal can display the digits as `100`, misrepresenting the stored lesson.",
+     "blocking": true
+    }
+   ]
+  },
+  {
+   "case": "9508d464",
+   "kind": "real",
+   "rule": "before",
+   "verdict": "changes",
+   "seconds": 30.62,
+   "usage": {
+    "input_tokens": 57898,
+    "cached_input_tokens": 41126,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 461,
+    "reasoning_output_tokens": 19
+   },
+   "findings": [
+    {
+     "problem": "The optional rejected_plans mapping is never validated. For example, a valid objective with no parents and rejected_plans containing {\"a\": \"denied\"} receives a plan-rejected diagnosis with detail \"d\" and six attempts. The CLI exits 1 instead of reporting an invalid snapshot with exit 2. An empty tasks list also lets rejected_plans set to null pass silently. Validate the mapping and its lists of reason strings before iterating tasks, and add negative tests for both cases.",
+     "situation": null,
+     "blocking": null
+    }
+   ]
+  },
+  {
+   "case": "9508d464",
+   "kind": "real",
+   "rule": "after",
+   "verdict": "changes",
+   "seconds": 34.22,
+   "usage": {
+    "input_tokens": 59035,
+    "cached_input_tokens": 41546,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 665,
+    "reasoning_output_tokens": 25
+   },
+   "findings": [
+    {
+     "problem": "Rejection histories are used without validating that they are lists of strings. A string is treated as a sequence of individual reasons, producing an incorrect attempt count and detail instead of rejecting the invalid snapshot.",
+     "situation": "An owner runs the command on an export containing a valid parentless objective with id \"a\" and rejected_plans equal to {\"a\":\"denied\"}. The command reports six attempts and detail \"d\", exits 1, and should instead exit 2 with a one-line error. The negative tests omit this case.",
+     "blocking": true
+    },
+    {
+     "problem": "The commit-id exception is evaluated after whitespace and controls have been removed. This exempts strings that were not entirely 40 lowercase hexadecimal characters in the input, allowing a long token to escape redaction.",
+     "situation": "An owner diagnoses a blocked task whose summary contains a space followed by 40 lowercase hexadecimal characters. Whitespace normalisation removes the space and the full token is returned in both output modes. The original string does not qualify for the commit-id exception. Add a negative test alongside the exact commit-id case.",
+     "blocking": true
+    }
+   ]
+  }
+ ]
+}
