@@ -2,7 +2,6 @@
 Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 
 ## Now
-- The review of JARVIS-003 requested changes at `ee2ec373`. The repair is in progress on `pr8/repair`.
 - JARVIS-001 and JARVIS-002 are merged (`7447c63`). JARVIS-003 is built and waits for the authorised reviewer in its pull request: private memory, ICM context, a steadier harness, and improvements that JARVIS gives itself. Results, limits and open points: [report](../evidence/jarvis-003/REPORT.md).
 - Small tasks can go to free models (`903465b`): [FREE_MODELS](FREE_MODELS.md). JARVIS-003 did not use them.
 - JARVIS-003 ran on a separate runtime. The workstation's own runtime still uses the version of JARVIS-002 and has no memory store yet.
@@ -18,7 +17,7 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 - Nothing is deployed. No server was bought.
 
 ## Next
-1. Verify the repair on Python 3.14 and get an independent review of the new head before merging JARVIS-003.
+1. Independent reviewer: assess and squash merge the pull request of JARVIS-003.
 2. Then rebuild the workstation's runtime from `main`: back up, `stack.py build`, `stack.py up`. Old lessons move into memory by themselves, and `.state/tokens/owner` appears.
 3. Run `python -m jarvis.improve --rounds N` on confirmed improvements. Two in a row without repairing the harness is the first condition for a server ([ROADMAP](ROADMAP.md)).
 4. Connect a first real second project, after the owner has named it ([OPERATIONS](OPERATIONS.md)).
