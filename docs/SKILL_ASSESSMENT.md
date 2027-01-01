@@ -83,7 +83,7 @@ Earlier sessions (old account, claude.ai connector) made their own queries; they
 
 ## How discovery works
 - `--usage` reads this project's local Claude Code and Codex logs and lists what was opened or called. A read that failed still counts. Of other projects it reads only the first lines of each log, at most 20, to learn the folder.
-- `--discover` lists installed skills the registry does not know, including plugin and built-in ones. They are not written to the public registry until someone assesses them. `--discover --upstream` asks GitHub whether pinned sources moved.
+- `--discover` lists installed skills the registry does not know, including plugin and built-in ones. They are not written to the public registry until someone assesses them. `--discover --upstream` asks GitHub whether pinned sources moved. The prompt hook does the same a little at a time: at most three sources that have not been asked for seven days, within about five seconds, and it says so once for each new commit. It sends only the public repository address, keeps its record in `runs/upstream.json`, and installs or updates nothing. `SKILL_UPSTREAM=off` stops it.
 - After adding a skill: add a line to `config/skill_assessment.tsv`, run `python scripts/skills_manifest.py`, and follow `ADOPT_LOOP_2_1_R.md` before relying on it.
 
 The matching is by keywords. It can offer too much or miss a need. Rollback: remove the `hooks` entry, `.codex/hooks.json` and `.mcp.json`.

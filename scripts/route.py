@@ -3,19 +3,23 @@
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
 python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
 python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
-python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt, and asks a
+                                          few pinned sources a week whether they moved (SKILL_UPSTREAM=off: none)
 python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
                                           or say "skipped <name>: <why>". It is sent back twice, then recorded as unmet.
 
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
 A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
-import datetime, itertools, json, os, pathlib, re, subprocess, sys
+import concurrent.futures, datetime, itertools, json, os, pathlib, re, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
 MANIFEST = ROOT / "config/engineering_capabilities.json"
 STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
+CHECKS = ROOT / "runs/upstream.json"        # when each pinned source was last asked, and what it said
+CHECK_AGE, RETRY_AGE = 7 * 86400, 86400     # a source is asked weekly, an unreachable one again after a day
+CHECK_AT_ONCE, CHECK_SECONDS = 3, 5         # well inside the hook's own time limit
 EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
@@ -201,24 +205,78 @@ def usage(paths, known):
     return {"sessions": sessions, "seen": [{**r, "logs": len(r["logs"])} for _, r in sorted(rows.items())]}
 
 
-def upstream(manifest):
-    """Pinned GitHub sources whose default branch has moved. A move is a reason to look, never to update."""
-    pins = {}
+def pins(manifest):
+    """{GitHub source: {skill name: pinned commit}}."""
+    found = {}
     for c in manifest["capabilities"]:
         source, revision = str(c.get("source", "")), str(c.get("revision", ""))[:40]
         if re.fullmatch(r"[\w-]+/[\w.-]+", source):
             source = "https://github.com/" + source
         if re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", source) and re.fullmatch(r"[0-9a-f]{40}", revision):
-            pins.setdefault(source, {})[c["name"]] = revision
-    for source, names in sorted(pins.items()):
+            found.setdefault(source, {})[c["name"]] = revision
+    return found
+
+
+def head_of(source, timeout=30):
+    """The commit a public repository's default branch is on, or None. Asks for no credential and sends none."""
+    quiet = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    with tempfile.TemporaryFile() as out:       # a pipe would stay open in git's helper process after a timeout
         try:
-            out = subprocess.run(["git", "ls-remote", source, "HEAD"], capture_output=True, text=True, timeout=30).stdout.split()
-        except subprocess.TimeoutExpired:
-            out = []
-        head = out[0] if out else None
-        yield {"source": source, "skills": sorted(names), "head": head,
-               "state": "unreachable" if not head else "same" if set(names.values()) == {head} else
-                       "partly" if head in names.values() else "moved"}
+            subprocess.run(["git", "-c", "credential.helper=", "-c", "http.lowSpeedLimit=1000", "-c",
+                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"],
+                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=quiet, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        out.seek(0)
+        words = out.read().decode("ascii", "replace").split()
+    return words[0] if words and re.fullmatch(r"[0-9a-f]{40}", words[0]) else None
+
+
+def compare(pinned, head):
+    return ("unreachable" if not head else "same" if set(pinned) == {head} else
+            "partly" if head in pinned else "moved")
+
+
+def upstream(manifest):
+    """Pinned GitHub sources whose default branch has moved. A move is a reason to look, never to update."""
+    for source, names in sorted(pins(manifest).items()):
+        head = head_of(source)
+        yield {"source": source, "skills": sorted(names), "head": head, "state": compare(names.values(), head)}
+
+
+def watch(manifest, path=CHECKS, now=None, look=head_of):
+    """The part of the upstream check that routing runs: the few sources longest unchecked, in a few seconds.
+
+    Returns a line for each source found on a commit not reported before. It installs and updates nothing.
+    """
+    now = time.time() if now is None else now
+    try:
+        seen = load(path)
+        seen = {k: v for k, v in seen.items() if isinstance(v, dict)}
+    except (OSError, ValueError, AttributeError):
+        seen = {}
+    pinned = pins(manifest)
+    due = sorted((s for s in pinned if now - seen.get(s, {}).get("at", 0) >= CHECK_AGE),
+                 key=lambda s: (seen.get(s, {}).get("at", 0), s))[:CHECK_AT_ONCE]
+    if not due:
+        return []
+    for source in due:      # claimed before asking, so a hook that is cut off does not ask again at every prompt
+        seen[source] = seen.get(source, {}) | {"at": now}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(seen), encoding="utf-8")
+    with concurrent.futures.ThreadPoolExecutor(len(due)) as pool:
+        heads = list(pool.map(lambda s: look(s, CHECK_SECONDS), due))
+    lines = []
+    for source, head in zip(due, heads, strict=True):
+        if not head:
+            seen[source]["at"] = now - CHECK_AGE + RETRY_AGE
+        elif compare(pinned[source].values(), head) != "same" and head != seen[source].get("head"):
+            lines.append(f"Upstream moved: {source.removeprefix('https://github.com/')} ({len(pinned[source])} skills pinned "
+                         "here). Nothing was changed. Triage it with docs/ADOPT_LOOP_2_1_R.md when it matters.")
+        if head:
+            seen[source]["head"] = head
+    path.write_text(json.dumps(seen), encoding="utf-8")
+    return lines
 
 
 def _state(session, folder):
@@ -299,6 +357,12 @@ def main(argv):
         if new:
             print(f"{len(new)} installed skills are not assessed yet: {', '.join(new[:5])}. "
                   "Assess before relying on them (docs/ADOPT_LOOP_2_1_R.md).")
+        if os.environ.get("SKILL_UPSTREAM") != "off":
+            try:
+                for line in watch(manifest):
+                    print(line)
+            except Exception as e:          # a check for news must never cost the person their prompt
+                print(f"The upstream skill check failed ({type(e).__name__}).", file=sys.stderr)
     else:
         words = [a for a in argv if a != "--record"]
         if not words:

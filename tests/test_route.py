@@ -1,5 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import json, pathlib, shutil, subprocess, tempfile, unittest
+import json, os, pathlib, shutil, subprocess, tempfile, unittest
 
 from scripts import route
 
@@ -97,11 +97,61 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.stop(calls), {})
 
 
+class Watch(unittest.TestCase):
+    PIN, NEW = "a" * 40, "b" * 40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = pathlib.Path(tmp.name) / "runs/upstream.json"
+        self.manifest = {"capabilities": [{"name": f"s{i}", "source": f"o/r{i}", "revision": self.PIN} for i in range(5)]}
+        self.heads, self.asked = {}, []
+
+    def watch(self, day):
+        def look(source, timeout):
+            self.asked.append(source[-2:])
+            return self.heads.get(source[-2:], self.PIN)
+        return route.watch(self.manifest, self.path, day * 86400.0, look)
+
+    def test_a_few_sources_at_a_time_and_each_at_most_weekly(self):
+        self.watch(100)
+        self.watch(100)
+        self.watch(100)
+        self.assertEqual(sorted(self.asked), ["r0", "r1", "r2", "r3", "r4"])
+        self.watch(106)
+        self.assertEqual(len(self.asked), 5)
+        self.watch(107)
+        self.assertEqual(len(self.asked), 8)
+
+    def test_a_move_is_reported_once_and_again_only_for_a_newer_commit(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        self.heads["r0"] = self.NEW
+        (line,) = self.watch(100)
+        self.assertIn("o/r0 (1 skills pinned here). Nothing was changed.", line)
+        self.assertEqual(self.watch(108), [])
+        self.heads["r0"] = "c" * 40
+        self.assertEqual(len(self.watch(116)), 1)
+
+    def test_an_unreachable_source_is_retried_after_a_day_and_a_broken_record_is_replaced(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        self.path.parent.mkdir()
+        self.path.write_text("not json", encoding="utf-8")
+        self.heads["r0"] = None
+        self.assertEqual(self.watch(100), [])
+        self.watch(100.5)
+        self.watch(101)
+        self.assertEqual(self.asked, ["r0", "r0"])
+
+    def test_a_source_that_cannot_be_asked_gives_nothing(self):
+        self.assertIsNone(route.head_of(str(self.path / "no-such-repository"), 5))
+
+
 class Commands(unittest.TestCase):
     def test_the_codex_hook_commands_work_from_a_folder_below_the_project(self):
         hooks = json.loads((route.ROOT / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
         for event in ("UserPromptSubmit", "Stop"):
             done = subprocess.run(hooks[event][0]["hooks"][0]["command"], shell=True, cwd=route.ROOT / "tests",
+                                  env=os.environ | {"SKILL_UPSTREAM": "off"},     # tests ask nothing of the network
                                   input=json.dumps({"session_id": "test-command", "turn_id": "1", "prompt": "fix a bug"}),
                                   capture_output=True, text=True, timeout=60)
             self.assertEqual(done.returncode, 0, done.stderr)
