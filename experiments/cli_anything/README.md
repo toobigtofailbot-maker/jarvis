@@ -22,6 +22,8 @@ Upstream [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) at `34f5195
 - Checked and fine: refuses to overwrite without `--overwrite`, rejects a bad cell reference and a non-number, keeps a string that starts with `=` as a string in the document (a CSV of it opened elsewhere is still a formula-injection risk). The patched copy also runs with no network (`unshare -n`).
 
 ## The same task through each method
+Raw output of a later run of the three scripts is in [results.jsonl](results.jsonl); its times and token estimates differ from the tables by a little. The computer-use row and the effort figures for the HomeBank tool are **estimates with no recorded run**.
+
 Three costs and their total. Tokens are **estimates** (characters / 4), not provider figures. "Fixed" is what the model must read before the first call: a skill file or the tool schemas.
 
 Spreadsheet to CSV (`office.py`, 3 runs each):
@@ -86,7 +88,7 @@ Admission would refuse it: it has dependencies, and one of them (`odfpy`) ships 
 | 2. Write the need: licences, grants, cases, candidates | drafts it; the cases are the acceptance | a person or an independent checker must agree the cases before they count. Hub hits are not fed in automatically |
 | 3. Screen licence, age, size, digest, grants | yes, deterministic | only a PyPI wheel with no dependencies. No npm, no pinned git, no `oci` or `mcpb` |
 | 4. Install in the sandbox | yes | same limit; no desktop applications in the image |
-| 5. Test against a baseline | yes. **Added here:** `cases`, including files the tool writes, read outside it | was linter-only before. No multi-step or MCP cases |
+| 5. Test against a baseline | yes. **Added here:** `cases`, including files the tool writes, read in a second container; one missed refusal rejects | was linter-only before. No multi-step or MCP cases |
 | 6. Activate, lock, revoke | yes (`adopt`) | `config/capabilities.lock.json` is a reviewed file, so the change still goes through a pull request |
 
 The next missing check is a dependency set locked by digest and screened package by package. It widens what may run, so it is its own reviewed change, not part of this one.

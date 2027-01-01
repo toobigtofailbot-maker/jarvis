@@ -121,5 +121,23 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(len(cap.screen({**good, **bad}, NEED, "jarvis")), 1, bad)
 
 
+class Cases(unittest.TestCase):
+    """What a tool writes is read inside a container, so a hostile file never reaches this machine."""
+    TOOL = ("import os,sys\np='/out/a';m=sys.argv[1]\n"
+            "if m=='private': open(p,'w').write('yes'); os.chmod(p,0o600)\n"
+            "if m=='huge': f=open(p,'w'); f.write('yes'); f.truncate(1<<40)\n"
+            "if m=='link': os.symlink('/etc/hostname',p)\n"
+            "if m=='nested': os.mkdir('/out/d',0o700); open('/out/d/x','w').write('1'); open(p,'w').write('yes')\n"
+            "sys.exit(m=='bad')")
+
+    def test_private_and_huge_files_are_read_and_links_are_not(self):
+        with tempfile.TemporaryDirectory() as d:
+            caps = cap.Capabilities(d, "jarvis")
+            cases = [{"args": [m], "file": "a", "contains": "yes"} for m in ("private", "huge", "nested")]
+            cases += [{"args": ["link"], "file": "a", "contains": "-"}, {"args": ["bad"], "exit": 1}]
+            got = caps.score(["python", "-c", self.TOOL], {"corpus": "tests/fixtures/homebank", "cases": cases})
+        self.assertEqual((got["found"], got["defects"], got["false_alarms"]), (3, 4, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

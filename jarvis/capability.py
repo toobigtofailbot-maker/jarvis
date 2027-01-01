@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, functools, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, datetime, functools, hashlib, http.client, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -162,8 +162,12 @@ def install_kind(command):
         return "shell"
     if "git+" in command:
         return "git-pinned" if re.search(r"@[0-9a-f]{40}(?![0-9a-f])", command) else "git-unpinned"
-    m = re.fullmatch(r"(pip|npm) install (?:-g )?@?[A-Za-z0-9][\w./-]*", command)
-    return {"pip": "pypi", "npm": "npm"}[m[1]] if m else "other"
+    # A name and perhaps a version. "user/repo" is a GitHub checkout to npm, and a file name is a local file to both.
+    for kind, named in (("pypi", r"pip install [A-Za-z0-9][\w.-]*(==[\w.]+)?"),
+                        ("npm", r"npm install (-g )?(@[A-Za-z0-9][\w.-]*/)?[A-Za-z0-9][\w.-]*(@[\w.-]+)?")):
+        if re.fullmatch(named, command) and not command.endswith((".whl", ".tar.gz", ".tgz", ".zip")):
+            return kind
+    return "other"
 
 
 def text(v, limit):
@@ -270,24 +274,27 @@ class Capabilities:
 
     def score_cases(self, argv, cases, corpus, cap=None):
         """For tools that are not linters. Each case gives args and what must come out; "exit" other than 0 makes it a
-        negative case. "file" names something the tool must write to /out, and it is read here, not by the tool."""
-        found = positives = false_alarms = 0
+        negative case. "file" names something the tool must write to /out. Another container reads it: this machine never
+        opens what the tool made."""
+        positives = sum(case.get("exit", 0) == 0 for case in cases)
+        if not 0 < positives < len(cases):
+            raise Denied("cases need at least one that must work and one that must be refused")
+        if any(("file" in case or case.get("exit", 0) == 0) and not case.get("contains") for case in cases):
+            raise Denied('a working or file case needs a non-empty "contains"')
+        found = false_alarms = 0
         t = time.monotonic()
         for case in cases:
             want = case.get("exit", 0)
-            with tempfile.TemporaryDirectory() as out:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as out:
                 r = sandbox([*argv, *case["args"]], cap=cap, src=corpus, out=self._writable(pathlib.Path(out)))
                 got = r.stdout
                 if "file" in case:
-                    made = pathlib.Path(out) / pathlib.Path(case["file"]).name
-                    # A link planted by the tool would be followed on this machine.
-                    got = made.read_bytes()[:MAX_OUTPUT].decode("utf-8", "replace") if made.is_file() and not made.is_symlink() else ""
+                    # Same user as the tool, so a private file is readable; bounded, so a huge one costs nothing.
+                    got = sandbox(["sh", "-c", '[ -f "$1" ] && [ ! -L "$1" ] && head -c 1000000 "$1"', "sh",
+                                   "/out/" + pathlib.PurePosixPath(case["file"]).name], out=out).stdout
             ok = r.returncode == want and case.get("contains", "") in got
-            positives += want == 0
             found += ok and want == 0
             false_alarms += not ok and want != 0
-        if not positives or positives == len(cases):
-            raise Denied("cases need at least one that must work and one that must be refused")
         return {"found": found, "defects": positives, "false_alarms": false_alarms,
                 "ms_per_file": round((time.monotonic() - t) * 1000 / len(cases))}
 
@@ -324,7 +331,9 @@ class Capabilities:
                 self._move(c, "tested", s)
             entry["result"] = "tested"
             # A tie keeps what is already there.
-            if s["false_alarms"] <= best_score["false_alarms"] and s["found"] > best_score["found"]:
+            # With cases, one refusal that did not happen is disqualifying, however bad the baseline is.
+            allowed = 0 if "cases" in need else best_score["false_alarms"]
+            if s["false_alarms"] <= allowed and s["found"] > best_score["found"]:
                 best, best_score = c, s
         if best:
             self._move(best, "active", {"baseline": report["baseline"], "score": best_score})
@@ -346,7 +355,7 @@ class Capabilities:
             return None
         try:
             return hub(need["hub"])
-        except (OSError, KeyError, ValueError, TypeError, AttributeError) as e:
+        except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError, http.client.HTTPException) as e:
             return {"unavailable": type(e).__name__}
 
     def run(self, cid, src, args=(".",)):
@@ -426,7 +435,7 @@ def load_need(name):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("action", choices=["adopt", "restore", "run", "disable", "revoke", "report", "hub"])
-    a.add_argument("name", nargs="?", help="need for adopt, search word for hub, capability id otherwise")
+    a.add_argument("name", nargs="?", help="need for adopt; a search word for hub (words are sent to the MCP registry as typed); capability id otherwise")
     a.add_argument("args", nargs="*")
     a.add_argument("--project", default="jarvis")
     a.add_argument("--state", default=str(ROOT / ".state"))

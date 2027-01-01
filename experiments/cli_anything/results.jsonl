@@ -1,0 +1,8 @@
+{"script": "office.py", "variant": "as-published", "route": "cli-anything", "correct": "0/3", "total_row": "total,Err:510", "calls": 12, "fixed_tokens_est": 1396, "task_tokens_est": 536, "median_seconds": 1.05}
+{"script": "office.py", "variant": "as-published", "route": "openpyxl+soffice", "correct": "3/3", "total_row": "total,49.75", "calls": 2, "fixed_tokens_est": 0, "task_tokens_est": 84, "median_seconds": 0.41}
+{"script": "office.py", "variant": "namespace-fix", "route": "cli-anything", "correct": "3/3", "total_row": "total,49.75", "calls": 12, "fixed_tokens_est": 1396, "task_tokens_est": 536, "median_seconds": 1.01}
+{"script": "web.py", "variant": "-", "route": "http-api", "correct": "3/3", "calls": 1, "fixed_tokens_est": 16, "task_tokens_est": 7, "median_seconds": 0.0}
+{"script": "web.py", "variant": "-", "route": "playwright-script", "correct": "3/3", "calls": 1, "fixed_tokens_est": 0, "task_tokens_est": 102, "median_seconds": 0.55}
+{"script": "web.py", "variant": "-", "route": "playwright-cli", "correct": "3/3", "calls": 6, "fixed_tokens_est": 4430, "task_tokens_est": 334, "median_seconds": 3.82}
+{"script": "web.py", "variant": "-", "route": "playwright-mcp", "correct": "3/3", "calls": 7, "fixed_tokens_est": 5733, "task_tokens_est": 410, "median_seconds": 2.12}
+{"script": "mcp_sheet.py", "variant": "no-network", "route": "mcp-server-spreadsheet", "correct": "3/3", "total_row": "total,49.75", "tools": 25, "calls": 2, "fixed_tokens_est": 6321, "task_tokens_est": 58, "median_seconds": 0.64}
