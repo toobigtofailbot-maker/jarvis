@@ -12,12 +12,12 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 | Watch the runtime's health | `t_8109083b` | not accepted; last head `bb335bb`, only on the workstation |
 | The same with one worker | `t_37e647e5` | not accepted; last head `92e07ec`, only on the workstation |
 
-- The workstation's runtime was rebuilt from `7447c63` on 2027-01-01. Its backup was first restored into a throwaway stack. All 24 tables were the same there and in the live runtime afterwards.
+- Free-model delegation is merged (pull request 7, `903465b`, which replaced the closed pull request 4). What was shown and what was not: [FREE_MODELS](FREE_MODELS.md).
+- The workstation's runtime was rebuilt from `7447c63` on 2027-01-01. Its backup was first restored into a throwaway stack. All 24 tables were the same there and in the live runtime afterwards. That rebuild is from before pull request 7, so the runtime's images do not include it.
 - Nothing is deployed. No server was bought.
 
 ## Next
-1. Pull request 4 (free models through FreeLLMAPI) is rebuilt on `main` in its own work.
-2. The owner authorised JARVIS-003 XL on 2027-01-01, including the proposals at the end of [MIRROR](MIRROR.md). It keeps its own records.
+1. JARVIS-003 XL, authorised by the owner on 2027-01-01 and including the proposals at the end of [MIRROR](MIRROR.md), is pull request 8. It is not merged and keeps its own records.
 
 ## To continue on the workstation
 1. After a computer restart: `docker start jarvis-gateway-1 jarvis-worker-a-1 jarvis-worker-b-1 jarvis-verifier-a-1`.
@@ -38,6 +38,7 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 | JARVIS-001 as merged | `7bbc5c7` |
 | `main` before JARVIS-002 | `ab8e364` |
 | `main` with JARVIS-002 | `7447c63` |
+| `main` with free-model delegation | `903465b` |
 | Runtime images from before the rebuild | `jarvis-hermes:before-002`, `jarvis-sandbox:before-002` on the workstation |
 | Harness used by the objectives | `491ce1a`, then `f09c222` |
 | Runtime state | `.state/backups/`, made with `stack.py backup`; the last one is `after-jarvis-002-20270101.tgz` |
