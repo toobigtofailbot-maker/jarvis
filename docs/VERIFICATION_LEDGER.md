@@ -38,8 +38,6 @@ Evidence names are test names; `python scripts/verify.py` reruns all of them. "S
 | B25 hierarchy against baseline | partial | One matched pair was run (Runs A and B, `evidence/jarvis-002/pilots.json`): neither was accepted, 22 jobs against 5 | A result. The pair is inconclusive, its brief favours several steps |
 | B26 rotate, revoke, restore | partial | Token rotation, digest change, disable, permanent revocation, restore from lock with re-screening, cancel and resume | Drill on a second host |
 
-Free-model delegation (`jarvis.delegate`, not a B gate): the send screen, provider preflight, route check, receipts, disable and revoke are shown against a scripted router (`test_delegate`). Against the real 0.16.93 image: the MCP protocol and version check work, and admission is refused while the router has no model list. The provider check there predates that rule. On the owner's workstation at `479c31d` (the head before this change was rebuilt on main), admission passed and Groq, Cloudflare and four of six OpenRouter free models answered; Gemini's free tier was refused by Google. No native-token saving has been measured. That zero is charged rests on the accounts having no payment method or credits, which the code cannot read.
-
 ## What a pass does not prove
 - Tests share a process with the code they test. A hostile change could fake a pass, so altered tests are named to the checker, core files are off limits to workers, and a person merges.
 - Codex commands can read Codex's own login file. They have no network, so the file cannot be sent, but text from it could end up in a change. The checker and the secret scan are the remaining guards.

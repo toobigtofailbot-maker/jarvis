@@ -48,3 +48,6 @@ Do not register the router's MCP server directly in Claude Code or Codex. Its `a
 Adding one means reading its terms, adding it to `config/freellmapi.json` with the date, and admitting again. A new router version is reviewed the same way; do not enable its self-update.
 
 The router also fetches its model list from api.freellmapi.co. That request carries no prompts.
+
+## What has been shown
+Delegation is not a B gate. The send screen, provider preflight, route check, receipts, disable and revoke are shown against a scripted router (`test_delegate`). Against the real 0.16.93 image: the MCP protocol and version check work, and admission is refused while the router has no model list. The provider check there predates that rule. On the owner's workstation at `479c31d` (the head before this change was rebuilt on main), admission passed and Groq, Cloudflare and four of six OpenRouter free models answered; Gemini's free tier was refused by Google. No native-token saving has been measured. That zero is charged rests on the accounts having no payment method or credits, which the code cannot read.
