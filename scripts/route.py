@@ -17,7 +17,7 @@ python scripts/route.py --stop             Stop hook: a session that changed fil
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
 A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
-import argparse, concurrent.futures, datetime, itertools, json, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, datetime, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
@@ -25,6 +25,7 @@ MANIFEST = ROOT / "config/engineering_capabilities.json"
 STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
 CHECKS = ROOT / "runs/upstream.json"        # when each pinned source was last asked, and what it said
 CHECK_AGE, RETRY_AGE = 7 * 86400, 86400     # a source is asked weekly, an unreachable one again after a day
+GIT = ["git"]
 CHECK_AT_ONCE, CHECK_SECONDS = 3, 5         # well inside the hook's own time limit
 EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
@@ -76,8 +77,41 @@ def this_host():
     return "claude" if os.environ.get("CLAUDECODE") else "codex"
 
 
-def route(text, table, have, host="claude"):
-    """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host."""
+MIN_RUNS = 10       # per arm; fewer is an anecdote, and small tasks say little about real ones
+
+
+def _verdict(row):
+    """"helps", "no gain" or None for one matched measurement of a capability, with it and without it."""
+    try:
+        a, b = row["with"], row["without"]
+        if row["size"] not in ("medium", "complex") or min(a["runs"], b["runs"]) < MIN_RUNS:
+            return None
+        gain = a["accepted"] / a["runs"] - b["accepted"] / b["runs"]
+        costs = [(a[k], b[k]) for k in ("tokens", "seconds", "rework")]      # means per run
+        if gain >= 0.1:
+            return "helps"
+        if gain <= 0 and all(x >= y for x, y in costs) and any(x > y for x, y in costs):
+            return "no gain"
+    except (KeyError, TypeError, ZeroDivisionError):      # a bad row must not cost the person their prompt
+        pass
+    return None
+
+
+def no_gain(manifest):
+    """Capabilities every counted measurement found no use for. One that disagrees, or none, changes nothing."""
+    found = set()
+    for c in manifest["capabilities"]:
+        verdicts = {v for v in map(_verdict, c.get("results", [])) if v}
+        if verdicts == {"no gain"}:
+            found.add(c["name"])
+    return found
+
+
+def route(text, table, have, host="claude", unhelpful=()):
+    """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host.
+
+    Only `required` is a gate. The rest is offered, and a measured lack of gain withdraws the offer.
+    """
     stages = [s for s in table["stages"] if not s.get("match") or re.search(s["match"], text, re.I)]
     use, optional, missing = [], [], []
     required = [n for s in stages for n in s.get("require", [])]
@@ -88,8 +122,10 @@ def route(text, table, have, host="claude"):
                 continue
             (use if name in have or name in built_in else missing).append(name)
         optional += [n for n, why in stage.get("also", {}).items() if n in have and re.search(why, text, re.I)]
-    return {"stages": [s["id"] for s in stages], "use": use,
-            "optional": [n for n in dict.fromkeys(optional) if n not in use], "missing": missing,
+    dropped = [n for n in dict.fromkeys(use + optional) if n in unhelpful and n not in required]
+    use = [n for n in use if n not in dropped]
+    return {"stages": [s["id"] for s in stages], "use": use, "dropped": dropped,
+            "optional": [n for n in dict.fromkeys(optional) if n not in use and n not in dropped], "missing": missing,
             "required": [n for n in dict.fromkeys(required) if n in use]}
 
 
@@ -114,9 +150,12 @@ def waived(text, required):
 
 
 def brief(r, table):
-    lines = [f"Skill route ({', '.join(r['stages'])}): load {', '.join(r['use'])}."]
-    if r["optional"]:
-        lines.append(f"Also fits: {', '.join(r['optional'])}.")
+    lines = [f"Skill route ({', '.join(r['stages'])})."]
+    offered = [n for n in r["use"] + r["optional"] if n not in r["required"]]
+    if offered:
+        lines.append(f"Load only what is likely to help here: {', '.join(offered)}.")
+    if r.get("dropped"):
+        lines.append(f"Measured with no gain, so not offered: {', '.join(r['dropped'])}.")
     if r["missing"]:
         lines.append("Not on this host, use the equivalent and say so: "
                      + ", ".join(f"{n} -> {table['equivalents'].get(n, 'none recorded')}" for n in r["missing"]) + ".")
@@ -341,14 +380,29 @@ def bare_git(home):
                    "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
 
 
+def _run_all(command, timeout, **kwargs):
+    """subprocess.run, but a timeout ends the helpers the command started too (git's remote-https outlives git)."""
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen(command, **kwargs, **group)
+    try:
+        p.wait(timeout)
+    finally:
+        if p.poll() is None:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            else:
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+
+
 def head_of(source, timeout=30):
     """The commit a public repository's default branch is on, or None. Asks for no credential and sends none."""
     tls = ["-c", "http.sslBackend=schannel"] if os.name == "nt" else []     # the system file that says so is not read
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home, tempfile.TemporaryFile() as out:
         try:                            # a pipe would stay open in git's helper process after a timeout
-            subprocess.run(["git", "-c", "credential.helper=", "-c", "core.askPass=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
-                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], cwd=home,
-                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home), timeout=timeout)
+            _run_all([*GIT, "-c", "credential.helper=", "-c", "core.askPass=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
+                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], timeout, cwd=home,
+                     stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home))
         except (OSError, subprocess.TimeoutExpired):
             return None
         out.seek(0)
@@ -399,7 +453,8 @@ def _replace(path, value):
 def _check_due(manifest, path, now, look, tell):
     try:
         seen = load(path)
-        seen = {k: v for k, v in seen.items() if isinstance(v, dict)}
+        seen = {k: v for k, v in seen.items() if isinstance(v, dict) and isinstance(v.get("at", 0), (int, float))
+                and isinstance(v.get("heads", []), list)}
     except (FileNotFoundError, ValueError, AttributeError):     # none yet, or damaged
         seen = {}
     except OSError:                                             # there but unreadable now: leave it be
@@ -555,7 +610,7 @@ def main(argv):
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
         host = "codex" if "turn_id" in payload else "claude"
         have = installed(host)
-        result = route(payload.get("prompt", ""), table, have, host)
+        result = route(payload.get("prompt", ""), table, have, host, no_gain(manifest))
         result["waived"] = waived(payload.get("prompt", ""), _owed(payload.get("session_id")) + result["required"])
         log = payload.get("transcript_path")
         since = sum(1 for _ in _json_lines(log)) if log and pathlib.Path(log).is_file() else 0
@@ -575,7 +630,7 @@ def main(argv):
         words = [a for a in argv if a != "--record"]
         if not words:
             sys.exit(__doc__)
-        result = route(" ".join(words), table, installed(this_host()), this_host())
+        result = route(" ".join(words), table, installed(this_host()), this_host(), no_gain(manifest))
         print(brief(result, table))
         if "--record" in argv:
             out = ROOT / "runs/routing.jsonl"

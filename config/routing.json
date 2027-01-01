@@ -30,7 +30,7 @@
   },
   {
    "id": "docs-api",
-   "match": "\\b(api|sdk|librar|framework|version|upgrade|integrat|depend|flag|cli|config|mcp|sqlite|hermes|docker|codex|claude code)",
+   "match": "\\b(api|sdk|librar|framework|version|upgrade|integrat|depend|flag|cli|config|mcp|migrat|sqlite|fts5|react|next\\.js|hermes|docker|codex|claude code)",
    "use": [
     "context7"
    ],
@@ -40,7 +40,7 @@
   },
   {
    "id": "library",
-   "match": "\\b(api|sdk|librar(y|ies)|framework|upgrad(e|ing)|integrat(e|ion|ing)|dependenc(y|ies)|sqlite|fts5|hermes|docker|react|next\\.js)\\b",
+   "match": "\\b(upgrad(e|es|ed|ing)|migrat(e|es|ed|ing|ions?)|deprecat\\w*|breaking changes?|(new|newest|changed|latest|recent) (version|release|api)|recently (changed|released|updated)|(api|sdk|library|framework) (has |was )?changed|version[- ](sensitive|specific|\\d[\\w.]*)|v\\d+\\.\\d[\\w.]*|has no attribute|unexpected keyword argument|unknown (option|flag)|unfamiliar|uncertain|unsure|not sure|never used|new (library|sdk|framework|dependency|integration)|conflicting (docs|documentation)|(docs|documentation) (conflicts?|disagrees?))\\b",
    "use": [
     "context7"
    ],

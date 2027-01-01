@@ -1,6 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import datetime, sys
-import json, os, pathlib, shutil, subprocess, tempfile, unittest
+import datetime, json, os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 from scripts import route
@@ -50,6 +49,31 @@ class Context7(unittest.TestCase):
         for name in ("context7__query-docs", "Context7__query-docs", "plugin_Context7_Context7__query-docs"):
             self.assertTrue(route.CONTEXT7.fullmatch(name), name)
         self.assertIsNone(route.CONTEXT7.fullmatch("other__query-docs"))
+
+
+class Adaptive(unittest.TestCase):
+    TABLE = route.load(route.MAP)
+
+    def test_context7_is_required_for_change_and_doubt_and_only_offered_otherwise(self):
+        for text, required in (("upgrade the SDK", True), ("port the migrations", True), ("call an unfamiliar library", True),
+                               ("the docs conflict on this API", True), ("port it to pydantic version 2", True),
+                               ("use the sqlite API", False), ("add a React component", False)):
+            r = route.route(text, self.TABLE, set(), "claude")
+            self.assertEqual(("context7" in r["use"], "context7" in r["required"]), (True, required), text)
+
+    def test_only_a_large_enough_measurement_of_real_tasks_withdraws_an_offer(self):
+        arm = lambda runs, tokens: {"runs": runs, "accepted": runs, "tokens": tokens, "seconds": 1, "rework": 0}
+        row = lambda size, runs: {"size": size, "with": arm(runs, 2), "without": arm(runs, 1)}
+        found = lambda *rows: route.no_gain({"capabilities": [{"name": "c", "results": list(rows)}]})
+        self.assertEqual(found(row("medium", 10)), {"c"})
+        for rows in ([row("small", 100)], [row("complex", 9)], [{"size": "medium"}], [],
+                     [row("medium", 10), row("complex", 10) | {"without": arm(10, 1) | {"accepted": 5}}]):
+            self.assertEqual(found(*rows), set(), rows)
+
+    def test_results_never_change_a_required_skill(self):
+        r = route.route("use the sqlite API", self.TABLE, {"ponytail", "objective-delivery"}, "claude",
+                        {"ponytail", "context7"})
+        self.assertEqual((r["required"], r["dropped"]), (["objective-delivery", "ponytail"], ["context7"]))
 
 
 class Gate(unittest.TestCase):
@@ -245,6 +269,28 @@ class Watch(unittest.TestCase):
         self.watch(100.5)
         self.watch(101)
         self.assertEqual(self.asked, ["r0", "r0"])
+
+    def test_a_record_of_the_wrong_type_does_not_stop_the_checks(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        (source,) = route.pins(self.manifest)
+        self.heads["r0"] = self.NEW
+        self.path.parent.mkdir()
+        for day, bad in ((100, {"at": None}), (110, {"heads": None})):
+            self.path.write_text(json.dumps({source: bad}), encoding="utf-8")
+            self.assertEqual(len(self.watch(day)), 1, bad)
+
+    def test_a_timeout_ends_the_helper_git_started_too(self):
+        self.path.parent.mkdir()
+        beat, stub = self.path.parent / "beat", self.path.parent / "git.py"
+        helper = f"import time\nwhile True: open({str(beat)!r}, 'a').write('.'); time.sleep(0.1)"
+        stub.write_text(f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {helper!r}])\ntime.sleep(60)\n",
+                        encoding="utf-8")
+        self.addCleanup(setattr, route, "GIT", route.GIT)
+        route.GIT = [sys.executable, str(stub)]
+        self.assertIsNone(route.head_of("anything", 5))
+        size = beat.stat().st_size
+        time.sleep(1)
+        self.assertEqual(beat.stat().st_size, size)
 
     def test_a_source_that_cannot_be_asked_gives_nothing(self):
         self.assertIsNone(route.head_of(str(self.path / "no-such-repository"), 5))

@@ -175,6 +175,12 @@ def main():
     for row in rows + tools:
         row.update(known.get(row["name"], {}))
     rows += [{"name": "context7", "group": "routing", "status": "configured", **known["context7"]}]
+    # Measured results are written into the registry by hand or by a benchmark, so a rebuild keeps them.
+    old = json.loads((ROOT / "config/engineering_capabilities.json").read_text(encoding="utf-8"))["capabilities"]
+    kept = {c["name"]: c["results"] for c in old if "results" in c}
+    for row in rows + tools:
+        if row["name"] in kept:
+            row["results"] = kept[row["name"]]
     print("not assessed:", [r["name"] for r in rows + tools if "disposition" not in r])
     out = {"generated": datetime.date.today().isoformat(), "generator": "scripts/skills_manifest.py", "capabilities": rows + tools}
     (ROOT / "docs/SKILL_RECORDS.md").write_text(records(rows + tools), encoding="utf-8", newline="\n")
