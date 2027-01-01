@@ -306,6 +306,9 @@ class Where(unittest.TestCase):
     def test_nothing_leaves_without_a_declaration_whatever_its_words(self):
         self.assertEqual(self.places("sort out what grandma sent", data=None, shareable=True), ["local"])
 
+        for text in ("have Hermes index what grandma sent", "sort the scans in the local folder"):
+            self.assertEqual(self.places(text, data=None), ["local"], text)
+
     def test_declaring_code_lifts_only_the_words_and_never_reaches_a_free_model(self):
         self.assertEqual(self.places("build the Instagram import parser")[0], "cloud")
         self.assertNotIn("freellmapi", self.places("draft the Instagram parser docs", shareable=True))
@@ -339,6 +342,16 @@ class Where(unittest.TestCase):
 
 class Receipt(unittest.TestCase):
     TABLE = route.load(route.MAP)
+
+    def test_the_command_exits_1_unless_met_and_refuses_an_empty_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp, "page.json")
+            page.write_text(json.dumps({"ccr": {"data": []}}))
+            for task, said in (("add a thing", '"unverifiable"'), (" ", "")):
+                r = subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--receipt", task,
+                                    "--events", str(page)], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, task)
+                self.assertIn(said, r.stdout)
 
     def events(self, *calls):
         call = lambda name, args: {"assistant": {"internal_anthropic_catchall": {"message": {"content": [

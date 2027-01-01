@@ -148,6 +148,8 @@ def where(text, rules, data=None, shareable=False, without=()):
     else:
         kind = "review" if re.search(rules["judgement"], text, re.I) else "build"
     off = set(without)
+    if data != "code":
+        off.add("codex")                        # Codex sends what it reads to its provider
     if "local" in off:                          # the workstation is away, and with it everything that runs there
         off |= {"codex", "freellmapi"}
     places = [p for p in rules["kinds"][kind]["places"] if p not in off]
@@ -512,6 +514,8 @@ def main(argv):
         if argv[0] == "--receipt":
             a.add_argument("--events", nargs="+", required=True)
             a = a.parse_args(argv[1:])
+            if not a.task.strip():                  # an unset variable would require almost nothing
+                sys.exit("give the task the session was given")
             result = receipt(a.task, table, session_events(a.events))
             print(json.dumps(result))
             sys.exit(0 if result["outcome"] == "met" else 1)

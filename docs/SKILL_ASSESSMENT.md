@@ -127,7 +127,7 @@ A cloud thread of a Claude Project loads the repository's `CLAUDE.md` and skills
 |---|---|
 | Private data (declared, worded as private, or flagged by the send screen) | workstation Claude only; otherwise wait |
 | Not declared `--data code` | workstation Claude only |
-| Needs Docker, Hermes, Codex workers or local files | workstation Claude, Codex |
+| Needs Docker, Hermes, Codex workers or local files | workstation Claude, Codex (only with `--data code`) |
 | Draft or summary declared `--data code --shareable` | FreeLLMAPI, cloud, workstation |
 | Review | cloud, Codex, workstation |
 | Anything else | cloud, workstation, Codex |
