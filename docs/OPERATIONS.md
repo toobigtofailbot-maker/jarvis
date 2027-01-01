@@ -25,9 +25,11 @@ Start with a question, open only what matters: `python -m jarvis.recall search "
 - `--as owner export FOLDER` writes a readable ICM workspace. It refuses a folder inside a Git repository.
 - `python -m jarvis.report` lists records that a checker found wrong.
 - To let workers see a private record, `add` the same text again with `--open`. They then see it with the source and tags you give now.
-- Deleting a record also erases its shared copies, what was merged into it, and any other record on that shelf with the same words. The answer names them.
+- Deleting a record also erases its shared copies, what was merged into it, and any other record on that shelf that now says the same words. An earlier wording in the history of a different record stays until that record is deleted. An old lesson that memory refused, because it looks like a credential, stays in the `knowledge` table; the audit says so. The answer names them.
 - Deleting does not reach old backups, the worker logs in `.state/jobs`, the review receipts in `control.sqlite` (findings), or the text of a task that Hermes keeps. Remove those by hand when the text itself must go.
 - A computer with access to Docker can read the volume. It is protected from workers and other projects, not from its administrator.
+
+- The claim on a task lasts 300 seconds and is not renewed while tests run, which may take 900. That is safe with one runner per runtime, which is the rule.
 
 ## Improve itself
 `python -m jarvis.improve` submits the next confirmed record tagged `improvement`. With `--rounds N` it also runs the runner, for at most N improvements; further options go to the runner. It stops at a blocked objective. Confirm one with `recall verify <id> --reason ...`. A private record is never submitted, because a task's text reaches workers. When a checker later reports that the fault is gone, the record is `resolved`; the report lists it under "Accepted", and `verify` opens it again.
@@ -52,7 +54,7 @@ Copy `context/_templates/project` to `context/<name>`, add the name with a new `
 
 ## Back up, restore, roll back
 - `stack.py backup FILE` runs online. `stack.py --stack NEW --port PORT restore FILE` works only on empty state. Encrypt the file before it leaves the host; it contains task text.
-- Runtime rollback: check out the previous commit, then `stack.py build` and `stack.py up`. Ledger tables only gain columns, so older code still reads them. Take a backup first.
+- Runtime rollback: check out the previous commit, then `stack.py build` and `stack.py up`. Take a backup first. Going back to before JARVIS-003 also needs that version's backup, restored into an empty state: old lessons were moved from the ledger into memory.
 - Work rollback: accepted work is an ordinary branch until someone merges it.
 
 ## Dedicated server (prepared, not provisioned)

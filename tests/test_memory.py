@@ -133,6 +133,10 @@ class Life(Base):
         self.assertEqual([x["id"] for x in self.m.resolved(OP)], [r["id"]])
         self.assertEqual((self.m.resolved(MK), self.m.resolved(OP_B)), ([], []))
         self.assertEqual(self.m.verify(OP, r["id"], "still there")["status"], "verified")
+        r = self.learn("Long names wrap", tier="private", tags=["improvement", "deal"])
+        self.m.judge(OP, r["id"], 1, False, seen("t2"))
+        r = self.learn("Long names wrap", tags=["improvement"], evidence=seen("t3"))
+        self.assertEqual((r["tier"], r["tags"], r["revision"]), ("open", ["improvement"], 2))
 
     def test_a_judgement_counts_only_for_the_live_words_that_were_shown(self):
         gone, folded, kept, moved = (self.learn(f"Port {w} is open") for w in ("one", "two", "three", "four"))
@@ -144,12 +148,27 @@ class Life(Base):
             self.assertEqual(self.m.get(OP, r["id"])["status"], want)
 
     def test_deleting_takes_records_with_the_same_words_along(self):
-        r, twin, other = (self.learn(f"The quay {w}") for w in ("is old", "is zanzibar", "is calm"))
-        self.m.correct(OP, r["id"], 1, "The quay is zanzibar", "", "x")
-        self.m.correct(OP, other["id"], 1, "The quay is windy", "", "x")
-        self.assertEqual({x["id"] for x in self.m.delete(OP, r["id"], "x")}, {r["id"], twin["id"]})
-        self.assertNotIn("zanzibar", self.everything())
-        self.assertEqual(self.texts(OP, "quay"), ["The quay is windy"])
+        for first in (0, 1):        # whichever of the two is named
+            word = ("zanzibar", "quokka")[first]
+            pair = [self.learn(f"The quay was {word}"), self.learn(f"The quay is {word}")]
+            self.m.correct(OP, pair[0]["id"], 1, f"The quay is {word}", "", "x")
+            self.assertEqual({x["id"] for x in self.m.delete(OP, pair[first]["id"], "x")}, {r["id"] for r in pair})
+            self.assertNotIn(word, self.everything())
+
+    def test_deleting_spares_a_record_that_says_what_this_one_said_earlier(self):
+        r, sound = self.learn("The pier is red"), self.learn("The pier is blue")
+        self.m.correct(OP, r["id"], 1, "The pier is blue", "", "x")
+        self.m.correct(OP, r["id"], 2, "The pier is green", "", "x")
+        self.assertEqual([x["id"] for x in self.m.delete(OP, r["id"], "x")], [r["id"]])
+        self.assertEqual(self.texts(OP, "pier"), [sound["title"]])
+
+    def test_a_failed_erasure_is_finished_by_asking_again(self):
+        r = self.learn("Quokka one")
+        self.m.correct(OP, r["id"], 1, "Quokka two", "", "x")
+        with mock.patch.object(Memory, "_drop_history", side_effect=OSError), self.assertRaises(OSError):
+            self.m.delete(OP, r["id"], "x")
+        self.m.delete(OP, r["id"], "x")
+        self.assertNotIn("Quokka", self.everything())
 
     def test_a_sign_makes_another_fact(self):
         self.assertNotEqual(self.learn("valid when x >= 0")["id"], self.learn("valid when x <= 0")["id"])

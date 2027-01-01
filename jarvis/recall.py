@@ -98,7 +98,7 @@ def main(argv=None):
             if a.do == "share":
                 body["projects"] = a.project
             r = call(f"memory/{a.id}/{a.do}", body)
-            print(f"{r['id']}: {r['status']}")
+            print(f"{r['id']}: {r['status']}", *(f"also erased: {i}" for i in r.get("erased", []) if i != r["id"]), sep="\n")
     except (OSError, GatewayError) as e:
         sys.exit(f"{type(e).__name__}: {e}")
 

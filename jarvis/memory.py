@@ -303,19 +303,20 @@ class Memory:
         with self.lock:
             r = self._find(who, rid, edit=True)
             # Records that say the same words go first: after a crash this one is still there to be deleted again.
-            order = [x for t in (*self._twins(r), r) for x in (t, *self._derived(t)) if x["status"] != "deleted"]
-            for x in order:
+            order = [x for t in (*self._twins(r), r) for x in (t, *self._derived(t))]
+            for x in order:             # erased ones too: a repeated request finishes what failed before
                 self._erase(x, who.name, clean(reason, 300) if x["id"] == rid else "its source was deleted")
-            return order
+            return [x for x in order if x["status"] != "deleted"]
 
     def _wordings(self, r):
         return [] if r["status"] == "deleted" else [r, *filter(None, map(self._read, self._history(r)))]
 
     def _twins(self, r):
-        """Other records whose present words this one has, or had before a correction."""
-        found = [self._read(self._path({**r, "id": _id(r["kind"], r["project"], w["title"], w["body"])})) for w in self._wordings(r) if r["kind"] != "shared"]
-        return [t for t in found if t and t["status"] != "deleted" and t["id"] not in (r["id"], r.get("into"))
-                and t["id"] == _id(t["kind"], t["project"], t["title"], t["body"])]
+        """Other records on the same shelf that now say the same words."""
+        def said(x):
+            return _id(x["kind"], x["project"], x["title"], x["body"])
+        return [] if r["status"] == "deleted" or r["kind"] == "shared" else [
+            x for x in self._all([self._path(r).parent]) if x["id"] != r["id"] and x["status"] not in ("merged", "deleted") and said(x) == said(r)]
 
     def _derived(self, r):
         """Shared copies of a record, and the records that were folded into it."""

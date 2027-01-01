@@ -7,15 +7,15 @@ JARVIS now has a private memory that its workers are given in small, permitted p
 | Question | Result | Evidence |
 |---|---|---|
 | Does memory find the right record? | For 66% of 58 questions, against 17% with the ten newest lessons as before. Plain word overlap does as well, embeddings 74% with a quarter more text; neither difference is reliable at this size | [retrieval.json](retrieval.json) |
-| Can a fresh session find its way? | Codex: all six answers right before and after; input tokens 102k before, 51k after on average, two runs each | [walk.json](walk.json) |
+| Can a fresh session find its way? | Codex: all six answers right before and after; input tokens 102k before, 51k after on average, two runs each, on `71cf3bb` | [walk.json](walk.json) |
 | The same with Claude? | All six right on both sides, no saving shown, one run each and not fully blind | [walk-claude.json](walk-claude.json) |
 | Does knowledge survive a new process and a restart? | Lessons of the first improvement reached the workers of the second, after the gateway was rebuilt and restarted | [continuity.json](continuity.json) |
 | Do reviewers block the right things? | 72 reviews of frozen commits. Real faults rejected 8 of 8 (old wording 6), commits with only rare faults 1 of 8 (old wording 0) | [review-rule.json](review-rule.json) |
 | Does it improve itself? | One of one finished improvement accepted: 2 tasks, 4 jobs, 519k input tokens of which 453k cached, 6 minutes of worker time | [improvement-1](improvement-1/objective.json) |
-| Are projects kept apart? | Every route refused to another project, private records refused to workers, in native tests. A private record in the real runs reached no worker | class `Memory` in `tests/native/test_native.py`, [continuity.json](continuity.json) |
+| Are projects kept apart? | Reading, searching and changing refused to another project, private records refused to workers, in native tests. The one private record in the real runs reached no worker | class `Memory` in `tests/native/test_native.py`, [continuity.json](continuity.json) |
 | Would TokenEconomizer or SkillOpt have helped? | The loop guard stayed silent on 102 good jobs, so it would have saved nothing. SkillOpt's gate agrees with the review rule that was chosen. Neither is installed | [optimisers.json](optimisers.json) |
 
-Contract and memory together took 585 to 764 tokens per real step.
+Contract and memory together took 585 to 834 tokens per real step.
 
 ## The five layers
 | Layer of ICM | Here |
@@ -40,7 +40,7 @@ Deviations from the method are explained where they occur, as it asks.
 | FreeLLMAPI | nobody | its verified integration is not merged yet |
 
 ## Independent review
-A fresh reviewer, who got the objective and the diff but no reasoning, reviewed three times. First: five faults that had to be fixed and eight smaller ones, most of them reproduced by attack scripts. Second: eleven closed, one gap in deletion left, four smaller points. All were repaired, each with a test. The third result is in the pull request.
+A fresh reviewer, who got the objective and the diff but no reasoning, reviewed three times. First: five faults that had to be fixed and eight smaller ones, most of them reproduced by attack scripts. Second: eleven closed, one gap in deletion left, four smaller points. All were repaired. Third: accepted, with six smaller points that were then repaired or written down. The result for the last commits is in the pull request.
 
 ## Limits
 - **Second improvement.** The computer was busy with other work, so the project's tests ran into their limit of 300 seconds and a sound-looking change was sent back. The limit is now 900 seconds, which is a repair of the harness during a run. It therefore does not count toward "two in a row" in the [roadmap](../../docs/ROADMAP.md).
@@ -53,4 +53,4 @@ A fresh reviewer, who got the objective and the diff but no reasoning, reviewed 
 - **The workstation's own runtime** was not touched. It gets memory when it is rebuilt after the merge.
 
 ## Rollback
-Back up first. Revert the squash commit, rebuild the images and restore the backup: old lessons are moved into memory at the first start, so the earlier version would not find them in its table.
+Back up first. Revert the squash commit, rebuild the images and restore the backup into an empty state: old lessons are moved into memory at the first start, so the earlier version would not find them in its table.

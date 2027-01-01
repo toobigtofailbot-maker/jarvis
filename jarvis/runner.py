@@ -394,7 +394,7 @@ class Runner:
             r = self.job(self.mk, self.maker, objective, name, prompt, wt, "write", claim=t["id"])
             usage, used = r["usage"], receipt(r["session_id"], name)
         # After a test run that only took too long, finding nothing to repair is an answer, and the same commit is checked again.
-        slow = bool(rejected) and rejected[-1].startswith(f"Tests fail on this commit:\n{SLOW}")
+        slow = bool(rejected and prior) and start == prior["head"] and rejected[-1].startswith(f"Tests fail on this commit:\n{SLOW}")
         head = self.commit(wt, t, start, may_stand=t["objective"] or slow)
         self.git("update-ref", f"refs/jarvis/{t['id']}/r{run}", head)   # reachable for the checker and later repairs
         changed = self.changed(base, head)

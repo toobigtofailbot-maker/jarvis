@@ -438,8 +438,10 @@ class Memory(Base):
 
     def test_a_crash_between_acceptance_and_learning_loses_nothing(self):
         t, body = self.accept(1, "")
+        bad, other = self.accept(2, "", H2)
         self.kill()
         db = sqlite3.connect(self.state / "control.sqlite")
+        db.execute("INSERT INTO unlearned VALUES('alpha',?,?,?,'ck-b',?)", (bad, other["run_id"], H2, json.dumps({"lesson": 5})))      # holds up nothing
         db.execute("INSERT INTO unlearned VALUES('alpha',?,?,?,'ck-a',?)", (t, body["run_id"], H1, json.dumps({"lesson": "Tides matter", "known": None, "findings": None})))
         db.execute("INSERT INTO unlearned VALUES('alpha',?,999,?,'ck-a',?)", (t, H1, json.dumps({"lesson": "Never accepted", "known": None, "findings": None})))
         db.commit(), db.close()
