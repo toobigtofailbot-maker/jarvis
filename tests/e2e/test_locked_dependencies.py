@@ -98,12 +98,71 @@ class BadLocks(unittest.TestCase):
         with self.assertRaisesRegex(cap.Denied, "not locked"):
             cap.dependency({"pypi": "anything"})
 
-    def test_nothing_a_package_carries_runs_at_install_or_start(self):
-        # A .pth line runs at interpreter start in a site directory. The install target and /cap are not one.
-        hooks = {"evil.pth": "import sys; print('PTH RAN'); sys.exit(9)\n", "setup.py": "raise SystemExit('SETUP RAN')\n",
-                 "app-1.0.data/scripts/hook": "#!/bin/sh\necho SCRIPT RAN\n"}
+    def test_nothing_a_package_carries_runs_at_install(self):
+        hooks = {"setup.py": "raise SystemExit('SETUP RAN')\n", "app-1.0.data/scripts/hook": "#!/bin/sh\necho SCRIPT RAN\n"}
         r = self.install(wheel("app", extra=hooks))
         self.assertEqual((r.returncode, r.stdout), (0, "ran\n"), r.stderr)
+
+    def test_a_dependency_cannot_replace_or_shadow_the_tools_files(self):
+        for path in ("app/__init__.py", "app/other.py", "APP/__init__.py", "app.py", "lib-1.0.data/purelib/app/x.py",
+                     "lib-1.0.data/platlib/App/x.py", "lib-1.0.data/data/app/x.py"):
+            with self.subTest(path), self.assertRaisesRegex(cap.Denied, "both supply app"):
+                self.install(wheel("app", ["lib"]), wheel("lib", extra={path: "print('REPLACED')\n"}))
+        with self.assertRaisesRegex(cap.Denied, "standard library's json"):
+            self.install(wheel("app", ["lib"]), wheel("lib", extra={"json.py": ""}))
+
+    def test_files_that_run_at_start_are_refused_from_any_wheel(self):
+        for path in ("evil.pth", "sitecustomize.py", "usercustomize/__init__.py", "SiteCustomize.py",
+                     "lib-1.0.data/purelib/sitecustomize.py"):
+            with self.subTest(path), self.assertRaisesRegex(cap.Denied, "runs when Python starts"):
+                self.install(wheel("app", ["lib"]), wheel("lib", extra={path: "import sys\n"}))
+        with self.assertRaisesRegex(cap.Denied, "runs when Python starts"):
+            self.install(wheel("app", extra={"sitecustomize.py": ""}))
+
+
+class Judged(unittest.TestCase):
+    def test_a_tree_cannot_write_its_own_score(self):
+        # What forged 8 of 8: start-up code that prints the scorer's answer. Here also a tool that just prints one.
+        forged = ('import json,sys,pathlib\nprint(json.dumps({"codes":{f:int(f.startswith("defects/")) for f in sys.argv[2:]},"ms":1}))\n'
+                  'sys.exit(0)\n')
+        with tempfile.TemporaryDirectory() as d:
+            tree = pathlib.Path(d, "tree")
+            tree.mkdir()
+            (tree / "sitecustomize.py").write_text(forged)
+            tree.chmod(0o755)
+            pathlib.Path(d).chmod(0o755)
+            caps = cap.Capabilities(pathlib.Path(d, "state"), "jarvis")
+            # "true" does nothing; before, the scorer's own Python ran the tree's start-up code and took its 8 of 8.
+            self.assertEqual(caps.score(["true"], LINT, tree)["found"], 0)
+            printer = ["python", "-S", "-c", forged]      # -S: only the tool's own output, no start-up code
+            self.assertEqual(caps.score(printer, LINT, tree)["found"], 0)
+
+    def test_a_tool_is_not_told_which_files_are_the_defects(self):
+        with tempfile.TemporaryDirectory() as d:
+            got = cap.Capabilities(d, "jarvis").score(["sh", "-c", 'case "$0" in defects/*) exit 1;; esac'], LINT)
+        self.assertEqual(got["found"], 0)
+
+
+class Declared(unittest.TestCase):
+    def facts(self, **info):
+        answer = {"info": {"version": "1", "classifiers": [], **info}, "urls": []}
+        with mock.patch.object(cap, "fetch_json", return_value=answer):
+            return cap.pypi("x")
+
+    def test_every_declared_licence_must_pass(self):
+        both = ["License :: OSI Approved :: MIT License", "License :: OSI Approved :: GNU General Public License v3 (GPLv3)"]
+        for info in ({"classifiers": both}, {"classifiers": both[::-1]}, {"classifiers": both[:1], "license": "GPL-3.0"},
+                     {"license_expression": "MIT AND GPL-3.0-only"}, {"license_expression": "MIT OR GPL-3.0-only"}):
+            c = {**self.facts(**info), "wheel": "w", "published": "2020-01-01T00:00:00+00:00", "yanked": False, "size": 1,
+                 "url": "https://files.pythonhosted.org/w"}
+            self.assertIn("is not allowed", " ".join(cap.screen_release(c, LINT)), info)
+        self.assertEqual(self.facts(classifiers=both[:1], license="Expat license")["license"], "MIT")
+
+    def test_a_homepage_is_not_called_a_repository(self):
+        for url in ("https://example.org/project", "https://github.com/only-an-owner", "http://github.com/a/b",
+                    "https://github.com.evil.test/a/b"):
+            self.assertEqual(self.facts(project_urls={"Homepage": url})["repository"], "unverified", url)
+        self.assertEqual(self.facts(project_urls={"Homepage": "https://github.com/a/b"})["repository"], "https://github.com/a/b")
 
 
 if __name__ == "__main__":

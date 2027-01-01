@@ -103,6 +103,13 @@ def fetch_json(url):
     return json.loads(fetch(url))
 
 
+def repository(url):
+    """A link to a repository on a known forge, as the publisher declares it. Nothing shows the wheel was built from it."""
+    u = urllib.parse.urlparse(str(url or ""))
+    forge = u.scheme == "https" and u.hostname in ("github.com", "gitlab.com", "codeberg.org", "bitbucket.org")
+    return url if forge and len([x for x in u.path.split("/") if x]) >= 2 else "unverified"
+
+
 def pypi(name, version=None, sha256=None):
     """Release facts from the package index, for the wheel the sandbox can run: the one with this hash, when given."""
     d = fetch_json(f"https://pypi.org/pypi/{name}/{version + '/' if version else ''}json")
@@ -112,9 +119,14 @@ def pypi(name, version=None, sha256=None):
         and (sha256 is None or u["digests"]["sha256"] == sha256)), None)
     urls = {k.lower(): v for k, v in (info.get("project_urls") or {}).items()}
     declared = next((urls[k] for k in ("repository", "source", "source code", "github", "homepage") if k in urls), info.get("home_page"))
-    license_ = info.get("license_expression") or next((c.rsplit(" :: ", 1)[1] for c in info.get("classifiers") or []
-                                                       if c.startswith("License ::")), info.get("license") or "unknown")
-    return {"id": name, "version": info["version"], "license": {"MIT License": "MIT"}.get(license_, license_),
+    # Every declared licence has to pass, so all of them are kept.
+    declared_licences = [info["license_expression"]] if info.get("license_expression") else [
+        c.rsplit(" :: ", 1)[1] for c in info.get("classifiers") or [] if c.startswith("License ::")]
+    said = (info.get("license") or "").strip()
+    if said and not info.get("license_expression") and (not declared_licences or len(said) <= 40 and "\n" not in said):
+        declared_licences.append(said)      # a long text beside classifiers is the licence itself, not another name
+    license_ = " AND ".join(sorted({{"MIT License": "MIT", "Expat license": "MIT"}.get(x, x) for x in declared_licences})) or "unknown"
+    return {"id": name, "version": info["version"], "license": license_, "repository": repository(declared),
             "source": declared or f"https://pypi.org/project/{name}/", "declared_source": str(declared or "").startswith("https://"),
             "requires": [r for r in info.get("requires_dist") or [] if "extra ==" not in r],
             "yanked": bool(info.get("yanked")), "wheel": wheel and wheel["filename"], "url": wheel and wheel["url"],
@@ -155,7 +167,7 @@ def screen_release(c, need):
         return ["no wheel for the sandbox platform with the locked hash"]
     age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(c["published"])
     return [why for bad, why in (
-        (c["license"] not in need["licenses"], f"license {c['license']} is not allowed"),
+        (not all(x in need["licenses"] for x in c["license"].split(" AND ")), f"license {c['license']} is not allowed"),
         (c["yanked"], "release was yanked"),
         (c["size"] > need["max_mb"] * 1e6, "artifact too large"),
         (age.days < need["min_age_days"], f"released {age.days} days ago; cooling-off is {need['min_age_days']}"),
@@ -196,8 +208,27 @@ if locked is not None:
     have = {(norm(n), v) for n, v in locked}
     if needed != have:
         sys.exit(f"the locked set is not what is needed: extra {sorted(have - needed)}, missing {sorted(needed - have)}")
-run([*pip, "--no-deps", "--no-compile", "--target", "/tmp/t", *map(str, pathlib.Path("/tmp/w").glob("*.whl"))])
-run(["cp", "-r", "/tmp/t/.", "/out/"])
+# Each wheel goes into its own folder first, so what it really puts there (.data folders included) can be compared.
+taken = {}
+for i, wheel in enumerate(sorted(pathlib.Path("/tmp/w").glob("*.whl"))):
+    target = pathlib.Path(f"/tmp/t/{i}")
+    run([*pip, "--no-deps", "--no-compile", "--target", str(target), str(wheel)])
+    names = set()
+    for f in (p.relative_to(target) for p in target.rglob("*") if not p.is_dir()):
+        top = f.parts[0].casefold()
+        shared = top in ("bin", "share", "include", "etc", "man")     # folders several packages may add files to
+        module = top.split(".")[0]
+        if f.suffix.casefold() == ".pth" or not shared and module in ("sitecustomize", "usercustomize"):
+            sys.exit(f"{wheel.name} carries a file that runs when Python starts: {f}")
+        if not shared and module in sys.stdlib_module_names:
+            sys.exit(f"{wheel.name} would replace the standard library's {module}")
+        # app.py, app/ and App.so are one import name; in a shared folder only the same file clashes.
+        names.add(f.as_posix().casefold() if shared else module)
+    for n in names:
+        if n in taken:
+            sys.exit(f"{wheel.name} and {taken[n]} both supply {n}")
+        taken[n] = wheel.name
+    run(["cp", "-r", f"{target}/.", "/out/"])
 """
 
 
@@ -321,16 +352,19 @@ class Capabilities:
         if "cases" in need:
             return self.score_cases(argv, need["cases"], corpus, cap)
         files = sorted(p.relative_to(corpus).as_posix() for p in corpus.rglob("*.py"))
-        script = "import subprocess,sys,json,time\nargv=json.loads(sys.argv[1]);t=time.time()\n" \
-                 "r={f:subprocess.run([*argv,f],capture_output=True).returncode for f in sys.argv[2:]}\n" \
-                 "print(json.dumps({'codes':r,'ms':round((time.time()-t)*1000/len(r))}))"
-        r = sandbox(["python", "-c", script, json.dumps(argv), *files], cap=cap, src=corpus)
-        if r.returncode:
-            raise Denied("functional test failed: " + r.stderr[-400:])
-        got = json.loads(r.stdout)
+        # One container per file, and the exit code is read here: nothing in the candidate's tree can report for it.
+        codes, t = {}, time.monotonic()
+        for f in files:
+            with tempfile.TemporaryDirectory() as one:
+                case = pathlib.Path(one) / "case.py"        # the file's own name would give the answer away
+                case.write_bytes((corpus / f).read_bytes())
+                case.chmod(0o644)
+                pathlib.Path(one).chmod(0o755)
+                codes[f] = sandbox([*argv, case.name], cap=cap, src=one).returncode
+        ms = round((time.monotonic() - t) * 1000 / len(files))
         bad = [f for f in files if f.startswith("defects/")]
-        return {"found": sum(got["codes"][f] == 1 for f in bad), "defects": len(bad),
-                "false_alarms": sum(got["codes"][f] != 0 for f in files if f not in bad), "ms_per_file": got["ms"]}
+        return {"found": sum(codes[f] == 1 for f in bad), "defects": len(bad),
+                "false_alarms": sum(codes[f] != 0 for f in files if f not in bad), "ms_per_file": ms}
 
     def score_cases(self, argv, cases, corpus, cap=None):
         """For tools that are not linters. Each case gives args and what must come out; "exit" other than 0 makes it a
@@ -375,9 +409,9 @@ class Capabilities:
                 continue
             c = {**found, **deps, "argv": spec["argv"], "need": need["need"], "tags": need["tags"],
                  **{k: need[k] for k in ("data_class", "egress", "credentials", "cost_units")}}
-            entry = {k: c[k] for k in ("id", "version", "license", "source", "sha256")}
+            entry = {k: c.get(k) for k in ("id", "version", "license", "source", "repository", "sha256")}
             if deps:
-                entry["deps"] = [{k: x[k] for k in ("id", "version", "license", "source", "sha256")} for x in c["deps"]]
+                entry["deps"] = [{k: x.get(k) for k in ("id", "version", "license", "source", "repository", "sha256")} for x in c["deps"]]
             report["candidates"].append(entry)
             known = self.status(c["id"], c["version"])
             if known in ("active", "disabled", "revoked"):
@@ -395,8 +429,6 @@ class Capabilities:
             try:
                 c["tree"] = self.install(c)
             except Denied as e:
-                if not deps:
-                    raise
                 entry["result"] = f"refused: {e}"
                 self._move(c, "revoked", [str(e)])
                 continue
