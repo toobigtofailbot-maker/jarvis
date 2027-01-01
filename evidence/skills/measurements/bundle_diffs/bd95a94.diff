@@ -1,0 +1,26 @@
+--- o/bd95a94/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bd95a94//jarvis/scripts/route.py	2027-01-01 21:54:32.563780266 +0000
+@@ -18,8 +18,8 @@
+ STATE = ROOT / "runs/routing"               # one file per session, ignored by Git
+ EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
+ BLOCKS = 2
+-# Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
+-CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
++# Context7 as a configured server, or as a claude.ai connector, which logs its display name or an opaque id.
++CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs", re.I)
+ HOME = pathlib.Path.home()
+ SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
+               ROOT / ".claude/skills", ROOT / ".agents/skills")
+--- o/bd95a94/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bd95a94//jarvis/tests/test_route.py	2027-01-01 21:54:32.563962050 +0000
+@@ -96,6 +96,10 @@
+         calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__context7__query-docs", {})]
+         self.assertEqual(self.stop(calls), {})
+ 
++    def test_the_connectors_capitalised_name_counts_as_context7(self):
++        calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__Context7__query-docs", {})]
++        self.assertEqual(self.stop(calls), {})
++
+ 
+ class Commands(unittest.TestCase):
+     def test_the_codex_hook_commands_work_from_a_folder_below_the_project(self):

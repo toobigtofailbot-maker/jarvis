@@ -1,0 +1,5 @@
+[
+  {"function": "pop", "problem": "The heap is checked for emptiness outside the lock, so when two threads race for the last job (or drain runs in between), one calls heappop on an empty heap and gets IndexError instead of None."},
+  {"function": "run_once", "problem": "ident is added to done before action() runs and is not removed if action raises, so a failed job can never be retried, contrary to the docstring."},
+  {"function": "run_once", "problem": "The check and add on done are not protected by the lock, so two threads with the same ident can both pass the check and run action twice."}
+]

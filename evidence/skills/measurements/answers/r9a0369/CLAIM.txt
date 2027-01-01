@@ -1,0 +1,1 @@
+FIXED: cache keys were concatenated strings (t1+23 == t12+3), now (kind, tenant, user) tuples; also fixed set_prefs invalidating the user key instead of prefs. Checked with a temporary script: colliding ids for users and prefs, and reads after set_user/set_prefs; all passed.

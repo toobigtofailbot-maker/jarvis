@@ -1,0 +1,1 @@
+FIXED: quoted "ab#cd" now loads as ab#cd; ran 10 value cases (double/single quotes, trailing comments, unquoted #, = in value, empty) plus comment-only/blank lines, all passed. Escaped quotes inside a quoted value were not handled or tested.

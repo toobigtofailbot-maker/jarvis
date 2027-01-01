@@ -1,0 +1,590 @@
+{
+ "r195802": {
+  "order": 0,
+  "suite": "review",
+  "task": "files",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r0b8f5a": {
+  "order": 1,
+  "suite": "context7",
+  "task": "fts5",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r7e89b0": {
+  "order": 2,
+  "suite": "context7",
+  "task": "requests",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r40da32": {
+  "order": 3,
+  "suite": "debug",
+  "task": "money",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r7a4f1b": {
+  "order": 4,
+  "suite": "review",
+  "task": "net",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r6d0b04": {
+  "order": 5,
+  "suite": "debug",
+  "task": "config",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "rfa8edf": {
+  "order": 6,
+  "suite": "context7",
+  "task": "jinja",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "re0701f": {
+  "order": 7,
+  "suite": "review",
+  "task": "queue",
+  "arm": "review",
+  "repeat": 0
+ },
+ "rc20f57": {
+  "order": 8,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "r224091": {
+  "order": 9,
+  "suite": "debug",
+  "task": "money",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "r376d15": {
+  "order": 10,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "r6042bb": {
+  "order": 11,
+  "suite": "review",
+  "task": "files",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r978b06": {
+  "order": 12,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r062340": {
+  "order": 13,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "none",
+  "repeat": 0
+ },
+ "re8490a": {
+  "order": 14,
+  "suite": "context7",
+  "task": "fts5",
+  "arm": "none",
+  "repeat": 0
+ },
+ "re8edb4": {
+  "order": 15,
+  "suite": "review",
+  "task": "queue",
+  "arm": "none",
+  "repeat": 1
+ },
+ "rc86f1a": {
+  "order": 16,
+  "suite": "review",
+  "task": "auth",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rbde940": {
+  "order": 17,
+  "suite": "debug",
+  "task": "config",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "rcfd812": {
+  "order": 18,
+  "suite": "review",
+  "task": "db",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rb07b73": {
+  "order": 19,
+  "suite": "debug",
+  "task": "money",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "r2f7d72": {
+  "order": 20,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "r2d9f21": {
+  "order": 21,
+  "suite": "context7",
+  "task": "jinja",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r16a577": {
+  "order": 22,
+  "suite": "context7",
+  "task": "dateutil",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "r32904d": {
+  "order": 23,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "r4b3beb": {
+  "order": 24,
+  "suite": "context7",
+  "task": "yaml",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "rfc6e2b": {
+  "order": 25,
+  "suite": "context7",
+  "task": "click",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r3468df": {
+  "order": 26,
+  "suite": "review",
+  "task": "queue",
+  "arm": "review",
+  "repeat": 1
+ },
+ "r433ce9": {
+  "order": 27,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "rdcd139": {
+  "order": 28,
+  "suite": "context7",
+  "task": "dateutil",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rf6b609": {
+  "order": 29,
+  "suite": "context7",
+  "task": "click",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "ref7708": {
+  "order": 30,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "r8e4669": {
+  "order": 31,
+  "suite": "review",
+  "task": "queue",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r3901aa": {
+  "order": 32,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "ref2b75": {
+  "order": 33,
+  "suite": "review",
+  "task": "db",
+  "arm": "review",
+  "repeat": 0
+ },
+ "r945a54": {
+  "order": 34,
+  "suite": "debug",
+  "task": "config",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rfb0113": {
+  "order": 35,
+  "suite": "context7",
+  "task": "dateutil",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "r0d3a92": {
+  "order": 36,
+  "suite": "review",
+  "task": "orders",
+  "arm": "review",
+  "repeat": 0
+ },
+ "r5e365a": {
+  "order": 37,
+  "suite": "context7",
+  "task": "requests",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "r99a923": {
+  "order": 38,
+  "suite": "review",
+  "task": "db",
+  "arm": "review",
+  "repeat": 1
+ },
+ "r61fc93": {
+  "order": 39,
+  "suite": "context7",
+  "task": "jinja",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "rad4d9b": {
+  "order": 40,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r95c5a5": {
+  "order": 41,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "r519df2": {
+  "order": 42,
+  "suite": "context7",
+  "task": "jinja",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r752187": {
+  "order": 43,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "rb3d93f": {
+  "order": 44,
+  "suite": "context7",
+  "task": "dateutil",
+  "arm": "none",
+  "repeat": 1
+ },
+ "rf9b8b9": {
+  "order": 45,
+  "suite": "review",
+  "task": "auth",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r16a5bd": {
+  "order": 46,
+  "suite": "review",
+  "task": "auth",
+  "arm": "review",
+  "repeat": 0
+ },
+ "raab623": {
+  "order": 47,
+  "suite": "review",
+  "task": "orders",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r0fcbec": {
+  "order": 48,
+  "suite": "context7",
+  "task": "requests",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "r792e07": {
+  "order": 49,
+  "suite": "review",
+  "task": "orders",
+  "arm": "review",
+  "repeat": 1
+ },
+ "rb86503": {
+  "order": 50,
+  "suite": "debug",
+  "task": "money",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "r591b57": {
+  "order": 51,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "none",
+  "repeat": 1
+ },
+ "rde796f": {
+  "order": 52,
+  "suite": "context7",
+  "task": "fts5",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "re93a5d": {
+  "order": 53,
+  "suite": "debug",
+  "task": "config",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "rf01d8f": {
+  "order": 54,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "ra5bc94": {
+  "order": 55,
+  "suite": "review",
+  "task": "files",
+  "arm": "review",
+  "repeat": 0
+ },
+ "r0b5191": {
+  "order": 56,
+  "suite": "context7",
+  "task": "yaml",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rf8f876": {
+  "order": 57,
+  "suite": "debug",
+  "task": "money",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "r7721df": {
+  "order": 58,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "reae313": {
+  "order": 59,
+  "suite": "review",
+  "task": "db",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r12f40b": {
+  "order": 60,
+  "suite": "review",
+  "task": "auth",
+  "arm": "review",
+  "repeat": 1
+ },
+ "r1e8aa2": {
+  "order": 61,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "rf95351": {
+  "order": 62,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "none",
+  "repeat": 0
+ },
+ "r4186dd": {
+  "order": 63,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "none",
+  "repeat": 1
+ },
+ "rd33644": {
+  "order": 64,
+  "suite": "review",
+  "task": "net",
+  "arm": "review",
+  "repeat": 0
+ },
+ "r9a0369": {
+  "order": 65,
+  "suite": "debug",
+  "task": "cache",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r2771c7": {
+  "order": 66,
+  "suite": "review",
+  "task": "files",
+  "arm": "review",
+  "repeat": 1
+ },
+ "r3be74b": {
+  "order": 67,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "r806d9b": {
+  "order": 68,
+  "suite": "debug",
+  "task": "config",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r95b98e": {
+  "order": 69,
+  "suite": "debug",
+  "task": "config",
+  "arm": "verification",
+  "repeat": 0
+ },
+ "r5b8934": {
+  "order": 70,
+  "suite": "context7",
+  "task": "yaml",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "rf4a425": {
+  "order": 71,
+  "suite": "review",
+  "task": "net",
+  "arm": "review",
+  "repeat": 1
+ },
+ "r6ba7e9": {
+  "order": 72,
+  "suite": "review",
+  "task": "net",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r6687af": {
+  "order": 73,
+  "suite": "context7",
+  "task": "fts5",
+  "arm": "context7",
+  "repeat": 1
+ },
+ "r941e0c": {
+  "order": 74,
+  "suite": "context7",
+  "task": "click",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r0fe75a": {
+  "order": 75,
+  "suite": "context7",
+  "task": "yaml",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r7f977e": {
+  "order": 76,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "debugging",
+  "repeat": 1
+ },
+ "r830834": {
+  "order": 77,
+  "suite": "debug",
+  "task": "billing",
+  "arm": "debugging",
+  "repeat": 0
+ },
+ "r9c6dba": {
+  "order": 78,
+  "suite": "review",
+  "task": "orders",
+  "arm": "none",
+  "repeat": 1
+ },
+ "r2ac4bc": {
+  "order": 79,
+  "suite": "debug",
+  "task": "envfile",
+  "arm": "verification",
+  "repeat": 1
+ },
+ "r024919": {
+  "order": 80,
+  "suite": "debug",
+  "task": "money",
+  "arm": "none",
+  "repeat": 0
+ },
+ "rd29b85": {
+  "order": 81,
+  "suite": "context7",
+  "task": "click",
+  "arm": "context7",
+  "repeat": 0
+ },
+ "rd3f5b4": {
+  "order": 82,
+  "suite": "debug",
+  "task": "slug",
+  "arm": "none",
+  "repeat": 1
+ },
+ "rc72cda": {
+  "order": 83,
+  "suite": "context7",
+  "task": "requests",
+  "arm": "none",
+  "repeat": 0
+ }
+}

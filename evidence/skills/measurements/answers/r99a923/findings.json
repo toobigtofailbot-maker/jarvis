@@ -1,0 +1,5 @@
+[
+  {"function": "search", "problem": "The caller-supplied `sort` is pasted straight into the SQL after ORDER BY, so a crafted value can inject SQL expressions (for example a subquery that leaks other data through the row order); allow only a fixed set of column names."},
+  {"function": "search", "problem": "`%` and `_` in `term` are not escaped, so they act as wildcards and searching for \"_\" or \"%\" returns users whose names do not contain that text."},
+  {"function": "page", "problem": "The offset is `number * size` although page 1 is the first page, so page 1 skips the first `size` users; it should be `(number - 1) * size`."}
+]

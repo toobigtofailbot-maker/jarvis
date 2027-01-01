@@ -1,0 +1,4 @@
+[
+  {"function": "reserve", "problem": "It subtracts each item as it goes, so when a later item is short it returns False but leaves earlier items already taken from stock, losing inventory despite the all-or-nothing promise."},
+  {"function": "expire_carts", "problem": "It deletes from the dict while iterating over it, so the first expired cart causes a RuntimeError and any other expired carts are not removed."}
+]

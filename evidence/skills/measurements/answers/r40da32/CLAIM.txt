@@ -1,0 +1,1 @@
+FIXED: to_cents now parses with Decimal instead of float; checked total of 19.99 = 19.99, round-trip of every cent from -2000.00 to 10000.00, multi-line/quantity totals, refund() (shares to_cents), float and padded-string input.

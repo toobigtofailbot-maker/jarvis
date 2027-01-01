@@ -1,0 +1,1 @@
+FIXED: merge() now deep-copies DEFAULTS; ran a script confirming headers from one with_header() call do not appear in the next, and DEFAULTS stays unchanged after settings() with and without overrides and nested mutation.

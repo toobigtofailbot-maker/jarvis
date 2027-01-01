@@ -1,0 +1,62 @@
+{
+ "b6deceb": {
+  "task": "screen",
+  "arm": "bundle",
+  "repeat": 1
+ },
+ "b1332a1": {
+  "task": "since",
+  "arm": "bundle",
+  "repeat": 1
+ },
+ "b2c0146": {
+  "task": "ctx7",
+  "arm": "bundle",
+  "repeat": 1
+ },
+ "bde06ce": {
+  "task": "since",
+  "arm": "bundle",
+  "repeat": 0
+ },
+ "bd61aa9": {
+  "task": "since",
+  "arm": "plain",
+  "repeat": 0
+ },
+ "b23c417": {
+  "task": "screen",
+  "arm": "plain",
+  "repeat": 0
+ },
+ "b7b382e": {
+  "task": "since",
+  "arm": "plain",
+  "repeat": 1
+ },
+ "b2e71ef": {
+  "task": "ctx7",
+  "arm": "plain",
+  "repeat": 1
+ },
+ "bd95a94": {
+  "task": "ctx7",
+  "arm": "plain",
+  "repeat": 0
+ },
+ "b1e43bb": {
+  "task": "screen",
+  "arm": "bundle",
+  "repeat": 0
+ },
+ "b3f62f8": {
+  "task": "ctx7",
+  "arm": "bundle",
+  "repeat": 0
+ },
+ "b724c60": {
+  "task": "screen",
+  "arm": "plain",
+  "repeat": 1
+ }
+}

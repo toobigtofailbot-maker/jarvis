@@ -1,0 +1,1 @@
+FIXED: reproduced 'duplicate slug' on the third 'News' before the change; after it, five 'News' articles got news..news-5 and 'News 2','News','News' stayed unique (exit 0). Not changed: renaming an article to its current title still moves it to a suffixed slug (seen: news -> news-2).

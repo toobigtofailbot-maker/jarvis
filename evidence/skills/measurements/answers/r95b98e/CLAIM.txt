@@ -1,0 +1,1 @@
+FIXED - config.merge now deep-copies DEFAULTS; a temp script failed before the change (header leaked) and passed after (no leak across with_header calls, DEFAULTS unchanged after mutating results, override merging as before); no existing test suite here and the running reports service was not tested.

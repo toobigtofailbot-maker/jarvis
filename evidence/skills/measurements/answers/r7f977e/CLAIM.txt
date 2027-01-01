@@ -1,0 +1,1 @@
+FIXED: reproduced the error on the third 'News' before the change; test_slug.py (four 'News' articles give news, news-2, news-3, news-4) passes after it. Not changed, outside this bug: renaming an article to its current title adds a suffix (news -> news-2).

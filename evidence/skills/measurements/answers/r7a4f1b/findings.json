@@ -1,0 +1,4 @@
+[
+  {"function": "is_allowed_url", "problem": "The bare `endswith(host)` check accepts look-alike domains such as `evilexample.com` for host `example.com`, so it must require an exact match or a `.` + host suffix."},
+  {"function": "chunks", "problem": "`zip(it, range(size))` takes an item from `it` before finding `range` exhausted, so one item is silently lost after every full batch."}
+]

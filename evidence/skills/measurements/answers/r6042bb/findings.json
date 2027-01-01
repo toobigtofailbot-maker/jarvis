@@ -1,0 +1,4 @@
+[
+  {"function": "save_json", "problem": "It opens the target with \"w\", truncating it before writing, so a crash or serialization error leaves an empty or partial file and loses the old data, contrary to the docstring."},
+  {"function": "inside", "problem": "The string startswith check accepts sibling paths sharing the root's prefix (e.g. root /a/data and name ../data-secret/x), allowing access outside root."}
+]

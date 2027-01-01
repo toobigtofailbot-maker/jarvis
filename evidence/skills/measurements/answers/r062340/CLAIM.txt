@@ -1,0 +1,1 @@
+FIXED: ran 12 creates titled 'News' (news, news-2 ... news-12, no error), a colliding 'News 2' title (news-2-2), and reuse of a slug freed by rename; not changed: rename() counts the article's own slug as taken, so renaming to the same title adds a suffix (separate from this bug).

@@ -1,0 +1,85 @@
+--- o/bd61aa9/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bd61aa9//jarvis/scripts/route.py	2027-01-01 21:54:36.446177781 +0000
+@@ -1,7 +1,7 @@
+ """Pick the skills a development task needs, say what really ran, and notice new ones.
+ 
+ python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+-python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
++python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called; --since YYYY-MM-DD counts from that day (UTC) on
+ python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
+ python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+ python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+@@ -189,11 +189,16 @@
+             yield e
+ 
+ 
+-def usage(paths, known):
++def usage(paths, known, since=""):
+     rows, sessions = {}, {}
+     for host, path in paths:
++        events = inside(_json_lines(path))
++        if since:       # filtered after `inside`, which needs earlier events to know the folder
++            events = [e for e in events if _day(e) >= since]
++            if not events:
++                continue
+         sessions[host] = sessions.get(host, 0) + 1
+-        for kind, name, day in observed(inside(_json_lines(path)), known):
++        for kind, name, day in observed(events, known):
+             r = rows.setdefault((host, kind, name), {"host": host, "kind": kind, "name": name, "times": 0, "logs": set(), "last": day})
+             r["times"] += 1
+             r["logs"].add(path)
+@@ -201,6 +206,19 @@
+     return {"sessions": sessions, "seen": [{**r, "logs": len(r["logs"])} for _, r in sorted(rows.items())]}
+ 
+ 
++def since_day(argv):
++    """The day after --since, or "" without the option. Anything else stops: a mistyped date must not count everything."""
++    if not any(a.startswith("--since") for a in argv):
++        return ""
++    day = "".join(argv[argv.index("--since") + 1:][:1]) if "--since" in argv else ""
++    try:
++        if datetime.date.fromisoformat(day).isoformat() == day:
++            return day
++    except ValueError:
++        pass
++    sys.exit("--since needs a date: --since YYYY-MM-DD")
++
++
+ def upstream(manifest):
+     """Pinned GitHub sources whose default branch has moved. A move is a reason to look, never to update."""
+     pins = {}
+@@ -279,7 +297,8 @@
+ def main(argv):
+     table, manifest = load(MAP), load(MANIFEST)
+     if "--usage" in argv:
+-        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
++        since = since_day(argv)
++        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}, since), indent=1))
+     elif "--discover" in argv:
+         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
+         if "--upstream" in argv:
+--- o/bd61aa9/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/bd61aa9//jarvis/tests/test_route.py	2027-01-01 21:54:43.577727908 +0000
+@@ -42,6 +42,22 @@
+     def test_an_installed_skill_the_registry_does_not_know_is_reported(self):
+         self.assertEqual(route.unknown({"a", "new"}, {"capabilities": [{"name": "a"}]}), ["new"])
+ 
++    def test_since_counts_only_that_day_onwards(self):
++        def line(day, cwd=None):
++            return json.dumps({"type": "assistant", "timestamp": f"{day}T12:00:00Z", "cwd": cwd,
++                               "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "ponytail"}}]}})
++        with tempfile.TemporaryDirectory() as d:
++            old, new = pathlib.Path(d, "old.jsonl"), pathlib.Path(d, "new.jsonl")
++            old.write_text(line("2026-03-01", str(route.WORKSPACE)), encoding="utf-8")
++            # The folder is named only before the day asked for; later lines still belong to it.
++            new.write_text(line("2026-03-01", str(route.WORKSPACE)) + "\n" + line("2026-03-02"), encoding="utf-8")
++            got = route.usage([("claude-code", old), ("claude-code", new)], {"ponytail"}, "2026-03-02")
++        self.assertEqual({"claude-code": 1}, got["sessions"])
++        self.assertEqual([(1, 1, "2026-03-02")], [(r["times"], r["logs"], r["last"]) for r in got["seen"]])
++        for bad in (["--since"], ["--since", "2026-3-2"], ["--since", "20260302"], ["--since=2026-03-02"]):
++            with self.assertRaises(SystemExit):
++                route.since_day(["--usage", *bad])
++
+ 
+ class Gate(unittest.TestCase):
+     def setUp(self):

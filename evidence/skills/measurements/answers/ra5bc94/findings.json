@@ -1,0 +1,4 @@
+[
+  {"function": "save_json", "problem": "Opening the target with \"w\" empties it before writing, so a crash or a serialization error leaves an empty or partial file and the old data is lost; write to a temp file in the same folder, fsync, then os.replace."},
+  {"function": "inside", "problem": "The string prefix check accepts sibling paths that share the prefix (root /srv/data, name ../data-secret/x), so callers can reach files outside root; compare with os.path.commonpath instead."}
+]

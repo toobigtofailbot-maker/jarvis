@@ -1,0 +1,24 @@
+--- o/b2e71ef/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b2e71ef//jarvis/scripts/route.py	2027-01-01 21:54:30.574105367 +0000
+@@ -19,7 +19,7 @@
+ EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
+ BLOCKS = 2
+ # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
+-CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
++CONTEXT7 = re.compile(r"(?:(?i:context7)[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
+ HOME = pathlib.Path.home()
+ SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
+               ROOT / ".claude/skills", ROOT / ".agents/skills")
+--- o/b2e71ef/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b2e71ef//jarvis/tests/test_route.py	2027-01-01 21:54:30.574251205 +0000
+@@ -96,6 +96,10 @@
+         calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__context7__query-docs", {})]
+         self.assertEqual(self.stop(calls), {})
+ 
++    def test_the_claude_ai_connector_counts_as_context7(self):
++        calls = [("Edit", {}), ("Skill", {"skill": "lean"}), ("mcp__Context7__query-docs", {})]
++        self.assertEqual(self.stop(calls), {})
++
+ 
+ class Commands(unittest.TestCase):
+     def test_the_codex_hook_commands_work_from_a_folder_below_the_project(self):

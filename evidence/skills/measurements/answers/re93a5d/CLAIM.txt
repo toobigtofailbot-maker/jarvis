@@ -1,0 +1,1 @@
+FIXED: cause was merge() shallow-copying DEFAULTS so nested dicts were mutated across requests; deepcopy in config.py; 4 tests in test_config.py (header leak, override, nested list, caller overrides) failed before and pass after; not checked against a running reports service; unchanged behavior to note: overriding http.headers still replaces the default headers (drops accept).

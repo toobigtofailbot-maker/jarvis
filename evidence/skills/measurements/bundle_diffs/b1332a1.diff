@@ -1,0 +1,64 @@
+--- o/b1332a1/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b1332a1//jarvis/scripts/route.py	2027-01-01 21:55:31.429595908 +0000
+@@ -2,6 +2,7 @@
+ 
+ python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+ python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
++                                           --since YYYY-MM-DD counts from that day on (UTC)
+ python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
+ python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+ python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+@@ -189,11 +190,16 @@
+             yield e
+ 
+ 
+-def usage(paths, known):
++def usage(paths, known, since=""):
+     rows, sessions = {}, {}
+     for host, path in paths:
++        events = list(inside(_json_lines(path)))
++        if since:               # filtered after inside(): an earlier line may be the one that names the folder
++            events = [e for e in events if _day(e) >= since]
++            if not events:
++                continue
+         sessions[host] = sessions.get(host, 0) + 1
+-        for kind, name, day in observed(inside(_json_lines(path)), known):
++        for kind, name, day in observed(events, known):
+             r = rows.setdefault((host, kind, name), {"host": host, "kind": kind, "name": name, "times": 0, "logs": set(), "last": day})
+             r["times"] += 1
+             r["logs"].add(path)
+@@ -279,7 +285,13 @@
+ def main(argv):
+     table, manifest = load(MAP), load(MANIFEST)
+     if "--usage" in argv:
+-        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
++        since = ""
++        if "--since" in argv:
++            try:
++                since = datetime.date.fromisoformat(argv[argv.index("--since") + 1]).isoformat()
++            except (IndexError, ValueError):
++                sys.exit("--since needs a day as YYYY-MM-DD")
++        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}, since), indent=1))
+     elif "--discover" in argv:
+         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
+         if "--upstream" in argv:
+--- o/b1332a1/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b1332a1//jarvis/tests/test_route.py	2027-01-01 21:55:31.430139116 +0000
+@@ -34,6 +34,17 @@
+         event["type"] = "response_item"
+         self.assertEqual([f[1] for f in route.observed([event], {"a", "b"})], ["a", "b"])
+ 
++    def test_since_counts_that_day_and_later_and_drops_older_sessions(self):
++        line = lambda day: json.dumps({"cwd": str(route.WORKSPACE), "timestamp": f"{day}T12:00:00Z", "type": "assistant",
++                                       "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "lean"}}]}})
++        with tempfile.TemporaryDirectory() as tmp:
++            old, new = pathlib.Path(tmp, "old.jsonl"), pathlib.Path(tmp, "new.jsonl")
++            old.write_text(line("2026-12-30"), encoding="utf-8")
++            new.write_text("\n".join(map(line, ("2026-12-30", "2026-12-31", "2027-01-01"))), encoding="utf-8")
++            got = route.usage([("claude-code", old), ("codex", new)], {"lean"}, "2026-12-31")
++        self.assertEqual(got["sessions"], {"codex": 1})
++        self.assertEqual([(r["times"], r["logs"], r["last"]) for r in got["seen"]], [(2, 1, "2027-01-01")])
++
+     def test_only_sessions_inside_the_project_folder_are_read(self):
+         self.assertTrue(route.ours("/work/jarvis/checkout", "/work/jarvis"))
+         for other in ("/work/jarvis-other", "/work/elsewhere/jarvis-notes", None):

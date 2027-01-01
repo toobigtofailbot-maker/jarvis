@@ -1,0 +1,4 @@
+[
+  {"function": "is_allowed_url", "problem": "The bare endswith(host) check accepts unrelated domains such as evilexample.com when host is example.com, bypassing the allowlist; it should require equality or a suffix of '.' + host."},
+  {"function": "chunks", "problem": "zip pulls an item from the iterator before finding range exhausted, so one item is silently discarded after every full batch."}
+]

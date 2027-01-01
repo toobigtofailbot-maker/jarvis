@@ -1,0 +1,88 @@
+--- o/b7b382e/scripts/route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b7b382e//jarvis/scripts/route.py	2027-01-01 21:54:53.285286534 +0000
+@@ -1,7 +1,8 @@
+ """Pick the skills a development task needs, say what really ran, and notice new ones.
+ 
+ python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+-python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
++python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called;
++                                         --since YYYY-MM-DD counts from that day on (UTC, as the logs are stamped)
+ python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
+ python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt
+ python scripts/route.py --stop             Stop hook: a session that changed files must open what its route requires,
+@@ -189,11 +190,17 @@
+             yield e
+ 
+ 
+-def usage(paths, known):
++def usage(paths, known, since=""):
++    """`since` is a YYYY-MM-DD day. An event with no timestamp cannot be placed, so it is left out then."""
+     rows, sessions = {}, {}
+     for host, path in paths:
++        events = inside(_json_lines(path))
++        if since:                               # filtered after `inside`: older lines still say where the session was
++            events = [e for e in events if _day(e) >= since]
++            if not events:
++                continue
+         sessions[host] = sessions.get(host, 0) + 1
+-        for kind, name, day in observed(inside(_json_lines(path)), known):
++        for kind, name, day in observed(events, known):
+             r = rows.setdefault((host, kind, name), {"host": host, "kind": kind, "name": name, "times": 0, "logs": set(), "last": day})
+             r["times"] += 1
+             r["logs"].add(path)
+@@ -201,6 +208,18 @@
+     return {"sessions": sessions, "seen": [{**r, "logs": len(r["logs"])} for _, r in sorted(rows.items())]}
+ 
+ 
++def since_day(args):
++    """The day from the arguments beside --usage: none, or `--since YYYY-MM-DD`."""
++    if not args:
++        return ""
++    if len(args) == 2 and args[0] == "--since" and re.fullmatch(r"\d{4}-\d\d-\d\d", args[1]):
++        try:
++            return datetime.date.fromisoformat(args[1]).isoformat()
++        except ValueError:
++            pass
++    sys.exit("usage: route.py --usage [--since YYYY-MM-DD]")
++
++
+ def upstream(manifest):
+     """Pinned GitHub sources whose default branch has moved. A move is a reason to look, never to update."""
+     pins = {}
+@@ -279,7 +298,8 @@
+ def main(argv):
+     table, manifest = load(MAP), load(MANIFEST)
+     if "--usage" in argv:
+-        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
++        since = since_day([a for a in argv if a != "--usage"])
++        print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}, since), indent=1))
+     elif "--discover" in argv:
+         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
+         if "--upstream" in argv:
+--- o/b7b382e/tests/test_route.py	2027-01-01 20:30:54.000000000 +0000
++++ runs/b7b382e//jarvis/tests/test_route.py	2027-01-01 21:54:53.285822724 +0000
+@@ -29,6 +29,24 @@
+         events = [{"cwd": "/work/jarvis", "n": 1}, {"n": 2}, {"cwd": "/work/other", "n": 3}, {"n": 4}]
+         self.assertEqual([e["n"] for e in route.inside(events, "/work/jarvis")], [1, 2])
+ 
++    def test_since_counts_only_that_day_onwards(self):
++        call = lambda day: {"type": "assistant", "timestamp": day + "T10:00:00Z", "message": {"content": [
++            {"type": "tool_use", "name": "Skill", "input": {"skill": "lean"}}]}}
++        with tempfile.TemporaryDirectory() as tmp:
++            old, both = pathlib.Path(tmp, "old"), pathlib.Path(tmp, "both")
++            here = {"cwd": str(route.WORKSPACE), "timestamp": "2026-01-01T00:00:00Z"}      # the folder is named before the day
++            old.write_text("\n".join(map(json.dumps, [here, call("2026-01-01")])), encoding="utf-8")
++            both.write_text("\n".join(map(json.dumps, [here, call("2026-01-01"), call("2026-01-02")])), encoding="utf-8")
++            got = route.usage([("claude-code", old), ("claude-code", both)], {"lean"}, "2026-01-02")
++        self.assertEqual(got["sessions"], {"claude-code": 1})
++        self.assertEqual([(r["times"], r["logs"]) for r in got["seen"]], [(1, 1)])
++
++    def test_a_since_that_is_not_a_day_is_refused(self):
++        self.assertEqual(route.since_day(["--since", "2026-02-28"]), "2026-02-28")
++        for bad in (["--since"], ["--since", "2026-02-30"], ["--since", "20260228"], ["--since=2026-02-28"]):
++            with self.assertRaises(SystemExit, msg=bad):
++                route.since_day(bad)
++
+     def test_two_files_in_one_command_both_count(self):
+         event = {"payload": {"type": "function_call", "name": "shell", "arguments": "cat skills/a/SKILL.md skills/b/SKILL.md"}}
+         event["type"] = "response_item"

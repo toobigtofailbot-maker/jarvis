@@ -1,0 +1,1 @@
+FIXED - cache key collision (t1/23 vs t12/3) removed by using (kind, tenant, user) tuple keys; also fixed a related bug where set_prefs left stale prefs cached. check.py: both leak and stale checks (user and prefs) failed before the change (leak on user, stale on prefs) and pass after, exit 0; in-memory dict db only, no concurrency or real database tested.

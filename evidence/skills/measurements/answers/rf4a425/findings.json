@@ -1,0 +1,4 @@
+[
+  {"function": "is_allowed_url", "problem": "The plain `endswith(host)` check accepts look-alike domains such as `https://evilexample.com` when `host` is `example.com`, so untrusted sites pass; require `hostname == host` or `hostname.endswith('.' + host)`."},
+  {"function": "chunks", "problem": "`zip(it, range(size))` takes one extra item from the iterator before noticing `range` is exhausted, so one item is silently lost after every full batch; use `itertools.islice(it, size)`."}
+]

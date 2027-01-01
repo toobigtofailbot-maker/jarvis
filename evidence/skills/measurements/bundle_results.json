@@ -1,0 +1,127 @@
+[
+ {
+  "run": "b6deceb",
+  "task": "screen",
+  "arm": "bundle",
+  "repeat": 1,
+  "total_tokens": 80105,
+  "tool_uses": 9,
+  "ms": 122091,
+  "passed": true
+ },
+ {
+  "run": "b1332a1",
+  "task": "since",
+  "arm": "bundle",
+  "repeat": 1,
+  "total_tokens": 89713,
+  "tool_uses": 10,
+  "ms": 111658,
+  "passed": true
+ },
+ {
+  "run": "b2c0146",
+  "task": "ctx7",
+  "arm": "bundle",
+  "repeat": 1,
+  "total_tokens": 71607,
+  "tool_uses": 6,
+  "ms": 106669,
+  "passed": false,
+  "error": "AssertionError: mcp__plugin_Context7_Context7__query-docs: {'decision': 'block', 'reason': 'Skill route not met: context7. Open each one and apply it, or add a line \"skipped <name>: <why>\" to your ans"
+ },
+ {
+  "run": "bde06ce",
+  "task": "since",
+  "arm": "bundle",
+  "repeat": 0,
+  "total_tokens": 73353,
+  "tool_uses": 6,
+  "ms": 28467,
+  "passed": true
+ },
+ {
+  "run": "bd61aa9",
+  "task": "since",
+  "arm": "plain",
+  "repeat": 0,
+  "total_tokens": 60951,
+  "tool_uses": 4,
+  "ms": 23605,
+  "passed": true
+ },
+ {
+  "run": "b23c417",
+  "task": "screen",
+  "arm": "plain",
+  "repeat": 0,
+  "total_tokens": 59305,
+  "tool_uses": 6,
+  "ms": 55829,
+  "passed": false,
+  "error": "AssertionError: wrong name for 7123456789:AAHd-qWeRtYuIoPaSdF: ['long opaque string']"
+ },
+ {
+  "run": "b7b382e",
+  "task": "since",
+  "arm": "plain",
+  "repeat": 1,
+  "total_tokens": 67383,
+  "tool_uses": 5,
+  "ms": 33033,
+  "passed": true
+ },
+ {
+  "run": "b2e71ef",
+  "task": "ctx7",
+  "arm": "plain",
+  "repeat": 1,
+  "total_tokens": 62472,
+  "tool_uses": 4,
+  "ms": 9929,
+  "passed": false,
+  "error": "AssertionError: mcp__plugin_Context7_Context7__query-docs: {'decision': 'block', 'reason': 'Skill route not met: context7. Open each one and apply it, or add a line \"skipped <name>: <why>\" to your ans"
+ },
+ {
+  "run": "bd95a94",
+  "task": "ctx7",
+  "arm": "plain",
+  "repeat": 0,
+  "total_tokens": 60883,
+  "tool_uses": 4,
+  "ms": 12415,
+  "passed": false,
+  "error": "AssertionError: mcp__plugin_Context7_Context7__query-docs: {'decision': 'block', 'reason': 'Skill route not met: context7. Open each one and apply it, or add a line \"skipped <name>: <why>\" to your ans"
+ },
+ {
+  "run": "b1e43bb",
+  "task": "screen",
+  "arm": "bundle",
+  "repeat": 0,
+  "total_tokens": 81805,
+  "tool_uses": 8,
+  "ms": 101712,
+  "passed": true
+ },
+ {
+  "run": "b3f62f8",
+  "task": "ctx7",
+  "arm": "bundle",
+  "repeat": 0,
+  "total_tokens": 68221,
+  "tool_uses": 6,
+  "ms": 33893,
+  "passed": false,
+  "error": "AssertionError: mcp__plugin_Context7_Context7__query-docs: {'decision': 'block', 'reason': 'Skill route not met: context7. Open each one and apply it, or add a line \"skipped <name>: <why>\" to your ans"
+ },
+ {
+  "run": "b724c60",
+  "task": "screen",
+  "arm": "plain",
+  "repeat": 1,
+  "total_tokens": 58707,
+  "tool_uses": 4,
+  "ms": 27050,
+  "passed": true
+ }
+]

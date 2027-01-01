@@ -1,0 +1,1 @@
+FIXED: checked that headers from with_header and from overrides do not appear in later settings, mutating returned nested values or lists does not change DEFAULTS or the caller's overrides (temporary script, passed; no existing tests in the folder).
