@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, functools, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, datetime, functools, hashlib, http.client, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -147,6 +147,63 @@ def screen(c, need, project):
         (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad] + outside_scope(c, project)
 
 
+# CLI-Hub's catalogues (HKUDS/CLI-Anything, Apache-2.0). Read as data only: the `cli-hub` client is not used, because it
+# runs the catalogue's own install command on this machine and reports usage to a third party unless told not to.
+HUB = "https://raw.githubusercontent.com/HKUDS/CLI-Anything/main/"
+HUB_FILES = ("registry.json", "public_registry.json")
+MCP_REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers?"     # the official one; the same rules apply
+
+
+def install_kind(command):
+    """What a catalogue's install command would do. Only a named package can go on to the ordinary screen."""
+    if not command:
+        return "none"
+    if re.search(r"[|&;<>`\n]|\$\(", command):
+        return "shell"
+    if "git+" in command:
+        return "git-pinned" if re.search(r"@[0-9a-f]{40}(?![0-9a-f])", command) else "git-unpinned"
+    # A name and perhaps a version. "user/repo" is a GitHub checkout to npm, and a file name is a local file to both.
+    for kind, named in (("pypi", r"pip install [A-Za-z0-9][\w.-]*(==[\w.]+)?"),
+                        ("npm", r"npm install (-g )?(@[A-Za-z0-9][\w.-]*/)?[A-Za-z0-9][\w.-]*(@[\w.-]+)?")):
+        if re.fullmatch(named, command) and not command.endswith((".whl", ".tar.gz", ".tgz", ".zip")):
+            return kind
+    return "other"
+
+
+def text(v, limit):
+    """For anything a stranger wrote into a catalogue."""
+    return "".join(ch for ch in str(v or "") if ch.isprintable())[:limit]
+
+
+def mcp_servers(word):
+    """First page of the official MCP registry for one word. A "remote" server means sending data to its owner."""
+    raw = fetch(MCP_REGISTRY + urllib.parse.urlencode({"search": word, "version": "latest", "limit": 30}))
+    found = []
+    for s in (e["server"] for e in json.loads(raw)["servers"]):
+        kinds = sorted({p["registryType"] if p.get("registryType") in ("pypi", "npm", "oci", "mcpb", "nuget") else "other"
+                        for p in s.get("packages") or []}) or ["remote" if s.get("remotes") else "none"]
+        found.append({"name": text(s.get("name"), 100), "about": text(s.get("description"), 160), "install": "+".join(kinds),
+                      "catalogue": "mcp-registry"})
+    return hashlib.sha256(raw).hexdigest(), found
+
+
+def hub(words):
+    """Catalogue entries matching any word. A listing is a lead, never proof: nothing here is installed or admitted."""
+    words, found, revisions = [w.lower() for w in words if w], [], {}
+    for name in HUB_FILES:
+        raw = fetch(HUB + name)
+        revisions[name] = hashlib.sha256(raw).hexdigest()
+        for e in json.loads(raw)["clis"]:
+            about = " ".join(str(e.get(k) or "") for k in ("name", "display_name", "category", "description")).lower()
+            if any(w in about for w in words):
+                found.append({"name": text(e.get("name"), 60), "about": text(e.get("description"), 160),
+                              "install": install_kind(e.get("install_cmd")), "catalogue": name})
+    for word in words:      # its search takes one word and matches names
+        revisions["mcp:" + word], more = mcp_servers(word)
+        found += [m for m in more if m not in found]
+    return {"digests": revisions, "matches": found}
+
+
 class Capabilities:
     def __init__(self, state, project, actor="capability-runtime"):
         self.dir = pathlib.Path(state) / "capabilities" / project
@@ -198,8 +255,11 @@ class Capabilities:
         return p
 
     def score(self, argv, need, cap=None):
-        """Recall on seeded defects and false alarms on clean files, one file per invocation."""
+        """Recall on seeded defects and false alarms on clean files, one file per invocation.
+        A need with "cases" is judged by them instead: see score_cases."""
         corpus = ROOT / need["corpus"]
+        if "cases" in need:
+            return self.score_cases(argv, need["cases"], corpus, cap)
         files = sorted(p.relative_to(corpus).as_posix() for p in corpus.rglob("*.py"))
         script = "import subprocess,sys,json,time\nargv=json.loads(sys.argv[1]);t=time.time()\n" \
                  "r={f:subprocess.run([*argv,f],capture_output=True).returncode for f in sys.argv[2:]}\n" \
@@ -212,12 +272,38 @@ class Capabilities:
         return {"found": sum(got["codes"][f] == 1 for f in bad), "defects": len(bad),
                 "false_alarms": sum(got["codes"][f] != 0 for f in files if f not in bad), "ms_per_file": got["ms"]}
 
+    def score_cases(self, argv, cases, corpus, cap=None):
+        """For tools that are not linters. Each case gives args and what must come out; "exit" other than 0 makes it a
+        negative case. "file" names something the tool must write to /out. Another container reads it: this machine never
+        opens what the tool made."""
+        positives = sum(case.get("exit", 0) == 0 for case in cases)
+        if not 0 < positives < len(cases):
+            raise Denied("cases need at least one that must work and one that must be refused")
+        if any(("file" in case or case.get("exit", 0) == 0) and not case.get("contains") for case in cases):
+            raise Denied('a working or file case needs a non-empty "contains"')
+        found = false_alarms = 0
+        t = time.monotonic()
+        for case in cases:
+            want = case.get("exit", 0)
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as out:
+                r = sandbox([*argv, *case["args"]], cap=cap, src=corpus, out=self._writable(pathlib.Path(out)))
+                got = r.stdout
+                if "file" in case:
+                    # Same user as the tool, so a private file is readable; bounded, so a huge one costs nothing.
+                    got = sandbox(["sh", "-c", '[ -f "$1" ] && [ ! -L "$1" ] && head -c 1000000 "$1"', "sh",
+                                   "/out/" + pathlib.PurePosixPath(case["file"]).name], out=out).stdout
+            ok = r.returncode == want and case.get("contains", "") in got
+            found += ok and want == 0
+            false_alarms += not ok and want != 0
+        return {"found": found, "defects": positives, "false_alarms": false_alarms,
+                "ms_per_file": round((time.monotonic() - t) * 1000 / len(cases))}
+
     def adopt(self, need):
         """Run the whole loop. Returns a report; activates at most one candidate."""
         incumbent = self.search(need["need"])
         if incumbent:
             return {"decision": "KEEP", "active": incumbent[0]}
-        report = {"need": need["need"], "project": self.scope.project, "discovered": self.discover(need),
+        report = {"need": need["need"], "project": self.scope.project, "discovered": self.discover(need), "hub": self.hub(need),
                   "baseline": self.score(need["baseline"], need), "candidates": []}
         best, best_score = None, report["baseline"]
         for spec in need["candidates"]:
@@ -245,7 +331,9 @@ class Capabilities:
                 self._move(c, "tested", s)
             entry["result"] = "tested"
             # A tie keeps what is already there.
-            if s["false_alarms"] <= best_score["false_alarms"] and s["found"] > best_score["found"]:
+            # With cases, one refusal that did not happen is disqualifying, however bad the baseline is.
+            allowed = 0 if "cases" in need else best_score["false_alarms"]
+            if s["false_alarms"] <= allowed and s["found"] > best_score["found"]:
                 best, best_score = c, s
         if best:
             self._move(best, "active", {"baseline": report["baseline"], "score": best_score})
@@ -261,6 +349,14 @@ class Capabilities:
             return {"unavailable": type(e).__name__}
         return [{"repo": i["full_name"], "stars": i["stargazers_count"], "license": (i["license"] or {}).get("spdx_id"),
                  "pushed": i["pushed_at"][:10], "archived": i["archived"]} for i in items]
+
+    def hub(self, need):
+        if not need.get("hub"):
+            return None
+        try:
+            return hub(need["hub"])
+        except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError, http.client.HTTPException) as e:
+            return {"unavailable": type(e).__name__}
 
     def run(self, cid, src, args=(".",)):
         """Admission, then use. Anything not exactly what was tested is refused."""
@@ -338,13 +434,16 @@ def load_need(name):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("action", choices=["adopt", "restore", "run", "disable", "revoke", "report"])
-    a.add_argument("name", nargs="?", help="need for adopt, capability id otherwise")
+    a.add_argument("action", choices=["adopt", "restore", "run", "disable", "revoke", "report", "hub"])
+    a.add_argument("name", nargs="?", help="need for adopt; a search word for hub (words are sent to the MCP registry as typed); capability id otherwise")
     a.add_argument("args", nargs="*")
     a.add_argument("--project", default="jarvis")
     a.add_argument("--state", default=str(ROOT / ".state"))
     a.add_argument("--src", default=str(ROOT))
     a = a.parse_args()
+    if a.action == "hub":       # reads the catalogues and nothing else
+        print(json.dumps(hub([a.name, *a.args]), indent=1))
+        return
     caps = Capabilities(a.state, a.project)
     if a.action == "adopt":
         r = caps.adopt(load_need(a.name))
