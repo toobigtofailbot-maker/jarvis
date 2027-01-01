@@ -56,6 +56,8 @@ GIT = ["git", "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}"
        "-c", "core.autocrlf=false", "-c", "core.symlinks=false", "-c", "core.protectNTFS=true"]
 
 
+SLOW = "Tests did not finish within"
+
 # This host is not ready. Never the fault of the task that happened to be next.
 NOT_READY = (worker.AuthUnavailable, worker.IsolationUnavailable, Denied, SandboxUnavailable, context.NoContract)
 
@@ -391,7 +393,9 @@ class Runner:
                                   feedback="FEEDBACK to resolve:\n" + rejected[-1] if rejected else "")
             r = self.job(self.mk, self.maker, objective, name, prompt, wt, "write", claim=t["id"])
             usage, used = r["usage"], receipt(r["session_id"], name)
-        head = self.commit(wt, t, start)
+        # After a test run that only took too long, finding nothing to repair is an answer, and the same commit is checked again.
+        slow = bool(rejected) and rejected[-1].startswith(f"Tests fail on this commit:\n{SLOW}")
+        head = self.commit(wt, t, start, may_stand=t["objective"] or slow)
         self.git("update-ref", f"refs/jarvis/{t['id']}/r{run}", head)   # reachable for the checker and later repairs
         changed = self.changed(base, head)
         self.mk.call(f"tasks/{t['id']}/handoff", {**me, "head": head, "evidence": {
@@ -409,7 +413,7 @@ class Runner:
                           *(f"- {clean(s['title'], 200)}: {clean(s['result'] or '', 400)}" for s in steps),
                           "Files changed so far: " + clean(", ".join(files[:60]), 2000)]) + "\n"
 
-    def commit(self, wt, t, start):
+    def commit(self, wt, t, start, may_stand=False):
         self.inspect(wt)
         here = {"GIT_DIR": str(self.gitdir(wt)), "GIT_WORK_TREE": str(wt)}
         self.git("add", "-A", "--", ":/", **here)
@@ -417,7 +421,7 @@ class Runner:
             self.git("-c", "user.name=JARVIS maker", "-c", "user.email=maker@jarvis.invalid", "-c", "commit.gpgSign=false",
                      "commit", "-q", "--no-verify", "-m", f"{t['title']}\n\nHermes-Task: {t['id']}", **here)
         head = self.git("rev-parse", "HEAD", **here)
-        if head == start and not t["objective"]:
+        if head == start and not may_stand:
             raise RuntimeError("the worker changed nothing")
         return head
 
@@ -498,7 +502,7 @@ class Runner:
         try:
             r = sandbox(self.config["test"], src=src, timeout=self.config["test_timeout_s"])
         except subprocess.TimeoutExpired:
-            return False, f"Tests did not finish within {self.config['test_timeout_s']} seconds. A test may hang, or the computer was too busy; change nothing if none hangs."
+            return False, f"{SLOW} {self.config['test_timeout_s']} seconds. A test may hang, or the computer was too busy; change nothing if none hangs."
         log = r.stdout + r.stderr
         ran = re.findall(r"^Ran (\d+) tests? in", log, re.M)
         return r.returncode == 0 and bool(ran) and int(ran[-1]) > 0, log[-1500:]

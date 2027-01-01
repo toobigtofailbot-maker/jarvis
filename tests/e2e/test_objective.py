@@ -174,6 +174,24 @@ class Objective(unittest.TestCase):
         self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", heads[0]))
         self.assertIn("FEEDBACK to resolve:\nTests fail", prompts[0])
 
+    def test_0_work_sent_back_only_because_tests_were_slow_is_checked_again_as_it_is(self):
+        (self.marks / "slow").touch()
+        real, calls = runner.sandbox, []
+
+        def sandbox(cmd, **k):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return real(cmd, **k)
+        t = self.submit("slow change")
+        with mock.patch.object(runner, "sandbox", sandbox):
+            self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.outcomes(t), ["review_requested", "changes_requested", "review_requested", "completed"])
+        other = self.submit("slow change again")        # after any other rejection, changing nothing is no answer
+        with mock.patch.object(self.r, "verify", lambda *a: (["Tests fail on this commit"], {})):
+            self.r.run()
+        self.assertIn("changed nothing", self.task(other)["runs"][-1]["summary"])
+
     def test_0_the_verdict_follows_the_blocking_findings(self):
         row = {"path": "x", "line": 1, "severity": "low", "problem": "p", "situation": "s"}
         for title, verdict, blocking, status in (("one", "accept", False, "done"), ("two", "accept", True, "blocked"), ("three", "changes", False, "blocked")):
