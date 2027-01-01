@@ -4,6 +4,8 @@ from jarvis import capability, runner, worker as w
 
 FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
 SCHEMA = {"type": "object"}
+os.environ.setdefault("JARVIS_CODEX_HOME", tempfile.mkdtemp())     # never this computer's own
+os.environ.setdefault("JARVIS_CLAUDE_CONFIG_DIR", tempfile.mkdtemp())
 
 
 def alive(pid):
@@ -233,7 +235,7 @@ class ClaudeTest(Shared, unittest.TestCase):
     def test_read_mode_has_no_write_tools(self):
         argv = self.run_("ENV", schema=SCHEMA)["final"]["argv"]
         self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")
-        self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
 
 
 class ProtectedPaths(unittest.TestCase):

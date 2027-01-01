@@ -4,7 +4,8 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 
 ## Start
 1. `python scripts/stack.py build`, then `python scripts/stack.py up`. The gateway listens on `127.0.0.1:8787` only.
-2. Workers: `npm ci --ignore-scripts` in `tools/workers`, then sign in once with `codex login` (subscription) and/or `claude auth login`. API-key logins are refused.
+2. Workers: `npm ci --ignore-scripts` in `tools/workers`, then sign in once, each in a home of its own: Codex as below, Claude the same way with `.claude-jarvis`, `CLAUDE_CONFIG_DIR` and `claude auth login` (or `JARVIS_CLAUDE_CONFIG_DIR`). API-key logins are refused.
+   Workers are started without your settings, hooks, plugins, connectors, memory or skills. Codex workers use only a home of their own, `.codex-jarvis` in your user folder (or `JARVIS_CODEX_HOME`), and never your `.codex`: Codex cannot be told to skip a personal config, `AGENTS.md` or `.env` in the home it runs from. Nothing of Codex starts until that home exists; sign it in once. In PowerShell: `New-Item -ItemType Directory -Force $HOME\.codex-jarvis`, then `$env:CODEX_HOME="$HOME\.codex-jarvis"; tools\workers\node_modules\.bin\codex login`, then close that window. Not covered: a worker command can still read ordinary files of this user and list installed programs (only a separate OS user or container stops that); the CLIs' own request headers name the OS and an installation; and Claude Code puts the signed-in account's email address into its request, with no switch to turn that off.
 3. Lint capability: `python -m jarvis.capability restore`.
 4. Nothing to set for the budget. Each objective may use 15 worker jobs plus 12 per step, which covers three full rounds and a few failures. Before every job the runner also asks Codex how full the subscription is, and pauses at 95% (`pause_at_percent` in `config/runner.json`) or when more use would have to be paid for. It cannot stop a running job: one that starts just below the limit may pass it, so keep paid credits switched off in the provider's account. To give one objective another cap, or to stop it with 0: `POST /v1/budget {"period": "<objective id>", "cap": N}` with the operator token.
 5. Submit: `POST /v1/events {"source", "event", "payload": {"title", "body", "objective": true}}` with the ingress token.
@@ -43,3 +44,6 @@ The same compose file is the deployment unit. On Linux the runner stops a worker
 2. Use native Linux, not Docker Desktop: only there does the gateway network have no route out (`test_gateway_has_no_route_out`).
 3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation Codex runs commands as its own Windows sandbox user, but that one user serves every project. Claude Code has no such sandbox on Windows, so the runner refuses it here.
 4. `python scripts/verify.py` must pass on that host, followed by a 24 h soak (B10), an off-host encrypted restore (B09) and an external watchdog on `/healthz` (B12).
+
+## Skill routing in Codex sessions
+- Codex reads project hooks from the main checkout, even when you open a linked worktree. Trust them with `/hooks` there (or in a separate clone) once that checkout has `.codex/hooks.json`. Until then run `python scripts/route.py "<task>"` first, as `AGENTS.md` says; nothing holds the session to it.

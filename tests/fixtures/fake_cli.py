@@ -2,11 +2,11 @@
 import json, os, pathlib, subprocess, sys, time
 
 style, args = sys.argv[1], sys.argv[2:]
-if args == ["--version"]:
+if args[-1:] == ["--version"]:
     print("fake 1.0")
 elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")
-elif args == ["app-server"]:
+elif args[:1] == ["app-server"]:
     if "stuck" in style or "child" in style or "lines" in style:
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         pathlib.Path(style.split("@")[1]).write_text(str(child.pid))
@@ -33,7 +33,7 @@ elif args == ["app-server"]:
             print(json.dumps({"id": 2, **reply}), flush=True)
             break
     time.sleep(60)      # the real one stays up until it is stopped
-elif args[:2] == ["auth", "status"]:
+elif args[-2:] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
 elif args[:1] == ["sandbox"]:       # reads fail on "*secret", writes fail inside "*control"
     path = pathlib.Path(args[-1])

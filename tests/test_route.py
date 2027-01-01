@@ -192,6 +192,18 @@ class Commands(unittest.TestCase):
         shutil.rmtree(route.STATE / "test-command", ignore_errors=True)
 
 
+class WithoutTheScript(unittest.TestCase):
+    def test_the_codex_hooks_stay_quiet_in_a_worktree_on_a_branch_that_has_no_router(self):
+        """Codex runs the main checkout's hooks in every linked worktree, whatever that worktree holds."""
+        hooks = json.loads((route.ROOT / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
+            for event, said in (("UserPromptSubmit", ""), ("Stop", "{}")):
+                done = subprocess.run(hooks[event][0]["hooks"][0]["command"], shell=True, cwd=tmp, input="{}",
+                                      capture_output=True, text=True, timeout=60)
+                self.assertEqual((done.returncode, done.stdout.strip()), (0, said), done.stderr)
+
+
 class Committed(unittest.TestCase):
     def test_the_routing_map_names_only_registry_entries_and_all_are_assessed(self):
         table, manifest = route.load(route.MAP), route.load(route.MANIFEST)
