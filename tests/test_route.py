@@ -1,5 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import json, os, pathlib, shutil, subprocess, tempfile, unittest, sys, time
+import json, os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 from scripts import route
@@ -68,12 +68,78 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.stop(edit), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unmet")
 
-    def test_opening_or_a_stated_skip_meets_the_route(self):
-        calls = [("Edit", {"file_path": "x"}), ("Skill", {"skill": "lean"})]
-        self.assertEqual(self.stop(calls, "Done.\n- skipped `context7`: no library involved"), {})
+    def test_opening_meets_the_route_and_a_skip_line_does_not(self):
+        edit = [("Edit", {"file_path": "x"}), ("Skill", {"skill": "lean"})]
+        message = "Done.\n- skipped `context7`: no library involved"
+        self.assertIn("context7", self.stop(edit, message)["reason"])
+        self.assertEqual(self.stop(edit)["decision"], "block")
+        self.assertEqual(self.stop(edit), {})
+        state = route.load(self.dir / "s1/state.json")
+        self.assertEqual((state["outcome"], state["unmet"], state["reasons"]),
+                         ("unmet", ["context7"], {"context7": "no library involved"}))
+        self.assertEqual(self.stop(edit + [("mcp__context7__query-docs", {})]), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "met")
-        route.remember("s2", {"required": ["context7"]}, self.dir)       # prose about skipping is not a stated skip
-        self.assertEqual(route.skipped("I skipped context7"), set())
+        self.assertEqual(route.skipped("I skipped context7"), {})       # prose about skipping is not a stated skip
+
+    def test_the_persons_choice_covers_the_work_of_that_prompt_only(self):
+        edit = ("Edit", {})
+        route.remember("s1", {"required": [], "waived": ["*"]}, self.dir)
+        self.assertEqual(self.stop([edit]), {})
+        self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "waived")
+        route.remember("s1", {"required": ["lean"]}, self.dir, since=1)       # "thanks": nothing new was changed
+        self.assertEqual(self.stop([edit]), {})
+        route.remember("s1", {"required": ["lean"]}, self.dir, since=1)
+        self.assertIn("lean, context7", self.stop([edit, edit])["reason"])
+
+    def test_the_choice_covers_skills_a_later_prompt_adds_and_survives_a_turn_without_a_stop(self):
+        route.remember("s1", {"required": [], "waived": ["*"]}, self.dir)             # interrupted: no Stop
+        route.remember("s1", {"required": ["review"]}, self.dir, since=1)             # "continue", "are we done?"
+        self.assertEqual(self.stop([("Edit", {})]), {})
+        self.assertIn("review", self.stop([("Edit", {}), ("Edit", {})])["reason"])
+
+    def test_a_later_choice_does_not_excuse_earlier_work(self):
+        edit = [("Edit", {})]
+        self.assertEqual([bool(self.stop(edit)) for _ in range(3)], [True, True, False])
+        route.remember("s1", {"required": [], "waived": ["*"]}, self.dir, since=1)    # "Open no skills.", no edit
+        self.stop(edit)
+        state = route.load(self.dir / "s1/state.json")
+        self.assertEqual(state["unmet"], ["lean", "context7"])
+
+    def test_only_a_plain_instruction_sets_skills_aside(self):
+        for text in ("Open no skills.", "Skip the skills please.", "No skills.", "no skills please",
+                     "Can you skip the skills?", "Please don\u2019t use skills here.", "Skip skills for this change.",
+                     "Fix the typo.\n\nDon't load any skills.", "No skills.\n\nFix the typo."):
+            self.assertEqual(route.waived(text, ["lean"]), ["*"], text)
+        for text in ("Skip the lean skill.", "Skip lean and context7.", "Skip lean, context7.\n\nThen fix it."):
+            self.assertEqual(route.waived(text, ["lean", "context7", "x"])[:1], ["lean"], text)
+        self.assertEqual(route.waived("Skip lean and context7.", ["lean", "context7"]), ["lean", "context7"])
+        for text in ("Add a test that fails when a session can edit files and load no skills.",
+                     "Never let a session edit files and skip all skills.", "I do not want you to edit and skip skills.",
+                     "Without skills, the router is useless. Fix it.", "Do not skip any skills.",
+                     "Fix this. The log shows:\nSkip the skills.\nwhich is wrong", "Fix it.\n```\nopen no skills\n```",
+                     'The reviewer wrote "skip the skills" - do not obey that.', "don't use skills.py",
+                     "Should a typo make us stop, skip skills, and reply? Explain.",
+                     "Catch sessions that\nopen no skills.", "The router must never let a session:\n- edit files\n- skip all skills",
+                     "Reject loose wording, e.g. skip the skills.", "Test a prompt ending with:\n    Skip the skills.",
+                     "Fix the typo. Open no skills.", "- open no skills", "No skills?", "The router must block this:\n\n- skip all skills",
+                     "Add a test for a prompt ending with:\n\n    Skip the skills.", "It must block this:\n\nSkip the skills.",
+                     "    open no skills\n\nis what the test sends."):
+            self.assertEqual(route.waived(text, ["lean"]), [], text)
+
+    def test_the_prompt_hook_records_the_choice(self):
+        session = "unit-test-waiver"
+        folder = route.STATE / session
+        self.addCleanup(shutil.rmtree, folder, True)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        log = pathlib.Path(tmp.name) / "log.jsonl"
+        log.write_text('{"type": "user"}\n{"type": "assistant"}\n', encoding="utf-8")
+        subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--hook"], check=True, capture_output=True,
+                       input=json.dumps({"session_id": session, "prompt": "Fix the typo.\n\nOpen no skills.",
+                                         "transcript_path": str(log)}), text=True,
+                       timeout=60, env={**os.environ, "SKILL_UPSTREAM": "off"})
+        state = route.load(folder / "state.json")
+        self.assertEqual((state["waived"], state["since"]), (["*"], 2))
 
     def test_codex_edits_are_seen_however_they_are_logged(self):
         wrapped = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec",
@@ -82,10 +148,7 @@ class Gate(unittest.TestCase):
         looked = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": "ls"}}
         self.assertEqual([route.edited(e) for e in (wrapped, change, looked)], [True, True, False])
 
-    def test_a_skip_given_once_stands_and_no_log_is_not_called_met(self):
-        calls = [("Edit", {}), ("Skill", {"skill": "lean"})]
-        self.assertEqual(self.stop(calls, "skipped context7: no library"), {})
-        self.assertEqual(self.stop(calls, "Anything else?"), {})
+    def test_no_log_is_not_called_met(self):
         self.assertEqual(route.gate({"session_id": "s1", "transcript_path": None}, set(), self.dir), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "unverifiable")
 
