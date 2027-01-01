@@ -53,7 +53,7 @@ class Context7(unittest.TestCase):
 
     def test_required_for_changed_apis_and_only_suggested_otherwise(self):
         table = route.load(route.MAP)
-        for text, required in (("upgrade the SDK", True), ("port it to pydantic version 2", True),
+        for text, required in (("upgrade the SDK", True), ("port the migrations", True), ("port it to pydantic version 2", True),
                                ("fix the unexpected keyword argument in the API call", True), ("use the sqlite API", False),
                                ("add a React component", False)):
             r = route.route(text, table, set(), "claude")

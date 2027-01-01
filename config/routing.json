@@ -40,7 +40,7 @@
   },
   {
    "id": "library",
-   "match": "\\b(upgrad(e|es|ed|ing)|migrat(e|es|ed|ing|ion)|deprecat\\w*|breaking changes?|(new|changed|latest) (version|release|api)|(api|sdk) (has )?changed|version \\d[\\w.]*|v\\d+\\.\\d[\\w.]*|has no attribute|unexpected keyword argument|unknown (option|flag))\\b",
+   "match": "\\b(upgrad(e|es|ed|ing)|migrat(e|es|ed|ing|ions?)|deprecat\\w*|breaking changes?|(new|changed|latest) (version|release|api)|(api|sdk) (has )?changed|version \\d[\\w.]*|v\\d+\\.\\d[\\w.]*|has no attribute|unexpected keyword argument|unknown (option|flag))\\b",
    "use": [
     "context7"
    ],

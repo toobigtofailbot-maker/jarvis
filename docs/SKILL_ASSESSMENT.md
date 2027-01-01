@@ -18,7 +18,7 @@ Words used here: **installed** means the files are on the host; **opened** means
 
 **Cost and limits** ([plans page](https://context7.com/docs/plans-pricing), read 2027-01-01). A free account has 1,000 calls a month, then stops, with 20 a day after that. Without a key it works at a lower, unpublished rate. JARVIS uses it without a key: no account was created and nothing is charged. Pro is $10 a seat a month and was not bought.
 
-**Recurring use.** The router requires `context7` when the session edits files and the task is an upgrade or migration, names a version or a changed or deprecated API, or quotes a failure that looks like one (`has no attribute`, `unexpected keyword argument`, `unknown option`). Other mentions of a library, SDK, framework or tool only suggest it (the `docs-api` stage in `config/routing.json`). In matched runs it helped on recently changed libraries (13/16 against 6/16, pull request 13) and showed no gain on stable ones at twice the time.
+**Recurring use.** The router requires `context7` when the session edits files and the task is an upgrade or migration, names a version or a changed or deprecated API, or quotes a failure that looks like one (`has no attribute`, `unexpected keyword argument`, `unknown option`). Other mentions of a library, SDK, framework or tool only suggest it (the `docs-api` stage in `config/routing.json`). In matched runs it helped on recently changed libraries (13/16 against 6/16, pull request 13) and showed no gain on stable ones at twice the time (`evidence/skills/measurements/`, which arrives with the skill measurements pull request).
 
 **If it fails.** Use the official documentation and write down that Context7 was not used and why.
 
