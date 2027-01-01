@@ -1,6 +1,11 @@
 """Pick the skills a development task needs, say what really ran, and notice new ones.
 
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
+python scripts/route.py --where "task text" [--data code|private] [--shareable] [--conserve] [--without cloud,local,codex,freellmapi]
+                                          where to run it, why, and what to fall back to. It starts nothing.
+python scripts/route.py --receipt "task text" --events FILE...
+                                          a cloud session runs no hooks: check saved list_events pages of it for the
+                                          skills its route requires. Exits 1 unless all were opened.
 python scripts/route.py --usage            what local Claude Code and Codex logs of this project show was opened or called
 python scripts/route.py --discover         installed skills the registry does not know; --upstream also checks pinned sources
 python scripts/route.py --hook             UserPromptSubmit hook (Claude Code and Codex): routes the prompt, and asks a
@@ -12,7 +17,7 @@ python scripts/route.py --stop             Stop hook: a session that changed fil
 This routes owner-directed development sessions. Workers get their skills from jarvis/skills.py.
 A route grants no permission. Workers run with hooks off, so nothing here covers them.
 """
-import concurrent.futures, datetime, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, datetime, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = ROOT / "config/routing.json"
@@ -33,7 +38,7 @@ ASIDE = re.compile(r"(?:please,? |(?P<ask>can you |could you ))?(?:"
                    rf"|(?:skip|(?:do not|don't) (?:open|load|use)) (?P<names>{SKILL}(?:(?:, and |, | and ){SKILL})*))"
                    r"(?:,? please| for this(?: one| task| change)?| this time)*(?(ask)[.!?]?|[.!]?)", re.I)
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
-CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
+CONTEXT7 = re.compile(r"(?:(?:plugin_context7_)?context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs", re.I)
 HOME = pathlib.Path.home()
 SKILL_DIRS = (HOME / ".claude/skills", HOME / ".codex/skills", HOME / ".agents/skills",
               ROOT / ".claude/skills", ROOT / ".agents/skills")
@@ -72,8 +77,42 @@ def this_host():
     return "claude" if os.environ.get("CLAUDECODE") else "codex"
 
 
-def route(text, table, have, host="claude"):
-    """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host."""
+MIN_RUNS = 10       # per arm; fewer is an anecdote, and small tasks say little about real ones
+
+
+def _verdict(row):
+    """"helps", "no gain" or "unclear" for one matched measurement with and without a capability; None if it cannot count."""
+    try:
+        a, b = row["with"], row["without"]
+        if row["size"] not in ("medium", "complex") or min(a["runs"], b["runs"]) < MIN_RUNS:
+            return None
+        gain = a["accepted"] / a["runs"] - b["accepted"] / b["runs"]
+        costs = [(a[k], b[k]) for k in ("tokens", "seconds", "rework")]      # means per run
+        if gain >= 0.1:
+            return "helps"
+        if gain <= 0 and all(x >= y for x, y in costs) and any(x > y for x, y in costs):
+            return "no gain"
+        return "unclear"                                    # a real sample that disagrees is a reason to keep offering
+    except (KeyError, TypeError, ArithmeticError):      # a bad row must not cost the person their prompt
+        return None
+
+
+def no_gain(manifest):
+    """Capabilities every counted measurement found no use for. One that disagrees, or none, changes nothing."""
+    found = set()
+    for c in manifest["capabilities"]:
+        rows = c.get("results")
+        verdicts = {v for v in map(_verdict, rows if isinstance(rows, list) else []) if v}
+        if verdicts == {"no gain"}:
+            found.add(c["name"])
+    return found
+
+
+def route(text, table, have, host="claude", unhelpful=()):
+    """Stages that fit the text, then their skills in order. `missing` is mandatory and not on this host.
+
+    Only `required` is a gate. The rest is offered, and a measured lack of gain withdraws the offer.
+    """
     stages = [s for s in table["stages"] if not s.get("match") or re.search(s["match"], text, re.I)]
     use, optional, missing = [], [], []
     required = [n for s in stages for n in s.get("require", [])]
@@ -84,8 +123,10 @@ def route(text, table, have, host="claude"):
                 continue
             (use if name in have or name in built_in else missing).append(name)
         optional += [n for n, why in stage.get("also", {}).items() if n in have and re.search(why, text, re.I)]
-    return {"stages": [s["id"] for s in stages], "use": use,
-            "optional": [n for n in dict.fromkeys(optional) if n not in use], "missing": missing,
+    dropped = [n for n in dict.fromkeys(use + optional) if n in unhelpful and n not in required and n not in table.get("gates", [])]
+    use = [n for n in use if n not in dropped]
+    return {"stages": [s["id"] for s in stages], "use": use, "dropped": dropped,
+            "optional": [n for n in dict.fromkeys(optional) if n not in use and n not in dropped], "missing": missing,
             "required": [n for n in dict.fromkeys(required) if n in use]}
 
 
@@ -110,15 +151,98 @@ def waived(text, required):
 
 
 def brief(r, table):
-    lines = [f"Skill route ({', '.join(r['stages'])}): load {', '.join(r['use'])}."]
-    if r["optional"]:
-        lines.append(f"Also fits: {', '.join(r['optional'])}.")
+    lines = [f"Skill route ({', '.join(r['stages'])})."]
+    offered = [n for n in r["use"] + r["optional"] if n not in r["required"]]
+    if offered:
+        lines.append(f"Load only what is likely to help here: {', '.join(offered)}.")
+    if r.get("dropped"):
+        lines.append(f"Measured with no gain, so not offered: {', '.join(r['dropped'])}.")
     if r["missing"]:
         lines.append("Not on this host, use the equivalent and say so: "
                      + ", ".join(f"{n} -> {table['equivalents'].get(n, 'none recorded')}" for n in r["missing"]) + ".")
     if r["required"]:
         lines.append(f"Required if you change files: {', '.join(r['required'])}. Open each; a skip line does not replace one.")
     return "\n".join(lines + ["Read only what you need. Before finishing, say which you actually used."])
+
+
+def where(text, rules, data=None, shareable=False, without=()):
+    """The first place that may run a task, then what to fall back to. Privacy and capability come before cost.
+
+    A fallback is only ever a later entry of the same list, so what is kept off a place stays off it. Nothing leaves
+    the workstation unless the caller declares `data="code"`: word patterns cannot recognise every private task.
+    """
+    sys.path.insert(0, str(ROOT))
+    from jarvis.delegate import SENSITIVE       # the same screen that guards what is sent to a free model
+    marked = bool(re.search(rules["private"], text.replace("\u2019", "'"), re.I))
+    plain = re.sub(r"\b[0-9a-f]{40}\b", "commit", text)      # a review names the commit it judges
+    if data == "private" or (marked and data != "code") or any(p.search(plain) for _, p in SENSITIVE):
+        kind = "private"
+    elif re.search(rules["disabled"], text, re.I):
+        kind = "disabled"
+    elif re.search(rules["workstation"], text, re.I):
+        kind = "workstation"
+    elif data != "code":
+        kind = "undeclared"
+    elif shareable and not marked and re.search(rules["draft"], text, re.I) and not re.search(rules["judgement"], text, re.I):
+        kind = "draft"
+    else:
+        kind = "review" if re.search(rules["judgement"], text, re.I) else "build"
+    off = set(without)
+    if data != "code":
+        off.add("codex")                        # Codex sends what it reads to its provider
+    if "local" in off:                          # the workstation is away, and with it everything that runs there
+        off |= {"codex", "freellmapi"}
+    places = [p for p in rules["kinds"][kind]["places"] if p not in off]
+    return {"kind": kind, "place": places[0] if places else "wait", "fallback": places[1:], "why": rules["kinds"][kind]["why"]}
+
+
+def allowance(setting, conserve=False, now=None):
+    """How hard to use the plan. The allowance is one for all the owner's projects, and nothing here can read it:
+    someone sets `mode` to conserve when the credit runs low. Only the promotion's end date is known in advance."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    over = now >= datetime.datetime.fromisoformat(setting["promo_ends"])
+    mode = "conserve" if conserve or over or setting["mode"] != "promo" else "promo"
+    return {"allowance": mode, "parallel": setting["parallel"][mode]}
+
+
+def session_events(paths):
+    """The calls in saved `list_events` pages of a cloud session, shaped like local log lines."""
+    for path in paths:
+        page = load(path)
+        for e in (page.get("ccr") or page)["data"]:
+            body = e.get("assistant")
+            if isinstance(body, dict):
+                body = body.get("internal_anthropic_catchall", body)
+                yield {"type": "assistant", "message": body.get("message")}
+
+
+def receipt(text, table, events, root=ROOT):
+    """Which required skills a cloud session asked to open, from its own events.
+
+    What it must open is fixed by the repository, not by the machine that checks: its skills and the built-in ones,
+    or the recorded equivalent. Only Skill, Read and Context7 calls count; a command or a message naming a skill
+    does not. It shows that a call was made, not that it succeeded or was applied.
+    """
+    have = {p.parent.name for p in (root / ".claude/skills").glob("*/SKILL.md")} | set(table["built_in"]["claude"])
+    every = {n for s in table["stages"] for n in s["use"]}
+    required, unavailable = [], []
+    for name in route(text, table, every)["required"]:
+        use = name if name in have else table["equivalents"].get(name)
+        (required if use in have else unavailable).append(use if use in have else name)
+    events, opened = list(events), set()
+    for e in events:
+        for name, args in _calls(e):
+            args = args if isinstance(args, dict) else {}
+            if name == "Skill":
+                opened.add(str(args.get("skill", "")).split(":")[-1])
+            elif name == "Read":
+                opened.update(OPENED.findall(str(args.get("file_path", ""))))
+            elif name.startswith("mcp__") and CONTEXT7.fullmatch(name[5:]):
+                opened.add("context7")
+    required = list(dict.fromkeys(required))
+    missing = [n for n in required if n not in opened]
+    return {"required": required, "opened": sorted(opened), "missing": missing, "unavailable": unavailable,
+            "outcome": "unverifiable" if not events else "unmet" if missing else "met"}
 
 
 def unknown(have, manifest):
@@ -448,7 +572,32 @@ def gate(payload, known, folder=STATE):
 
 def main(argv):
     table, manifest = load(MAP), load(MANIFEST)
-    if "--usage" in argv:
+    if argv[:1] in (["--where"], ["--receipt"]):
+        # Its own strict parser: a mistyped option must be refused, never read as part of the task.
+        a = argparse.ArgumentParser(prog="route.py " + argv[0], allow_abbrev=False)
+        a.add_argument("task")
+        if argv[0] == "--receipt":
+            a.add_argument("--events", nargs="+", required=True)
+            a = a.parse_args(argv[1:])
+            if not a.task.strip():                  # an unset variable would require almost nothing
+                sys.exit("give the task the session was given")
+            result = receipt(a.task, table, session_events(a.events))
+            print(json.dumps(result))
+            sys.exit(0 if result["outcome"] == "met" else 1)
+        a.add_argument("--data", choices=["private", "code"], action="append", default=[],
+                       help="code: only source, public text and made-up test data, so it may leave the workstation")
+        a.add_argument("--shareable", action="store_true", help="the text may go to a free model, as for jarvis.delegate")
+        a.add_argument("--conserve", action="store_true", help="the promotional credit is nearly gone")
+        a.add_argument("--without", action="append", default=[], help="places not available now, comma separated")
+        names = a.parse_args(argv[1:])
+        off = [x for value in names.without for x in value.split(",") if x]
+        if len(names.data) > 1 or not names.task.strip():
+            a.error("give one task and at most one --data")
+        if set(off) - {"cloud", "local", "codex", "freellmapi"}:
+            a.error("--without takes cloud, local, codex, freellmapi")
+        placed = where(names.task, table["where"], next(iter(names.data), None), names.shareable, off)
+        print(json.dumps(placed | allowance(table["where"]["allowance"], names.conserve)))
+    elif "--usage" in argv:
         print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
     elif "--discover" in argv:
         print("not in the registry:", ", ".join(unknown(installed(), manifest)) or "none")
@@ -462,7 +611,7 @@ def main(argv):
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
         host = "codex" if "turn_id" in payload else "claude"
         have = installed(host)
-        result = route(payload.get("prompt", ""), table, have, host)
+        result = route(payload.get("prompt", ""), table, have, host, no_gain(manifest))
         result["waived"] = waived(payload.get("prompt", ""), _owed(payload.get("session_id")) + result["required"])
         log = payload.get("transcript_path")
         since = sum(1 for _ in _json_lines(log)) if log and pathlib.Path(log).is_file() else 0
@@ -482,7 +631,7 @@ def main(argv):
         words = [a for a in argv if a != "--record"]
         if not words:
             sys.exit(__doc__)
-        result = route(" ".join(words), table, installed(this_host()), this_host())
+        result = route(" ".join(words), table, installed(this_host()), this_host(), no_gain(manifest))
         print(brief(result, table))
         if "--record" in argv:
             out = ROOT / "runs/routing.jsonl"

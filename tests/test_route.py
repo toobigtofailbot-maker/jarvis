@@ -1,5 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import json, os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
+import datetime, json, os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 from scripts import route
@@ -42,6 +42,45 @@ class Routing(unittest.TestCase):
 
     def test_an_installed_skill_the_registry_does_not_know_is_reported(self):
         self.assertEqual(route.unknown({"a", "new"}, {"capabilities": [{"name": "a"}]}), ["new"])
+
+
+class Context7(unittest.TestCase):
+    def test_every_name_it_is_called_by_counts(self):
+        for name in ("context7__query-docs", "Context7__query-docs", "plugin_Context7_Context7__query-docs"):
+            self.assertTrue(route.CONTEXT7.fullmatch(name), name)
+        self.assertIsNone(route.CONTEXT7.fullmatch("other__query-docs"))
+
+
+class Adaptive(unittest.TestCase):
+    TABLE = route.load(route.MAP)
+
+    def test_context7_is_required_for_change_and_doubt_and_only_offered_otherwise(self):
+        for text, required in (("upgrade the SDK", True), ("port the migrations", True), ("call an unfamiliar library", True),
+                               ("the docs conflict on this API", True), ("port it to pydantic version 2", True),
+                               ("use the sqlite API", False), ("add a React component", False)):
+            r = route.route(text, self.TABLE, set(), "claude")
+            self.assertEqual(("context7" in r["use"], "context7" in r["required"]), (True, required), text)
+
+    def test_only_a_large_enough_measurement_of_real_tasks_withdraws_an_offer(self):
+        arm = lambda runs, tokens: {"runs": runs, "accepted": runs, "tokens": tokens, "seconds": 1, "rework": 0}
+        row = lambda size, runs: {"size": size, "with": arm(runs, 2), "without": arm(runs, 1)}
+        found = lambda *rows: route.no_gain({"capabilities": [{"name": "c", "results": list(rows)}]})
+        self.assertEqual(found(row("medium", 10)), {"c"})
+        mixed = row("medium", 12) | {"without": arm(12, 1) | {"accepted": 11}}
+        for rows in (None, 1, [row("medium", 10), mixed], [row("small", 100)], [row("complex", 9)], [{"size": "medium"}], [],
+                     [row("medium", 10), row("complex", 10) | {"without": arm(10, 1) | {"accepted": 5}}]):
+            got = route.no_gain({"capabilities": [{"name": "c", "results": rows}]})
+            self.assertEqual(got, set(), rows)
+
+    def test_results_never_withdraw_a_review_or_testing_gate(self):
+        gates = {"review-exact-head", "post-patch-validation"}
+        r = route.route("review the bug fix", self.TABLE, gates, "claude", gates)
+        self.assertEqual((gates <= set(r["use"]), r["dropped"]), (True, []))
+
+    def test_results_never_change_a_required_skill(self):
+        r = route.route("use the sqlite API", self.TABLE, {"ponytail", "objective-delivery"}, "claude",
+                        {"ponytail", "context7"})
+        self.assertEqual((r["required"], r["dropped"]), (["objective-delivery", "ponytail"], ["context7"]))
 
 
 class Gate(unittest.TestCase):
@@ -304,6 +343,111 @@ class Committed(unittest.TestCase):
                     if x and not x.startswith("#")}
         self.assertEqual(assessed - known, set())
 
+
+class Where(unittest.TestCase):
+    RULES = route.load(route.MAP)["where"]
+    PRIVATE = ("classify the saved Instagram collection", "index the files in my iCloud folder",
+               "summarise the private memory records", "draft a summary of personal data in the export",
+               "rewrite the note for someone@example.com", "review the chat transcripts", "classify my saved reels",
+               "summarise Karl\u2019s messages", "summarise my emails", "draft replies to my DMs",
+               "classify the memories", "export the memory store", "transcribe the reels", "sort the camera roll")
+
+    def places(self, text, data="code", **kw):
+        r = route.where(text, self.RULES, data, **kw)
+        return [r["place"], *r["fallback"]]
+
+    def test_a_private_task_never_leaves_the_workstation(self):
+        for text in self.PRIVATE:
+            for kw in ({}, {"shareable": True}, {"without": ("codex",)}):
+                self.assertEqual(self.places(text, data=None, **kw), ["local"], (text, kw))
+            self.assertEqual(self.places(text, data=None, without=("local",)), ["wait"], text)
+        self.assertEqual(self.places("summarise these notes", data="private", shareable=True), ["local"])
+
+    def test_nothing_leaves_without_a_declaration_whatever_its_words(self):
+        self.assertEqual(self.places("sort out what grandma sent", data=None, shareable=True), ["local"])
+
+        for text in ("have Hermes index what grandma sent", "sort the scans in the local folder"):
+            self.assertEqual(self.places(text, data=None), ["local"], text)
+
+    def test_declaring_code_lifts_only_the_words_and_never_reaches_a_free_model(self):
+        self.assertEqual(self.places("build the Instagram import parser")[0], "cloud")
+        self.assertNotIn("freellmapi", self.places("draft the Instagram parser docs", shareable=True))
+        self.assertEqual(self.places("mail someone@example.com the parser"), ["local"])
+        self.assertEqual(self.places("review PR 8 at " + "a1" * 20)[0], "cloud")
+
+    def test_capability_and_judgement_come_before_cost(self):
+        self.assertEqual(self.places("run the Docker isolation suite"), ["local", "codex"])
+        self.assertEqual(self.places("start a Claude worker on this"), ["wait"])
+        self.assertEqual(self.places("fix the Claude worker timeout parser")[0], "cloud")
+        self.assertEqual(self.places("draft the README wording"), ["cloud", "local", "codex"])      # not declared shareable
+        self.assertEqual(self.places("draft the README wording", shareable=True), ["freellmapi", "cloud", "local"])
+        for text in ("draft a security review", "summarise whether this patch is safe to merge", "summarise the audit"):
+            self.assertNotIn("freellmapi", self.places(text, shareable=True), text)
+        self.assertEqual(self.places("fix the parser", without=("cloud",)), ["local", "codex"])
+        self.assertEqual(self.places("fix the parser", without=("local",)), ["cloud"])
+
+    def cli(self, *args):
+        r = subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--where", *args],
+                           capture_output=True, text=True)
+        return r.returncode, json.loads(r.stdout or "{}")
+
+    def test_bad_arguments_are_refused_and_not_read_as_the_task(self):
+        for extra in (["--dta", "private"], ["--data", "privat"], ["--without", "clod"],
+                      ["--data", "private", "--data", "code"]):
+            self.assertEqual(self.cli("fix it", *extra), (2, {}), extra)
+        self.assertEqual(self.cli("  "), (2, {}))
+        _, got = self.cli("fix it", "--data", "code", "--without", "local", "--without", "cloud")
+        self.assertEqual(got["place"], "wait")
+
+
+class Allowance(unittest.TestCase):
+    def test_conserve_when_told_or_when_the_promotion_is_over(self):
+        setting = route.load(route.MAP)["where"]["allowance"]
+        at = datetime.datetime.fromisoformat
+        before, after = at("2027-01-02T15:00:00+00:00"), at("2027-01-02T15:11:00+00:00")
+        self.assertEqual(route.allowance(setting, now=before), {"allowance": "promo", "parallel": 5})
+        for got in (route.allowance(setting, now=after), route.allowance(setting, True, before),
+                    route.allowance(setting | {"mode": "conserve"}, now=before)):
+            self.assertEqual(got, {"allowance": "conserve", "parallel": 2})
+
+
+class Receipt(unittest.TestCase):
+    TABLE = route.load(route.MAP)
+
+    def test_the_command_exits_1_unless_met_and_refuses_an_empty_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp, "page.json")
+            page.write_text(json.dumps({"ccr": {"data": []}}))
+            for task, said in (("add a thing", '"unverifiable"'), (" ", "")):
+                r = subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--receipt", task,
+                                    "--events", str(page)], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, task)
+                self.assertIn(said, r.stdout)
+
+    def events(self, *calls):
+        call = lambda name, args: {"assistant": {"internal_anthropic_catchall": {"message": {"content": [
+            {"type": "tool_use", "name": name, "input": args}]}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp, "page.json")
+            page.write_text(json.dumps({"ccr": {"data": [call(*c) for c in calls]}}))
+            return list(route.session_events([page]))
+
+    def test_mentions_and_commands_are_not_use(self):
+        path = "cat .claude/skills/ponytail/SKILL.md"
+        got = route.receipt("add a thing", self.TABLE, self.events(
+            ("Bash", {"command": "echo " + path}), ("Agent", {"prompt": path}),
+            ("Read", {"file_path": "/x/.claude/skills/objective-delivery/SKILL.md"})))
+        self.assertEqual((got["opened"], got["missing"], got["outcome"]), (["objective-delivery"], ["ponytail"], "unmet"))
+
+    def test_what_is_required_does_not_depend_on_the_machine_that_checks(self):
+        got = route.receipt("fix the parser bug and commit", self.TABLE, self.events(
+            ("Skill", {"skill": "objective-delivery"}), ("Skill", {"skill": "ponytail"}),
+            ("Skill", {"skill": "repair-root-cause"})))
+        self.assertEqual((got["missing"], got["unavailable"], got["outcome"]),
+                         ([], ["verification-before-completion"], "met"))
+        lib = route.receipt("use the sqlite API", self.TABLE, self.events(("mcp__Context7__query-docs", {})))
+        self.assertIn("context7", lib["opened"])
+        self.assertEqual(route.receipt("x", self.TABLE, [])["outcome"], "unverifiable")
 
 if __name__ == "__main__":
     unittest.main()

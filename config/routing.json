@@ -30,7 +30,7 @@
   },
   {
    "id": "docs-api",
-   "match": "\\b(api|sdk|librar|framework|version|upgrade|integrat|depend|flag|cli|config|mcp|sqlite|hermes|docker|codex|claude code)",
+   "match": "\\b(api|sdk|librar|framework|version|upgrade|integrat|depend|flag|cli|config|mcp|migrat|sqlite|fts5|react|next\\.js|hermes|docker|codex|claude code)",
    "use": [
     "context7"
    ],
@@ -40,7 +40,7 @@
   },
   {
    "id": "library",
-   "match": "\\b(api|sdk|librar(y|ies)|framework|upgrad(e|ing)|integrat(e|ion|ing)|dependenc(y|ies)|sqlite|fts5|hermes|docker|react|next\\.js)\\b",
+   "match": "\\b(upgrad(e|es|ed|ing)|migrat(e|es|ed|ing|ions?)|deprecat\\w*|breaking changes?|(new|newest|changed|latest|recent) (version|release|api)|recently (changed|released|updated)|(api|sdk|library|framework) (has |was )?changed|version[- ](sensitive|specific|\\d[\\w.]*)|v\\d+\\.\\d[\\w.]*|has no attribute|unexpected keyword argument|unknown (option|flag)|unfamiliar|uncertain|unsure|not sure|never used|new (library|sdk|framework|dependency|integration)|conflicting (docs|documentation)|(docs|documentation) (conflicts?|disagrees?))\\b",
    "use": [
     "context7"
    ],
@@ -133,6 +133,11 @@
    ]
   }
  ],
+ "gates": [
+  "review-exact-head",
+  "post-patch-validation",
+  "security-review"
+ ],
  "built_in": {
   "claude": [
    "context7",
@@ -145,5 +150,69 @@
  "equivalents": {
   "systematic-debugging": "repair-root-cause",
   "post-patch-validation": "repair-root-cause"
+ },
+ "where": {
+  "private": "instagram|icloud|camera roll|\\breels\\b|\\bsaved (reels?|posts?|collections?)\\b|\\bmemories\\b|\\bmemory (data|records?|contents?|export|database|notes|store)\\b|\\bprivate\\b[^.\\n]{0,30}\\b(data|memor|collection|media|file|message|note|export)|\\bpersonal (data|information|details|notes?|files?|messages?|photos?)\\b|\\b(his|her|their|my|karl'?s|owner'?s) (\\w+ )?(memor|collection|export|message|photo|video|reel|note|e-?mail|dms?\\b|file|journal|chat)|\\b(chat|session) (logs?|transcripts?)|account email|\\bdms\\b",
+  "disabled": "\\b(start|run|use|launch|spawn|enable|dispatch)\\b[^.\\n]{0,30}\\bclaude (runtime )?workers?\\b|\\bworkers? with claude\\b",
+  "workstation": "\\bdocker\\b|\\bhermes\\b|\\b(live|native) (runtime|test|run)\\b|\\bcodex workers?\\b|\\bworkstation\\b|\\blocal (file|folder|checkout)s?\\b",
+  "draft": "\\b(draft|summari[sz]e|rewrite|rephrase|boilerplate|proofread)",
+  "judgement": "\\b(review|verdict|accept|secur|authori[sz]|approv|audit|merge|decide|evaluat|safe\\b|correct\\b)",
+  "kinds": {
+   "private": {
+    "places": [
+     "local"
+    ],
+    "why": "Private data stays on the workstation. There is no fallback to the cloud, Codex or a free model."
+   },
+   "disabled": {
+    "places": [],
+    "why": "Claude runtime workers are disabled until the account email exposure is resolved."
+   },
+   "workstation": {
+    "places": [
+     "local",
+     "codex"
+    ],
+    "why": "It needs Docker, Hermes, Codex workers or local files, which are on the workstation."
+   },
+   "draft": {
+    "places": [
+     "freellmapi",
+     "cloud",
+     "local"
+    ],
+    "why": "A rough draft of shareable text is cheap to check. Send it with jarvis.delegate, whose screen and admission still apply."
+   },
+   "review": {
+    "places": [
+     "cloud",
+     "codex",
+     "local"
+    ],
+    "why": "A fresh session judges the exact head. It is never the session that made the change."
+   },
+   "build": {
+    "places": [
+     "cloud",
+     "local",
+     "codex"
+    ],
+    "why": "Nothing ties it to the workstation. A cloud session uses promotional credit while there is some, then plan limits; never turn on paid extra usage."
+   },
+   "undeclared": {
+    "places": [
+     "local"
+    ],
+    "why": "Not declared as code or public text, so it stays on the workstation. Add --data code if the task and everything it reads are source, public text or made-up data."
+   }
+  },
+  "allowance": {
+   "mode": "promo",
+   "promo_ends": "2027-01-02T15:11:00+00:00",
+   "parallel": {
+    "promo": 5,
+    "conserve": 2
+   }
+  }
  }
 }
