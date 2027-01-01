@@ -165,7 +165,7 @@ class Gate(unittest.TestCase):
         verdict = {"verdict": "accept", "summary": "ok", "lesson": "", "findings": []}
         finals = {"t-c1": verdict, "t-c1s": {**verdict, "probes": [{"code": "x"}]}, "t-c1p": {**verdict, "summary": "probed"}}
         loaded = iter([False, True, True])
-        ran, sent, probed = [], [], []
+        ran, sent, probed, checked = [], [], [], []
 
         def job(client, provider, objective, job_id, *a):
             ran.append(job_id)
@@ -177,7 +177,7 @@ class Gate(unittest.TestCase):
         r.job, r.probe = job, lambda head, wanted: probed.append(wanted) or []
         def receipt(*a, **k):
             return {"selected": [{"id": "lean", "loaded": next(loaded)}]}
-        receipt.intact = lambda: None
+        receipt.intact = lambda: checked.append(list(ran))
         r.equip = lambda *a, **k: ("", receipt)
         r.objective_of = r.tip = r.start_of = lambda *a: "base"
         r.verify = lambda *a: ([], {})
@@ -185,6 +185,7 @@ class Gate(unittest.TestCase):
         r._check({"id": "t", "title": "x", "body": "y", "objective": False}, {"worker": "w", "run_id": 1}, "head")
         self.assertEqual((ran, len(probed)), (["t-c1", "t-c1s", "t-c1p"], 1))
         self.assertIn("probed", sent[-1]["summary"])
+        self.assertEqual(checked, [["t-c1"], ["t-c1", "t-c1s"]])    # digests again before each further job
 
 
 class GateEvidence(Base):
