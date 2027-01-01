@@ -45,3 +45,6 @@ The same compose file is the deployment unit. On Linux the runner stops a worker
 2. Use native Linux, not Docker Desktop: only there does the gateway network have no route out (`test_gateway_has_no_route_out`).
 3. Give each project's worker its own OS user, home and `CODEX_HOME`, and sign in there. On this workstation Codex runs commands as its own Windows sandbox user, but that one user serves every project. Claude Code has no such sandbox on Windows, so the runner refuses it here.
 4. `python scripts/verify.py` must pass on that host, followed by a 24 h soak (B10), an off-host encrypted restore (B09) and an external watchdog on `/healthz` (B12).
+
+## Skill routing in Codex sessions
+- Codex reads project hooks from the main checkout, even when you open a linked worktree. Trust them with `/hooks` there (or in a separate clone) once that checkout has `.codex/hooks.json`. Until then run `python scripts/route.py "<task>"` first, as `AGENTS.md` says; nothing holds the session to it.

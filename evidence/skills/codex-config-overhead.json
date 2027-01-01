@@ -1,0 +1,81 @@
+{
+ "date": "2027-01-01",
+ "host": "codex-cli 0.180.0",
+ "prompt": "Reply with exactly: OK. Use no tools.",
+ "input_tokens": {
+  "owner_config": [
+   18141,
+   18208
+  ],
+  "ignore_user_config_and_rules": [
+   14137,
+   13540
+  ]
+ },
+ "description_characters_by_family": {
+  "codex-system": {
+   "skills": 4,
+   "characters": 1108
+  },
+  "desktop": {
+   "skills": 4,
+   "characters": 795
+  },
+  "docs": {
+   "skills": 1,
+   "characters": 624
+  },
+  "documents": {
+   "skills": 6,
+   "characters": 1538
+  },
+  "github": {
+   "skills": 4,
+   "characters": 1130
+  },
+  "media": {
+   "skills": 2,
+   "characters": 493
+  },
+  "office-templates": {
+   "skills": 20,
+   "characters": 4965
+  },
+  "pages": {
+   "skills": 5,
+   "characters": 1495
+  },
+  "pets": {
+   "skills": 3,
+   "characters": 918
+  },
+  "planning": {
+   "skills": 1,
+   "characters": 166
+  },
+  "plugins": {
+   "skills": 1,
+   "characters": 134
+  },
+  "public-equity": {
+   "skills": 23,
+   "characters": 5148
+  },
+  "review": {
+   "skills": 1,
+   "characters": 229
+  },
+  "sites": {
+   "skills": 2,
+   "characters": 418
+  },
+  "skills": {
+   "skills": 1,
+   "characters": 106
+  },
+  "visual": {
+   "skills": 1,
+   "characters": 311
+  }
+ }
+}
