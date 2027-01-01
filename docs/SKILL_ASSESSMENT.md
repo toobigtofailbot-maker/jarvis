@@ -119,18 +119,19 @@ Use by Claude Code cloud sessions and in the old account's threads. Whether any 
 ## Cloud sessions and where to run a task
 A cloud thread of a Claude Project loads the repository's `CLAUDE.md` and skills, but runs none of its hooks and loads no `.mcp.json` server ([docs](https://code.claude.com/docs/en/claude-projects); seen 2027-01-01). So in the cloud:
 1. Run `python3 scripts/route.py "<task>"` first and open each required skill with the Skill tool. Context7 is the account connector.
-2. Nothing holds the session to it. To prove it did, another session saves its events (`list_events` with its session id, `kinds=["assistant"]`, every page) and runs `python3 scripts/route.py --receipt "<task>" --events page*.json`. A session's own list of what it used is a claim, not a receipt. No transcript is kept on the cloud machine's disk.
+2. Nothing holds the session to it. To check, another session saves its events (`list_events` with its session id, `kinds=["assistant"]`, every page) and runs `python3 scripts/route.py --receipt "<task>" --events page*.json`. A session's own list of what it used is a claim, not a receipt. The receipt counts `Skill`, `Read` of a `SKILL.md` and Context7 calls; it does not show that a call succeeded or was applied, and pages from other sessions or earlier tasks would count, so give it only that task's session. A required skill the repository does not hold is listed as `unavailable`. No transcript is kept on the cloud machine's disk.
 
 `python3 scripts/route.py --where "<task>"` says where to run a task and what to fall back to. It starts and schedules nothing; Hermes remains the task system. Ask it **before** the task text or its data goes anywhere.
 
 | Kind | Place, then fallback |
 |---|---|
-| Private data (Instagram, iCloud, memory, anything the send screen flags) | workstation Claude only; otherwise wait |
+| Private data (declared, worded as private, or flagged by the send screen) | workstation Claude only; otherwise wait |
+| Not declared `--data code` | workstation Claude only |
 | Needs Docker, Hermes, Codex workers or local files | workstation Claude, Codex |
-| Draft or summary declared `--shareable` | FreeLLMAPI, cloud, workstation |
+| Draft or summary declared `--data code --shareable` | FreeLLMAPI, cloud, workstation |
 | Review | cloud, Codex, workstation |
 | Anything else | cloud, workstation, Codex |
 
-The word patterns in `config/routing.json` are a backstop that can miss private wording: declare `--data private` when in doubt. `--data code` says a task that names Instagram or memory touches only source and made-up test data. `--without local` means the workstation is away, which also removes Codex and FreeLLMAPI. No place in the list is paid; whether paid extra usage is off is an account setting this code cannot read.
+Nothing is recommended off the workstation unless the caller declares `--data code`: the task and all it reads are source, public text or made-up test data. Word patterns cannot recognise every private task; they only add caution, and they keep such wording away from free models even when declared. `--without local` means the workstation is away, which also removes Codex and FreeLLMAPI. No place in the list is paid; whether paid extra usage is off is an account setting this code cannot read.
 
 Quality is handled by the kind (judgement is never sent to a free model), cost by the order. Docker does run in a cloud machine when `dockerd` is started by hand, but the JARVIS images, Hermes state and Codex sign-in are on the workstation.

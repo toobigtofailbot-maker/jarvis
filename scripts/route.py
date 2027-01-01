@@ -1,7 +1,7 @@
 """Pick the skills a development task needs, say what really ran, and notice new ones.
 
 python scripts/route.py "task text"        the bundle for this task; --record keeps it in runs/routing.jsonl
-python scripts/route.py --where "task text" [--data private|code] [--shareable] [--without cloud,local,codex,freellmapi]
+python scripts/route.py --where "task text" [--data code|private] [--shareable] [--without cloud,local,codex,freellmapi]
                                           where to run it, why, and what to fall back to. It starts nothing.
 python scripts/route.py --receipt "task text" --events FILE...
                                           a cloud session runs no hooks: check saved list_events pages of it for the
@@ -128,19 +128,21 @@ def brief(r, table):
 def where(text, rules, data=None, shareable=False, without=()):
     """The first place that may run a task, then what to fall back to. Privacy and capability come before cost.
 
-    A fallback is only ever a later entry of the same list, so what is kept off a place stays off it. `data` and
-    `shareable` are the caller's word about the task's data; the word patterns are a backstop, not proof.
+    A fallback is only ever a later entry of the same list, so what is kept off a place stays off it. Nothing leaves
+    the workstation unless the caller declares `data="code"`: word patterns cannot recognise every private task.
     """
     sys.path.insert(0, str(ROOT))
     from jarvis.delegate import SENSITIVE       # the same screen that guards what is sent to a free model
-    marked = bool(re.search(rules["private"], text, re.I))
-    private = data == "private" or (marked and data != "code") or any(p.search(text) for _, p in SENSITIVE)
-    if private:
+    marked = bool(re.search(rules["private"], text.replace("\u2019", "'"), re.I))
+    plain = re.sub(r"\b[0-9a-f]{40}\b", "commit", text)      # a review names the commit it judges
+    if data == "private" or (marked and data != "code") or any(p.search(plain) for _, p in SENSITIVE):
         kind = "private"
     elif re.search(rules["disabled"], text, re.I):
         kind = "disabled"
     elif re.search(rules["workstation"], text, re.I):
         kind = "workstation"
+    elif data != "code":
+        kind = "undeclared"
     elif shareable and not marked and re.search(rules["draft"], text, re.I) and not re.search(rules["judgement"], text, re.I):
         kind = "draft"
     else:
@@ -163,15 +165,32 @@ def session_events(paths):
                 yield {"type": "assistant", "message": body.get("message")}
 
 
-def receipt(required, events, known):
-    """Which required skills a session opened, from its own events. Declared use is not counted."""
-    events = list(events)
-    found = observed(events, known)
-    opened = {name for kind, name, _ in found if kind == "skill"}
-    if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
-        opened.add("context7")
+def receipt(text, table, events, root=ROOT):
+    """Which required skills a cloud session asked to open, from its own events.
+
+    What it must open is fixed by the repository, not by the machine that checks: its skills and the built-in ones,
+    or the recorded equivalent. Only Skill, Read and Context7 calls count; a command or a message naming a skill
+    does not. It shows that a call was made, not that it succeeded or was applied.
+    """
+    have = {p.parent.name for p in (root / ".claude/skills").glob("*/SKILL.md")} | set(table["built_in"]["claude"])
+    every = {n for s in table["stages"] for n in s["use"]}
+    required, unavailable = [], []
+    for name in route(text, table, every)["required"]:
+        use = name if name in have else table["equivalents"].get(name)
+        (required if use in have else unavailable).append(use if use in have else name)
+    events, opened = list(events), set()
+    for e in events:
+        for name, args in _calls(e):
+            args = args if isinstance(args, dict) else {}
+            if name == "Skill":
+                opened.add(str(args.get("skill", "")).split(":")[-1])
+            elif name == "Read":
+                opened.update(OPENED.findall(str(args.get("file_path", ""))))
+            elif name.startswith("mcp__") and CONTEXT7.fullmatch(name[5:]):
+                opened.add("context7")
+    required = list(dict.fromkeys(required))
     missing = [n for n in required if n not in opened]
-    return {"required": required, "opened": sorted(opened), "missing": missing,
+    return {"required": required, "opened": sorted(opened), "missing": missing, "unavailable": unavailable,
             "outcome": "unverifiable" if not events else "unmet" if missing else "met"}
 
 
@@ -493,19 +512,20 @@ def main(argv):
         if argv[0] == "--receipt":
             a.add_argument("--events", nargs="+", required=True)
             a = a.parse_args(argv[1:])
-            required = route(a.task, table, installed("claude"), "claude")["required"]
-            result = receipt(required, session_events(a.events), installed() | {c["name"] for c in manifest["capabilities"]})
+            result = receipt(a.task, table, session_events(a.events))
             print(json.dumps(result))
             sys.exit(0 if result["outcome"] == "met" else 1)
-        a.add_argument("--data", choices=["private", "code"],
-                       help="private: never leaves the workstation; code: only source and made-up test data")
+        a.add_argument("--data", choices=["private", "code"], action="append", default=[],
+                       help="code: only source, public text and made-up test data, so it may leave the workstation")
         a.add_argument("--shareable", action="store_true", help="the text may go to a free model, as for jarvis.delegate")
-        a.add_argument("--without", default="", help="places that are not available now, comma separated")
+        a.add_argument("--without", action="append", default=[], help="places not available now, comma separated")
         names = a.parse_args(argv[1:])
-        off = [x for x in names.without.split(",") if x]
+        off = [x for value in names.without for x in value.split(",") if x]
+        if len(names.data) > 1 or not names.task.strip():
+            a.error("give one task and at most one --data")
         if set(off) - {"cloud", "local", "codex", "freellmapi"}:
             a.error("--without takes cloud, local, codex, freellmapi")
-        print(json.dumps(where(names.task, table["where"], names.data, names.shareable, off)))
+        print(json.dumps(where(names.task, table["where"], next(iter(names.data), None), names.shareable, off)))
     elif "--usage" in argv:
         print(json.dumps(usage(logs(), installed() | {c["name"] for c in manifest["capabilities"]}), indent=1))
     elif "--discover" in argv:

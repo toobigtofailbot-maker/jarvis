@@ -147,11 +147,11 @@
   "post-patch-validation": "repair-root-cause"
  },
  "where": {
-  "private": "instagram|icloud|\\bprivate\\b[^.\\n]{0,30}\\b(data|memor|collection|media|file|message|note|export)|\\bpersonal (data|information|details)|\\bmemory (data|records?|contents?|export|database|notes)|\\b(his|her|their|my|karl'?s|owner'?s) (\\w+ )?(memor|collection|export|message|photo|video|reel)|\\bsaved (reels?|posts?|collections?)\\b|\\b(chat|session) (logs?|transcripts?)|account email",
-  "disabled": "\\bclaude (runtime )?workers?\\b",
+  "private": "instagram|icloud|camera roll|\\breels\\b|\\bsaved (reels?|posts?|collections?)\\b|\\bmemories\\b|\\bmemory (data|records?|contents?|export|database|notes|store)\\b|\\bprivate\\b[^.\\n]{0,30}\\b(data|memor|collection|media|file|message|note|export)|\\bpersonal (data|information|details|notes?|files?|messages?|photos?)\\b|\\b(his|her|their|my|karl'?s|owner'?s) (\\w+ )?(memor|collection|export|message|photo|video|reel|note|e-?mail|dms?\\b|file|journal|chat)|\\b(chat|session) (logs?|transcripts?)|account email|\\bdms\\b",
+  "disabled": "\\b(start|run|use|launch|spawn|enable|dispatch)\\b[^.\\n]{0,30}\\bclaude (runtime )?workers?\\b|\\bworkers? with claude\\b",
   "workstation": "\\bdocker\\b|\\bhermes\\b|\\b(live|native) (runtime|test|run)\\b|\\bcodex workers?\\b|\\bworkstation\\b|\\blocal (file|folder|checkout)s?\\b",
   "draft": "\\b(draft|summari[sz]e|rewrite|rephrase|boilerplate|proofread)",
-  "judgement": "\\b(review|verdict|accept|secur|authori[sz]|approv)",
+  "judgement": "\\b(review|verdict|accept|secur|authori[sz]|approv|audit|merge|decide|evaluat|safe\\b|correct\\b)",
   "kinds": {
    "private": {
     "places": [
@@ -193,6 +193,12 @@
      "codex"
     ],
     "why": "Nothing ties it to the workstation. A cloud session uses promotional credit while there is some, then plan limits; never turn on paid extra usage."
+   },
+   "undeclared": {
+    "places": [
+     "local"
+    ],
+    "why": "Not declared as code or public text, so it stays on the workstation. Add --data code if the task and everything it reads are source, public text or made-up data."
    }
   }
  }
