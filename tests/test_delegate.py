@@ -62,6 +62,8 @@ class Gate(unittest.TestCase):
         d = delegate.Delegate(self.state)
         d.admit()
         self.router.seen.clear()
+        with d.caps.registry.tx() as t:
+            t.execute("DELETE FROM audit WHERE action LIKE 'delegate%'")        # the probe's receipts
         return d
 
     def prompts(self):
@@ -132,7 +134,9 @@ class Gate(unittest.TestCase):
                 'os.environ["API~_KEY"] = "Zx9Kq~2Lm8Pw4"', "DB_PA~SS=Zx9Kq~2Lm8", "PW~D=Zx9Kq~2Lm8", "SIGNING_K~EY=Zx9Kq~2Lm8",
                 'pass~word = "correct horse battery"', "redis://:Zx9Kq~2Lm8@localhost", "cu~rl -u admin:Zx9Kq~2Lm8Pw4",
                 "gl~pat-" + "a1B2" * 5, 'os.getenv("API~_KEY", "Zx9Kq~2Lm8Pw4")', "C:\\\\Users\\\\name\\\\notes",
-                "write down the seed phrase", "tool --pass~word Zx9~Kq2", "bad \udcff byte")):
+                "write down the seed phrase", "tool --pass~word Zx9~Kq2", 'pass~word := "Zx9Kq~2Lm8Pw4"', 'if pass~word == "Zx9Kq~2Lm8Pw4":',
+                "'pass~word' => 'Zx9Kq~2Lm8Pw4'", "<pass~word>Zx9Kq~2Lm8</pass~word>", "login bob pass~word Zx9Kq~2Lm8Pw4",
+                "bad \udcff byte")):
             with self.subTest(text=text[:30]), self.assertRaises(Denied):
                 d.ask(text, shareable=True)
         self.assertEqual(self.router.seen, [])
@@ -253,6 +257,26 @@ class Gate(unittest.TestCase):
             with self.assertRaisesRegex(Denied, "only the owner"):
                 d.admit()
         self.assertIsNone(d.caps.status("freellmapi", "9"))
+
+    def test_revoking_a_disabled_version_keeps_the_hold(self):
+        d = self.admitted()
+        d.caps.retire("freellmapi", "disabled", "test")
+        d.caps.retire("freellmapi", "revoked", "test")
+        self.router.version = "9"
+        with mock.patch.object(delegate, "config", lambda: {**delegate.json.loads(delegate.CONFIG.read_text()), "version": "9"}):
+            with self.assertRaisesRegex(Denied, "only the owner"):
+                d.admit()
+        self.assertEqual(self.router.seen, [])
+
+    def test_the_admission_probe_leaves_receipts(self):
+        d = delegate.Delegate(self.state)
+        d.admit()
+        self.assertEqual([(a, x["probe"]) for a, x in self.audit(d)], [("delegate-send", True), ("delegate", True)])
+        self.router.routed = "mistral/large"
+        with self.assertRaisesRegex(Denied, "discarded"):
+            d.admit()
+        self.assertEqual([a for a, _ in self.audit(d)][2:], ["delegate-send", "delegate-failed"])
+        self.assertEqual((d.report()["sent"], d.report()["failed"]), (2, 1))
 
     def test_service_stays_out_of_the_sandbox_lock(self):
         d = self.admitted()

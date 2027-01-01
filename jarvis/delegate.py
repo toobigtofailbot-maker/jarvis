@@ -21,8 +21,9 @@ SENSITIVE = [(name, re.compile(pattern)) for name, pattern in (
     ("authorization header", r"(?i)\bauthorization\s*:\s*\S+|\bbearer\s+[A-Za-z0-9._+/=\-]{16,}|(^|\s)(-u|--user)[\s=]+[\"']?[^\s:\"']+:[^\s\"']+"),
     # name, then optionally a closing quote or bracket and a type annotation, then a quoted or a long bare value
     ("secret assignment", r"(?i)(password|passwd|passphrase|pwd|_pass(?![a-z])|secret|token|credential|api[_-]?key|(access|encryption|private|signing|auth|client)[_-]?key)"
-                          r"[A-Za-z0-9_]*[\"']?\]?(\s*:\s*[A-Za-z_][\w\[\]|. ]*?)?\s*[=:]\s*([\"'][^\"'\n]{4,}[\"']|[^\s\"']{6,})"),
+                          r"[A-Za-z0-9_]*[\"']?\]?(\s*:\s*[A-Za-z_][\w\[\]|. ]*?)?\s*(:=|==|!=|=>|[=:])\s*([\"'][^\"'\n]{4,}[\"']|[^\s\"']{6,})"),
     ("secret argument", r"(?i)(^|\s)--(password|passwd|token|secret|api-?key)[\s=]+[\"']?(?![-$<{])[^\s\"']{4,}"),
+    ("secret in markup or netrc", r"(?i)<(password|passwd|secret|token|api[_-]?key)>[^<\n]{4,}<|\blogin\s+\S+\s+password\s+\S+"),
     ("secret default", r"(?i)(getenv|environ\.get)\(\s*[\"'][^\"']*(key|token|secret|passw|pwd)[^\"']*[\"']\s*,\s*[\"'][^\"'\n]{4,}"),
     ("password in a URL", r"(?i)\b[a-z][a-z0-9+.\-]*://[^/\s:@]*:[^/\s@]+@"),
     ("long opaque string", r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}"),
@@ -137,6 +138,8 @@ def screen(prompt, limit):
 
 def complete(c, prompt):
     got = mcp("ask_freellmapi", {"prompt": prompt, "max_tokens": 2048})
+    if not isinstance(got, dict):
+        raise Denied("router unavailable or unreadable: not an answer")
     provider = str(got.get("routed_via")).split("/", 1)[0]
     suffix = c["providers"].get(provider, {}).get("model_suffix", "")
     if provider not in c["providers"] or not str(got.get("routed_via")).endswith(suffix):
@@ -159,15 +162,15 @@ class Delegate:
         if status == "revoked":
             raise Denied("this version was revoked")
         def refuse_if_disabled():
-            with registry.tx() as t:
-                disabled = t.execute("SELECT 1 FROM capabilities WHERE project=? AND id=? AND status='disabled'",
-                                     (scope.project, c["id"])).fetchone()
-            if disabled and not reenable:
-                raise Denied("disabled by an operator; only the owner re-enables it, with admit --reenable")
+            with registry.tx() as t:        # revoking a disabled version must not lift the hold
+                held = t.execute("SELECT 1 FROM capabilities WHERE project=? AND id=? AND status IN ('disabled','revoked')",
+                                 (scope.project, c["id"])).fetchone()
+            if held and not reenable:
+                raise Denied("disabled or revoked by an operator; only the owner re-enables it, with admit --reenable")
 
         refuse_if_disabled()
         providers = preflight(c)
-        probe = complete(c, "Reply with the single word: ready")
+        probe = self._send(c, "Reply with the single word: ready", probe=True)
         refuse_if_disabled()        # an operator may have disabled it while the router was answering
         if status is None:
             registry.register(scope, c["id"], c["version"], c["source"], c["commit"])
@@ -198,13 +201,20 @@ class Delegate:
             raise Denied("; ".join(refused))
         screen(prompt, c["max_prompt_chars"])
         preflight(c)
-        # Recorded before the send: an outcome nobody saw must still show that text left.
-        sent = {"id": uuid.uuid4().hex[:12], "version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(), "chars": len(prompt)}
+        return self._send(c, prompt)
+
+    def _send(self, c, prompt, **note):
+        """One call to a model, with a receipt before it and after it."""
+        scope = self.caps.scope
+        # Recorded first: an outcome nobody saw must still show that text left.
+        sent = {"id": uuid.uuid4().hex[:12], "version": c["version"], "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(), "chars": len(prompt), **note}
         self.caps.registry.audit(scope, "delegate-send", sent)
         try:
             got = complete(c, prompt)
         except Denied as e:
-            self.caps.registry.audit(scope, "delegate-failed", {**sent, "reason": str(e)[:300]})
+            # A provider's error text may repeat the prompt, so only our own route refusal is kept whole.
+            reason = str(e) if str(e).startswith("answer came from") else str(e).split(":")[0]
+            self.caps.registry.audit(scope, "delegate-failed", {**sent, "reason": reason[:100]})
             raise
         self.caps.registry.audit(scope, "delegate", {**sent, "routed_via": got["routed_via"], "usage": got.get("usage")})
         return {**got, "id": sent["id"]}
@@ -246,6 +256,9 @@ def main():
     a.add_argument("--reenable", action="store_true", help="owner only: admit again after a disable")
     a.add_argument("--state", default=str(ROOT / ".state"))
     a = a.parse_args()
+    # Windows pipes default to a local code page. Undecodable input reaches the screen, which refuses it.
+    sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         d = Delegate(a.state)
         if a.action == "admit":
