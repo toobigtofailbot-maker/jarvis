@@ -1,7 +1,7 @@
 """Skill routing: what is offered, what is refused, and what counts as evidence that a skill was used."""
 import copy, json, pathlib, tempfile, unittest
 
-from jarvis import skills, worker
+from jarvis import runner, skills, worker
 from jarvis.capability import tree_digest
 
 BODY = "---\nname: {0}\ndescription: test\n---\n# {0}\n\nFirst rule of {0}.\nSecond rule of {0}.\nThird rule of {0}.\n"
@@ -115,6 +115,48 @@ class Receipts(Base):
             self.assertIn(why, "\n".join(skills.check(bad, self.rows)))
         self.rows[0]["status"] = "revoked"
         self.assertIn("revoked", "\n".join(skills.check(good, self.rows)))
+
+
+class Gate(unittest.TestCase):
+    """A result counts only once the skills offered to its worker were loaded."""
+
+    def gate(self, *receipts, also=()):
+        """Runs the gate over the receipts the runner would see, in order. Keeps the jobs it asked for."""
+        self.asked, self.counted, shown = [], [], iter(receipts)
+
+        def receipt(session, *jobs):
+            self.counted.append((session, jobs))
+            return {"selected": [{"id": i, "loaded": loaded} for i, loaded in next(shown).items()]}
+
+        def job(*a):
+            self.asked.append(a)
+            return {"session_id": "s2", "final": "again"}
+        host = type("Host", (), {"job": staticmethod(job), "log": lambda *a, **k: None})()
+        return runner.Runner.require_skills(host, receipt, {"session_id": "s1", "final": "first"}, "maker", "client",
+                                            "provider", "goal", "t-r1", "tree", "write", None, "task", also)
+
+    def test_a_result_with_every_skill_loaded_is_accepted_as_it_is(self):
+        result, used = self.gate({"lean": True})
+        self.assertEqual((result["final"], self.asked), ("first", []))
+        self.assertTrue(used["selected"][0]["loaded"])
+
+    def test_a_worker_that_skipped_a_skill_is_asked_once_in_the_same_session(self):
+        result, _ = self.gate({"lean": False, "debug": True}, {"lean": True, "debug": True}, also=("t-r1p",))
+        self.assertEqual(result["final"], "again")
+        (ask,) = self.asked
+        self.assertEqual((ask[3], ask[8:]), ("t-r1s", ("task", "s1")))
+        self.assertIn("- .agents/skills/lean/SKILL.md", ask[4])
+        self.assertNotIn("debug", ask[4])
+        self.assertEqual(self.counted[-1], ("s2", ("t-r1", "t-r1p", "t-r1s")))
+
+    def test_a_skill_still_unread_fails_the_job(self):
+        with self.assertRaisesRegex(RuntimeError, "required skills: lean"):
+            self.gate({"lean": False}, {"lean": False})
+        self.assertEqual(len(self.asked), 1)
+
+    def test_a_skill_loaded_earlier_is_not_demanded_again_from_a_resumed_id(self):
+        result, _ = self.gate({"lean": False, "debug": True}, {"lean": True, "debug": False})
+        self.assertEqual(result["final"], "again")
 
 
 class ToolOutputs(unittest.TestCase):

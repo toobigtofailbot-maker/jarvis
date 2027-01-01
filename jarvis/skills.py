@@ -1,8 +1,8 @@
 """Offers a worker the few skills that fit its job, and records which ones it really read.
 
 The registry is config/skills.json in the trusted checkout. A worker is told names, purposes and
-paths only; it opens a file when it needs it. A receipt describes use. It grants nothing: no gate
-reads it.
+paths only; it opens a file when it needs it. A receipt grants nothing. The runner does require it:
+a worker's result counts only once the skills offered to it were loaded.
 """
 import json, pathlib, re
 
@@ -82,6 +82,11 @@ def receipt(role, provider, job, chosen, skipped, outputs):
         share = len(want & seen) / len(want)
         rows.append({k: r[k] for k in ("id", "version", "digest")} | {"loaded": share >= SEEN, "lines_seen": round(share, 2)})
     return {"role": role, "provider": provider, "job": job, "selected": rows, "skipped": skipped}
+
+
+def unread(r):
+    """The offered skills this receipt does not show as loaded."""
+    return [s["id"] for s in r["selected"] if not s["loaded"]]
 
 
 def check(r, rows):

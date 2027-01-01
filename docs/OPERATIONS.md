@@ -15,6 +15,7 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 ## Skills for workers
 - `config/skills.json` lists what a worker may be offered: digest, roles, trigger. The files are in `.agents/skills` (Codex) and `.claude/skills` (Claude Code), byte-identical. A worker gets at most three names with purposes and opens the files itself.
 - Every job writes `.state/jobs/<job>/skills.json`. `loaded` is true only when a command of that session printed at least 80% of the skill's lines. It does not show that the advice was followed.
+- A planner's, maker's or checker's result counts only once every offered skill shows as loaded. Otherwise the same session is asked once more (job `<job>s`, one unit of the job budget). If a skill is still unread, or use cannot be read from the logs, the task is blocked.
 - Change or revoke one: edit the file, set its new digest or `"status": "revoked"` in the registry, and merge. A changed file with an old digest is refused.
 - A checker may ask for up to three probe scripts. They run on the exact commit, without network, and cost one more worker job.
 - `python scripts/evidence.py <task id> <folder>` exports one objective's tasks, runs, verdicts, order, usage and skill receipts, without prompts or transcripts.

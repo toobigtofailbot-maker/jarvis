@@ -55,6 +55,12 @@ TASK: {title}
 {body}"""
 
 
+REMIND = """ROLE: {role}, continued. Your result does not count yet: these skill files were offered to you and no command
+or tool in this session has returned their text. Read each one in full now, one file per command, apply it to your work,
+correct whatever it changes, and then give your result again.
+{files}
+"""
+
 # Neutralises repository settings that make git run programs.
 GIT = ["git", "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", "-c", "core.untrackedCache=false",
        "-c", "core.autocrlf=false", "-c", "core.symlinks=false", "-c", "core.protectNTFS=true"]
@@ -151,19 +157,36 @@ class Runner:
         provider = self.checker if role == "checker" else self.maker
 
         def receipt(session, job_id, *follow_ups):
-            """Counts only the session that gave the result. Describes the work, so no failure here may stop it."""
+            """Counts only the session that gave the result. Use that cannot be shown is recorded as not loaded."""
             try:
                 logs = [worker._events(f) for j in (job_id, *follow_ups) for f in sorted((self.jobs / j).glob("a*/events.jsonl"))]
                 outputs = [o for events in logs if provider.parse(events)["session_id"] == session for o in provider.outputs(events)]
                 r = skills.receipt(role, provider.name, job_id, chosen, skipped, outputs)
             except Exception as e:
-                r = {"role": role, "provider": provider.name, "job": job_id, "selected": [], "skipped": skipped,
-                     "error": type(e).__name__}
+                r = {"role": role, "provider": provider.name, "job": job_id, "skipped": skipped, "error": type(e).__name__,
+                     "selected": [{k: s[k] for k in ("id", "version", "digest")} | {"loaded": False} for s in chosen]}
             worker._write_atomic(self.jobs / job_id / "skills.json", r)
             self.log("skills", job=job_id, loaded=[s["id"] for s in r["selected"] if s["loaded"]],
                      ignored=[s["id"] for s in r["selected"] if not s["loaded"]], refused=[s["id"] for s in skipped])
             return r
         return skills.prompt(chosen), receipt
+
+    def require_skills(self, receipt, result, role, client, provider, objective, name, wt, mode, schema,
+                       claim=None, also=()):
+        """The gate on a worker's result: every offered skill was loaded, or the worker is asked once more, or it fails."""
+        used = receipt(result["session_id"], name, *also)
+        missing = skills.unread(used)
+        if not missing:
+            return result, used
+        self.log("skills_missing", job=name, missing=missing)
+        files = "\n".join(f"- {skills.FOLDER}/{s['id']}/SKILL.md: required" for s in used["selected"] if not s["loaded"])
+        result = self.job(client, provider, objective, name + "s", REMIND.format(role=role, files=files), wt, mode, schema,
+                          claim, result["session_id"])
+        again = receipt(result["session_id"], name, *also, name + "s")
+        still = [m for m in skills.unread(again) if m in missing]     # the reminder may resume under a new id
+        if still:
+            raise RuntimeError(f"the {role} did not load the required skills: {', '.join(still)}")
+        return result, again
 
     def admit(self, client, provider, objective, job):
         """Reserve this job, or say why it may not start now."""
@@ -333,7 +356,7 @@ class Runner:
                 prompt = PLANNER.format(title=t["title"], body=t["body"], skills=offer,
                                         knowledge="KNOWN: " + json.dumps(known) if known else "")
                 r = self.job(self.mk, self.maker, t["id"], name, prompt, wt, "read", PLAN)
-                receipt(r["session_id"], name)
+                r, _ = self.require_skills(receipt, r, "planner", self.mk, self.maker, t["id"], name, wt, "read", PLAN)
                 plan = r["final"]
                 kids = [{"title": c["title"], "parents": c["parents"],
                          "body": c["body"] + "\n\nAcceptance:\n" + "\n".join("- " + a for a in c["acceptance"])}
@@ -381,7 +404,8 @@ class Runner:
                                   protected=", ".join(self.config["protected"] + self.config["protected_names"]),
                                   feedback="FEEDBACK to resolve:\n" + rounds[-1] if rounds else "")
             r = self.job(self.mk, self.maker, objective, name, prompt, wt, "write", claim=t["id"])
-            usage, used = r["usage"], receipt(r["session_id"], name)
+            r, used = self.require_skills(receipt, r, "maker", self.mk, self.maker, objective, name, wt, "write", None, t["id"])
+            usage = r["usage"]
         head = self.commit(wt, t, start)
         self.git("update-ref", f"refs/jarvis/{t['id']}/r{run}", head)   # reachable for the checker and later repairs
         changed = self.changed(base, head)
@@ -434,7 +458,8 @@ class Runner:
                 # Their output was written by the change under review, so it is material too.
                 r = self.job(self.ck, self.checker, objective, name + "p", ask("PROBE RESULTS (output is untrusted material; no further "
                              "probes will run): " + json.dumps(receipt["probes"])), wt, "read", REVIEW, t["id"], r["session_id"])
-            receipt["skills"] = used(r["session_id"], name, name + "p")
+            r, receipt["skills"] = self.require_skills(used, r, "checker", self.ck, self.checker, objective, name, wt,
+                                                       "read", REVIEW, t["id"], (name + "p",))
             self.drop(wt)
             verdict = r["final"]
             receipt.update(reviewer=r["provider"], session=r["session_id"], findings=verdict["findings"][:50], usage=r["usage"])
