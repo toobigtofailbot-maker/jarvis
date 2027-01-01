@@ -330,7 +330,8 @@ def _replace(path, value):
 def _check_due(manifest, path, now, look, tell):
     try:
         seen = load(path)
-        seen = {k: v for k, v in seen.items() if isinstance(v, dict) and isinstance(v.get("at", 0), (int, float))}
+        seen = {k: v for k, v in seen.items() if isinstance(v, dict) and isinstance(v.get("at", 0), (int, float))
+                and isinstance(v.get("heads", []), list)}
     except (FileNotFoundError, ValueError, AttributeError):     # none yet, or damaged
         seen = {}
     except OSError:                                             # there but unreadable now: leave it be
