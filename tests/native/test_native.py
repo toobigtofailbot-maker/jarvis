@@ -423,11 +423,14 @@ class Memory(Base):
         r = self.c("op-a").call("memory")["records"][0]
         self.assertEqual((r["kind"], r["status"], r["tier"]), ("learning", "candidate", "open"))
         t, body = self.accept(2, "", H2, known=[{"id": r["id"], "holds": True}, {"id": "l-" + "0" * 16, "holds": True}, {"id": None}, "junk"])
+        self.accept(4, "", "4" * 40, known=[{"id": r["id"], "holds": "no"}])        # not a judgement
         self.kill()
         self.start()
         self.assertTrue(self.c("ck-a").call(f"tasks/{t}/verdict", body)["replayed"])
         full = self.c("mk-a").call(f"memory/{r['id']}")
         self.assertEqual((full["status"], len(full["evidence"])), ("verified", 2))
+        self.refused(400, self.c("owner").call, f"memory/{r['id']}/share", {"reason": "r", "projects": ["betta"]})
+        self.refused(400, self.c("owner").call, f"memory/{r['id']}/share", {"reason": "r", "projects": ["owner"]})
         self.assertEqual(self.find("mk-a", "does the parser take tabs"), ["The parser rejects tabs"])
         self.accept(3, "", "3" * 40, known=[{"id": r["id"], "holds": False}])
         self.assertEqual(self.find("mk-a", "does the parser take tabs"), [])

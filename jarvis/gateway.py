@@ -316,8 +316,10 @@ class Gateway:
             self._learn(who.scope, task, head, lesson)
         evidence = {"ref": f"{task}@{head}", "objective": self._objective(who.project, task)}
         for k in _rows(receipt.get("known")):
+            if type(k.get("holds")) is not bool:
+                continue
             try:
-                self.memory.judge(who.reader, str(k.get("id")), k.get("holds") is True, evidence)
+                self.memory.judge(who.reader, str(k.get("id")), k["holds"], evidence)
             except Missing:
                 self.control.audit(who.scope, "unknown-record", {"task": task, "id": str(k.get("id"))[:40]})
         for f in _rows(receipt.get("findings")):
@@ -362,6 +364,9 @@ class Gateway:
                 elif done == "merge":
                     r = self.memory.merge(me, rid, text(body, "into", 40), reason)
                 elif done == "share":
+                    unknown = set(map(str, body.get("projects") or [])) - ({p.project for p in self.principals.values()} - {OWNER})
+                    if unknown:
+                        raise Problem(400, "invalid", f"no such project: {', '.join(sorted(unknown))[:200]}")
                     r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), text(body, "body", required=False))
                 elif done == "delete":
                     gone = self.memory.delete(me, rid, reason)

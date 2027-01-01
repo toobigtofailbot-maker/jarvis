@@ -16,7 +16,7 @@ from .clean import clean
 KINDS = ("project", "operational", "learning")      # each project has these; `personal` and `shared` stand beside them
 OWNER = "owner"                                     # the project name of personal and shared records
 LIVE = ("candidate", "verified", "disputed")
-STATES = (*LIVE, "merged", "deleted")
+STATES = (*LIVE, "resolved", "merged", "deleted")     # resolved: an improvement that has been made
 SAME, MAX_BODY = 0.6, 4000         # the repeated lesson of JARVIS-002 scores 0.7, the next pair 0.3
 FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "tier": str, "status": str, "revision": int,
           "by": str, "at": int, "reason": str, "evidence": list}
@@ -193,6 +193,8 @@ class Memory:
                 old = self._read(self._path({**r, "id": old["into"]}))
                 if not old or old["status"] == "deleted":
                     raise Refused("this was merged into a record that is gone")
+            if old and old["status"] == "resolved":
+                return self._mark({**old, "evidence": [evidence]}, status, who.name, "found again")
             if old:
                 return old
             self._write(self._path(r), r)
@@ -213,7 +215,8 @@ class Memory:
             if r["kind"] not in KINDS or evidence["ref"] in {e["ref"] for e in r["evidence"]}:
                 return r
             if not right:
-                r = self._mark(r, "disputed", who.name, f"found wrong at {evidence['ref']}")
+                # A fault that is no longer there was repaired; any other record that fails was wrong, and a person decides.
+                r = self._mark(r, "resolved" if "improvement" in r["tags"] else "disputed", who.name, f"no longer true at {evidence['ref']}")
             elif evidence["objective"] not in {e.get("objective") for e in r["evidence"]}:
                 r = {**r, "evidence": r["evidence"] + [evidence]}
                 r = self._mark(r, "verified", who.name, f"confirmed at {evidence['ref']}")
@@ -280,8 +283,9 @@ class Memory:
     def _derived(self, r):
         """Shared copies of a record, and the records that were folded into it."""
         path = self._path(r).relative_to(self.root).as_posix()
+        folded = [o for o in self._all([self._path(r).parent]) if o["status"] == "merged" and o["into"] == r["id"]]
         return [o for o in self._all([self.root / "shared"]) if o["status"] != "deleted" and o["source"]["path"] == path] + \
-               [o for o in self._all([self._path(r).parent]) if o["status"] == "merged" and o["into"] == r["id"]]
+            [x for o in folded for x in (o, *self._derived(o))]
 
     def _erase(self, r, by, reason):
         if r["status"] != "deleted":

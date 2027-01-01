@@ -34,10 +34,21 @@ Get hosted checks running on day one with a trivial change, and do the hostile r
 | A clean local secret scan predicts the hosted one | The hosted scan reads every branch and failed on invented test values of another one | Scan all remote branches before pushing; exceptions are the same on every open branch |
 | The runtime stays up | A person restarted the computer. Every task and record was there afterwards, but the runtime did not start by itself | Start it again by hand; a server or a restart policy fixes this later |
 
-## Proposed for the next objective, not done here
+## Proposed for the next objective (all six are done in JARVIS-003)
 1. One trusted function that cleans text for display, used by all modules. The two accepted filters stay as they are until then. Known in them: `diagnostics.py` is slow on one escape character followed by many line breaks (19 s for 50,000 characters; the runner cuts summaries at 3,900), and the preview keeps the character that reverses text direction (U+202E), which `diagnostics.py` removes.
 2. A "must fix" names a situation from the described use. Anything rarer is recorded, not blocking. This changes the acceptance policy, so it needs its own review and a matched trial.
 3. A blocked step keeps its last head, as an objective already does.
 4. `jarvis/diagnose.py` calls an objective in `triage` "waiting", because the brief did not name that state. Run A looks healthier than it is there.
 5. Restart policy for the runtime containers.
 6. On Windows, wait until an ended job's processes have released their files.
+
+# MIRROR: JARVIS-003
+| Expected | Actual | Lesson, and where it now lives |
+|---|---|---|
+| Defining a "must fix" would end the hunt for rare faults | The definition made reviewers stricter | A rule for reviewers is tested on frozen commits before it ships (`experiments/review_rule.py`) |
+| One run per case would show the effect | The first 8 reviews hid that the old wording misses a real fault half the time | At least four runs per case |
+| Merged code of JARVIS-002 was settled | Each of 24 fresh reviews asked for changes to it, mostly for the same two real faults | They became the first improvements that JARVIS gave itself |
+| Requiring two shared words keeps search precise | It lost records that one rare word identifies ("503") | Choices are made on one set of questions and reported on another |
+| Deleting a row deletes the text | SQLite kept it in the file | The test looks for the text in every file of the state |
+| Embeddings would be easy to compare | The workstation's application control refuses the library | It ran in a container; the gateway lives in one anyway |
+| Windows keeps files locked after a job (proposal 6) | 0 of 60 trials reproduced it, with the old code as well | The wait was added on principle; the cause stays unproven |

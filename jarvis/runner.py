@@ -163,9 +163,11 @@ class Runner:
 
     def recall(self, client, role, name, query):
         """The contract of this step and what memory holds for it. Kept beside the job, so it can be checked what a worker was told."""
-        text, used = context.load(client, self.project, role, query)
-        (self.jobs / name).mkdir(parents=True, exist_ok=True)
-        worker._write_atomic(self.jobs / name / "context.json", used)
+        kept = self.jobs / name / "context.json"
+        if not kept.exists():       # a restarted runner tells a resumed worker, and records, the same as before
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            worker._write_atomic(kept, context.load(client, self.project, role, query))
+        text, used = json.loads(kept.read_text(encoding="utf-8"))
         self.log("context", job=name, tokens=used["tokens"], records=[r["id"] for r in used["records"]])
         return text, used
 

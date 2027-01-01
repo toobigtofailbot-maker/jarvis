@@ -18,10 +18,26 @@ State lives in `.state/` (tokens, worker logs, worktrees; never in Git) and in t
 - A checker may ask for up to three probe scripts. They run on the exact commit, without network, and cost one more worker job.
 - `python scripts/evidence.py <task id> <folder>` exports one objective's tasks, runs, verdicts, order, usage and skill receipts, without prompts or transcripts.
 
+## Memory
+Start with a question, open only what matters: `python -m jarvis.recall search "why is codex both maker and checker"`, then `show <id>`.
+- `add project|operational|learning "title" --body ... --source ...` stores a private record; with `--open` workers may see it, so it can become public. `--as owner add personal ...` is for the owner only.
+- `similar` lists pairs that may say the same; decide and `merge <id> --into <id> --reason ...`. `correct`, `verify` and `delete` also want a reason. `--as owner share <id> --project sandbox --reason ...` releases a copy.
+- `--as owner export FOLDER` writes a readable ICM workspace. It refuses a folder inside a Git repository.
+- `python -m jarvis.report` lists records that a checker found wrong.
+- Deleting does not reach old backups, the worker logs in `.state/jobs`, or a review summary that Hermes keeps with its task. Remove those by hand when the text itself must go.
+- A computer with access to Docker can read the volume. It is protected from workers and other projects, not from its administrator.
+
+## Improve itself
+`python -m jarvis.improve` submits the next confirmed record tagged `improvement`. With `--rounds N` it also runs the runner, for at most N improvements; further options go to the runner. It stops at a blocked objective. Confirm one with `recall verify <id> --reason ...`.
+
+## A second project
+Copy `context/_templates/project` to `context/<name>`, add the name with a new `key` to `config/projects.json`, and run `stack.py up`. Give it its own copy of `config/runner.json` with its tests and protected paths, then run `python -m jarvis.runner --project <name> --repo <its checkout> --config <that file>`. Whether another project of the owner may be connected is the owner's decision each time.
+
 ## Recover
 | Symptom | Action |
 |---|---|
 | Gateway or host died | `stack.py up`. Unknown effects are reconciled from Hermes at start; `/healthz` shows how many. |
+| `has no contract` | Copy `context/_templates/project` for that project, or repair the line that starts with `- Memory`. `python -m jarvis.context` checks all of them. |
 | Runner died | Run it again. It resumes its claim, stops an orphaned worker and continues that session. |
 | `503 unknown` from ingress | Send the same event again. |
 | `409 ambiguous`, or an event stays unknown | Several native tasks carry one key, so something bypassed the gateway. Inspect with the operator token, archive the extras, then restart. |

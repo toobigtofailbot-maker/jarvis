@@ -112,6 +112,19 @@ class Life(Base):
                 self.learn(text)
         self.assertEqual(self.m.delete(OP, r["id"], "again"), [])
 
+    def test_deletion_reaches_what_was_folded_in_step_by_step(self):
+        a, b, c = (self.learn(f"The {w} gate opens at dawn") for w in ("zanzibar", "second", "third"))
+        self.m.merge(OP, a["id"], b["id"], "same")
+        self.m.merge(OP, b["id"], c["id"], "same")
+        self.m.delete(OP, c["id"], "asked to")
+        self.assertNotIn("zanzibar", self.everything())
+
+    def test_a_repaired_fault_is_resolved_and_can_come_back(self):
+        r = self.learn("Empty names print a blank row", tags=["improvement"])
+        self.assertEqual(self.m.judge(MK, r["id"], False, seen("t2"))["status"], "resolved")
+        self.assertEqual(self.texts(OP, "blank row"), [])
+        self.assertEqual(self.learn("Empty names print a blank row", tags=["improvement"], evidence=seen("t3"))["status"], "candidate")
+
     def test_an_interrupted_erasure_is_finished_at_the_next_start(self):
         r = self.learn("Quokka one")
         self.m.correct(OP, r["id"], 1, "Quokka two", "", "x")
