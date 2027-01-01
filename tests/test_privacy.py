@@ -3,7 +3,7 @@
 The CaptureX classes run the real CLIs against a made-up home full of markers and a local server that records what
 would have gone to the model. No account or credential is involved. They are skipped where a CLI is not installed.
 """
-import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, unittest
+import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 from jarvis import worker as w
 
@@ -57,6 +57,13 @@ class Flags(unittest.TestCase):
                     w.run(provider, w.Job("j", "p", str(self.tmp)), self.tmp / "runs")
                 (self.tmp / name).unlink()
         self.assertFalse((self.tmp / "runs").exists(), "no attempt may start")
+
+    def test_the_end_to_end_stand_in_recognises_the_quota_question(self):
+        brain = str(pathlib.Path(__file__).parent / "fixtures/fake_brain.py")
+        with self.env():        # unrecognised, it reads stdin and every end-to-end job waits out the limit
+            began = time.monotonic()
+            self.assertIsNone(w.Codex([sys.executable, brain, str(self.tmp)]).quota(30))
+            self.assertLess(time.monotonic() - began, 15)
 
     def test_the_review_entry_point_stops_before_paid_use(self):
         for left in ({"included": False, "percent": 1}, {"included": True, "percent": 95}):
