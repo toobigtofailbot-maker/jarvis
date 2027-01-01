@@ -274,7 +274,8 @@ class Where(unittest.TestCase):
     RULES = route.load(route.MAP)["where"]
     PRIVATE = ("classify the saved Instagram collection", "index the files in my iCloud folder",
                "summarise the private memory records", "draft a summary of personal data in the export",
-               "rewrite the note for someone@example.com", "review the chat transcripts")
+               "rewrite the note for someone@example.com", "review the chat transcripts",
+               "classify my saved reels", "transcribe the saved posts")
 
     def places(self, text, **kw):
         r = route.where(text, self.RULES, **kw)
