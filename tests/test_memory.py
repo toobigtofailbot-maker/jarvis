@@ -154,6 +154,39 @@ class Scope(Base):
                 self.m.get(OWNER, rid)
 
 
+class Damage(Base):
+    def test_common_secret_names_are_refused_and_counts_are_not(self):
+        value = "Zq7" "x" * 8
+        for name in ("AWS_SECRET_ACCESS_KEY=", "SECRET_KEY = ", "secret_access_key: ", "DB_PASS=", "PRIVATE_KEY=",
+                     "Authorization: Basic ", "Bearer " + "a1" * 6, "hf_" + "a" * 12, "npm_"):
+            with self.subTest(name=name), self.assertRaisesRegex(Refused, "credential"):
+                memory.safe(name + value)
+        memory.safe('"input_tokens": 212195000', "token_count: 12345678", "the bearer token decides the scope", "max_tokens=128000000")
+
+    def test_adding_the_same_words_keeps_a_damaged_record(self):
+        r = self.learn("Quay five")
+        path = self.m._path(r)
+        path.write_text("broken", encoding="utf-8")
+        with self.assertRaisesRegex(Refused, "damaged"):
+            self.learn("Quay five")
+        self.assertEqual(path.read_text(encoding="utf-8"), "broken")
+
+    def test_words_deleted_as_a_lesson_do_not_come_back_as_a_finding(self):
+        self.m.delete(OP, self.learn("Quay six")["id"], "x")
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.m.add(OP, "operational", "Quay six", evidence=seen())
+
+    def test_a_shared_copy_without_its_source_is_damaged_and_stops_nothing(self):
+        r = self.learn("Quay seven", status="verified")
+        s = self.m.share(OWNER, r["id"], ["beta"], "x")
+        path = self.m._path(s)
+        lines = path.read_text(encoding="utf-8").split("\n")
+        path.write_text("\n".join(x for x in lines if not x.startswith("source:")), encoding="utf-8", newline="\n")
+        self.assertEqual(self.m.visible(MK_B), [])
+        self.m.delete(OP, r["id"], "x")
+        self.assertTrue(self.m.damaged(OWNER))
+
+
 class Backup(Base):
     def test_a_restore_still_refuses_deleted_words_and_finishes_a_half_done_erasure(self):
         """Runs the two scripts that stack.py runs in the container, on a folder here."""

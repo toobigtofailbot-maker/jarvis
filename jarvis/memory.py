@@ -20,10 +20,12 @@ STATES = (*LIVE, "resolved", "merged", "deleted")     # resolved: an improvement
 SAME, MAX_BODY = 0.6, 4000         # the repeated lesson of JARVIS-002 scores 0.7, the next pair 0.3
 FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "tier": str, "status": str, "revision": int,
           "by": str, "at": int, "reason": str, "evidence": list}
-SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|freellmapi-|[sr]k_live_|[sr]k_test_|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
-                    r"|(?i:password|passwd|secret|api[_ -]?key|token|encryption[_ -]?key)(?:\\?['\"])?\s*[:=]\s*(?:\\?['\"])?[^\s'\"]{8,}"
+SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|hf_|npm_|freellmapi-|[sr]k_live_|[sr]k_test_|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
+                    # A name, the usual endings of a variable (SECRET_ACCESS_KEY; not token_count), then a value that is not just a number.
+                    r"|(?i:password|passwd|passphrase|_pass(?![a-z])|secret|token|api[_ -]?key|(?:access|encryption|private|signing|auth|client)[_ -]?key)"
+                    r"(?i:(?:[_-](?:access|key|id|value|base|password))*)(?:\\?['\"])?\s*[:=]\s*(?:\\?['\"])?(?![\d.,]+(?![^\s'\",}\]]))[^\s'\"]{8,}"
                     r"|://[^\s/:@'\"]*:[^\s/@'\"]{3,}@"        # a password inside a URL
-                    r"|(?i:\bauthorization\s*:\s*bearer\s+\S+)")
+                    r"|(?i:\bauthorization\s*:\s*(?:bearer|basic)\s+\S+|\bbearer\s+(?=[\w.+/=-]*\d)[\w.+/=-]{16,})")
 STOP = frozenset("a an and any are as at be been before but by can did do does for from had has have how i if in into is it its may more must no "
                  "not of on only or our should so than that the their them then there these they this to up us use used was we were what when "
                  "where which who why will with would you your".split())
@@ -85,6 +87,9 @@ def parse(text):
     r["body"] = rest.partition("\n")[2].strip("\n")
     if any(type(r.get(k)) is not t for k, t in FIELDS.items()) or r["status"] not in STATES:
         raise ValueError("not a record")
+    if r["kind"] == "shared" and r["status"] != "deleted" and not (
+            isinstance(r.get("grants"), list) and isinstance(r.get("source"), dict) and "path" in r["source"]):
+        raise ValueError("not a shared copy")
     return r
 
 
@@ -246,6 +251,8 @@ class Memory:
                 return self._mark({**old, **opens}, old["status"], who.name, "opened to workers")
             if old:
                 return old
+            if self._path(r).exists():      # unreadable; writing over it would destroy what a person could repair
+                raise Refused("a damaged record holds this place; repair or remove its file")
             self._write(self._path(r), r)
             return r
 
@@ -386,7 +393,8 @@ class Memory:
         gone = self._read(self._path({**r, "id": _id(r["kind"], r["project"], title, body)}))
         if gone and gone["status"] == "deleted":
             raise Refused(f"these words were deleted before: {gone['reason']}")
-        if self._marker(r, title, body).exists():
+        # Deleted as a lesson must not come back as a finding: every shelf of the project is asked.
+        if any(self._marker({**r, "kind": k}, title, body).exists() for k in (KINDS if r["kind"] in KINDS else (r["kind"],))):
             raise Refused("these words were deleted before")
         return gone
 
