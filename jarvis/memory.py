@@ -46,8 +46,8 @@ def safe(*texts):
         raise Refused("this looks like a credential; memory never stores those")
 
 
-def _texts(r):
-    return (f"{r['title']}\n{r['body']}", r["reason"], *r["tags"], *(str(e["ref"]) for e in r["evidence"]))
+def _texts(r):      # a shared copy is shown to its reader without reason and evidence
+    return (f"{r['title']}\n{r['body']}", r.get("reason", ""), *r["tags"], *(str(e["ref"]) for e in r.get("evidence", ())))
 
 
 def _quarantined(r):

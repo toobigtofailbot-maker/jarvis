@@ -93,6 +93,11 @@ class Scope(Base):
         with self.assertRaises(Refused):
             self.m.correct(OP, r["id"], 2, "The dock is red", "", "x")
 
+    def test_what_a_reader_gets_of_a_shared_copy_can_be_listed(self):
+        r = self.learn("Deploys wait for nobody", status="verified")
+        self.m.share(OWNER, r["id"], ["beta"], "x")
+        self.assertEqual([memory.line(x)["title"] for x in self.m.search(OP_B, "deploys")], [r["title"]])
+
     def test_a_shared_copy_dies_with_its_source(self):
         for end in ("correct", "delete"):
             r = self.learn(f"Retry limit for {end} is three")
