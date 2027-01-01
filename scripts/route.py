@@ -220,6 +220,7 @@ def pins(manifest):
 def bare_git(home):
     """An environment with none of the person's or the checkout's git settings, tokens or netrc in it."""
     keep = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")
+            and k.upper() != "SSH_ASKPASS"                          # git falls back on it for a password
             and not (k.upper().endswith("_PROXY") and "@" in v)}    # a proxy address with a password in it
     return keep | {"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CEILING_DIRECTORIES": str(pathlib.Path(home).parent),
@@ -231,7 +232,7 @@ def head_of(source, timeout=30):
     tls = ["-c", "http.sslBackend=schannel"] if os.name == "nt" else []     # the system file that says so is not read
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home, tempfile.TemporaryFile() as out:
         try:                            # a pipe would stay open in git's helper process after a timeout
-            subprocess.run(["git", "-c", "credential.helper=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
+            subprocess.run(["git", "-c", "credential.helper=", "-c", "core.askPass=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
                             f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], cwd=home,
                            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home), timeout=timeout)
         except (OSError, subprocess.TimeoutExpired):
@@ -253,10 +254,11 @@ def upstream(manifest):
         yield {"source": source, "skills": sorted(names), "head": head, "state": compare(names.values(), head)}
 
 
-def watch(manifest, path=CHECKS, now=None, look=head_of):
+def watch(manifest, path=CHECKS, now=None, look=head_of, tell=print):
     """The part of the upstream check that routing runs: the few sources longest unchecked, in a few seconds.
 
-    Returns a line for each source found on a commit not reported before. It installs and updates nothing.
+    Tells, and returns, a line for each source found on a commit not reported before. A commit is recorded only after
+    it was told, so a hook that is cut off tells it again. It installs and updates nothing.
     One prompt checks at a time; another arriving meanwhile goes without.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -268,7 +270,7 @@ def watch(manifest, path=CHECKS, now=None, look=head_of):
     except FileExistsError:
         return []
     try:
-        return _check_due(manifest, path, time.time() if now is None else now, look)
+        return _check_due(manifest, path, time.time() if now is None else now, look, tell)
     finally:
         lock.unlink(missing_ok=True)
 
@@ -280,12 +282,14 @@ def _replace(path, value):
     os.replace(part, path)
 
 
-def _check_due(manifest, path, now, look):
+def _check_due(manifest, path, now, look, tell):
     try:
         seen = load(path)
         seen = {k: v for k, v in seen.items() if isinstance(v, dict)}
-    except (OSError, ValueError, AttributeError):
+    except (FileNotFoundError, ValueError, AttributeError):     # none yet, or damaged
         seen = {}
+    except OSError:                                             # there but unreadable now: leave it be
+        return []
     pinned = pins(manifest)
     due = sorted((s for s in pinned if now - seen.get(s, {}).get("at", 0) >= CHECK_AGE),
                  key=lambda s: (seen.get(s, {}).get("at", 0), s))[:CHECK_AT_ONCE]
@@ -305,6 +309,8 @@ def _check_due(manifest, path, now, look):
                          "here). Nothing was changed. Triage it with docs/ADOPT_LOOP_2_1_R.md when it matters.")
         if head:
             seen[source]["heads"] = [*[h for h in seen[source].get("heads", []) if h != head], head]
+    for line in lines:
+        tell(line, flush=True)
     _replace(path, seen)
     return lines
 
@@ -389,8 +395,7 @@ def main(argv):
                   "Assess before relying on them (docs/ADOPT_LOOP_2_1_R.md).")
         if os.environ.get("SKILL_UPSTREAM") != "off":
             try:
-                for line in watch(manifest):
-                    print(line)
+                watch(manifest)
             except Exception as e:          # a check for news must never cost the person their prompt
                 print(f"The upstream skill check failed ({type(e).__name__}).", file=sys.stderr)
     else:

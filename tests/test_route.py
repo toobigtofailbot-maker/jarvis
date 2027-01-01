@@ -112,7 +112,7 @@ class Watch(unittest.TestCase):
         def look(source, timeout):
             self.asked.append(source[-2:])
             return self.heads.get(source[-2:], self.PIN)
-        return route.watch(self.manifest, self.path, day * 86400.0, look)
+        return route.watch(self.manifest, self.path, day * 86400.0, look, lambda line, **k: None)
 
     def test_a_few_sources_at_a_time_and_each_at_most_weekly(self):
         self.watch(100)
@@ -135,6 +135,20 @@ class Watch(unittest.TestCase):
         self.heads["r0"] = self.NEW                     # upstream went back to a commit already reported
         self.assertEqual(self.watch(124), [])
 
+    def test_a_commit_is_recorded_only_after_it_was_told(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        def cut_off(line, **k):
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            route.watch(self.manifest, self.path, 100 * 86400.0, lambda *a: self.NEW, cut_off)
+        self.heads["r0"] = self.NEW
+        self.assertEqual(len(self.watch(108)), 1)
+
+    def test_a_record_that_cannot_be_read_is_not_overwritten(self):
+        with mock.patch.object(route, "load", side_effect=PermissionError):
+            self.assertEqual((self.watch(100), self.asked), ([], []))
+        self.assertFalse(self.path.exists())
+
     def test_a_check_already_running_is_left_to_finish(self):
         self.path.parent.mkdir()
         self.path.with_suffix(".lock").touch()
@@ -142,10 +156,11 @@ class Watch(unittest.TestCase):
 
     def test_git_is_asked_without_the_persons_settings_or_tokens(self):
         with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_PARAMETERS": "x", "GIT_DIR": "y",
-                                          "HTTPS_PROXY": "http://name:word@proxy:1", "HTTP_PROXY": "http://proxy:1"}):
+                                          "HTTPS_PROXY": "http://name:word@proxy:1", "HTTP_PROXY": "http://proxy:1", "SSH_ASKPASS": "helper"}):
             env = route.bare_git(str(self.path.parent))
         self.assertEqual([k for k in env if k.startswith("GIT_CONFIG_")], ["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"])
         self.assertNotIn("GIT_DIR", env)
+        self.assertNotIn("SSH_ASKPASS", env)
         self.assertNotIn("HTTPS_PROXY", env)
         self.assertEqual(env["HTTP_PROXY"], "http://proxy:1")
         self.assertEqual(env["HOME"], str(self.path.parent))
