@@ -1,0 +1,89 @@
+# Skills assessment and routing, 2027-01-01
+
+One record per capability is in [SKILL_RECORDS.md](SKILL_RECORDS.md). This page is what to do with them.
+
+Words used here: **installed** means the files are on the host; **opened** means a log shows it was called or read; **measured** means a matched test showed an effect. Opened is not benefit.
+
+## In short
+- Context7 now has real receipts in Codex, and receipts from earlier JARVIS sessions were recovered. Claude Code gets it from `.mcp.json` after you approve the server once.
+- The JARVIS runtime already routes its own few skills and records loading (`jarvis/skills.py`). Development sessions had no routing. They now have `scripts/route.py`, driven by `config/routing.json`.
+- Most installed skills do not appear as opened in the JARVIS logs that could be read. Many are for web design or for your trading projects and should stay out of JARVIS.
+- Only Ruff has a measured benefit (8 of 8 seeded defects against 5 for pyflakes and 1 for a syntax check). For every other capability the benefit is unknown.
+
+## Context7
+
+**What it does.** Context7 keeps an index of library documentation taken from repositories and websites. It offers two tools. `resolve-library-id` turns a name into an id such as `/websites/sqlite_docs` and lists candidates with a snippet count, source reputation and score. `query-docs` takes that id and one narrow question and returns the matching snippets with their source links. The library name, the id, the query and the version leave the machine, so none of them may carry private text.
+
+**How to use it.** Ask in plain words, for example "use context7: how does FTS5 bm25() rank?". Pick the official or highest-reputation candidate. Ask one concept per query. Pass `version` when the project pins one (JARVIS pins Codex 0.180.0 and a Hermes commit). Check anything that decides a design against the linked official page, because the index is a snapshot and how often it refreshes is not published.
+
+**Cost and limits** ([plans page](https://context7.com/docs/plans-pricing), read 2027-01-01). A free account has 1,000 calls a month, then stops, with 20 a day after that. Without a key it works at a lower, unpublished rate. JARVIS uses it without a key: no account was created and nothing is charged. Pro is $10 a seat a month and was not bought.
+
+**If it fails.** Use the official documentation and write down that Context7 was not used and why.
+
+**Receipts** (`evidence/skills/context7/`):
+
+| Question | Library id | Decision it supported |
+|---|---|---|
+| What does `--strict-mcp-config` skip? | `/websites/code_claude` | JARVIS Claude workers pass this flag, so adding `.mcp.json` to the repository gives them no new server |
+| Which way does FTS5 `bm25()` rank, how are weights passed? | `/websites/sqlite_docs` | Lower is better and weights are positional. This is what the memory search in pull request 8 relies on; that code was not checked here |
+
+Earlier sessions (old account, claude.ai connector) made their own queries; they are listed with dates and result sizes in `evidence/skills/context7/earlier-sessions.json`. They bear out the J003 report's claim that the lead used Context7 for SQLite and Hermes documentation.
+
+**Against plain search.** The Context7 answers were about 6,800 characters for the SQLite question and 11,300 for the two Claude Code ones. The official pages are about 53,000 bytes (Claude Code CLI reference) and 216,000 (FTS5). But searching the CLI page for the known flag name returned 675 bytes (`evidence/skills/context7/baseline.json`). These are sizes only, not a matched test of tokens, accuracy or the same question answered both ways. The guess to test is that Context7 saves reading when you do not know where the answer is, and costs more than a search when you do.
+
+**A fault to know about.** In the first Codex run the model also called the computer-use tool, which returned the list of applications on this computer to the model, although the run was read-only. The Codex sandbox does not cover plugins. Unattended runs should pass `--ignore-user-config`, as JARVIS workers already do; the second run did and stayed inside Context7.
+
+**In the runtime.** Not added. Workers have no network tools by design. A later step could give Hermes a scoped documentation lookup as an admitted capability, with public library names and queries only.
+
+## The other families
+
+- **Ponytail** ([source](https://github.com/DietrichGebert/ponytail), MIT). Read what the change touches, then stop at the first thing that works: skip it, reuse it, standard library, platform, installed dependency, one line, then minimum code. `ponytail` is for making and `ponytail-review` for checking; both are among the most opened skills in JARVIS. `audit` looks at the whole repository, `debt` lists deliberate shortcuts; neither appears in these logs, and both fit between objectives. `gain` and `help` are reference cards, not for routing. Levels lite, full and ultra are settings of one skill.
+- **Superpowers** ([source](https://github.com/obra/superpowers), MIT). A pack of method skills: brainstorm, write a plan, test first, debug by root cause, verify before claiming, use subagents, review. Only `systematic-debugging` and `verification-before-completion` are installed, as pinned copies without the pack's hooks. Keep those. The rest overlaps Spec-Kit, Ponytail and `objective-delivery`; try `test-driven-development` alone if tests keep arriving late.
+- **Caveman** ([source](https://github.com/JuliusBrussee/caveman), pinned v5.1.0). Shortens what the model says while keeping technical facts. It does not shorten what the model reads, which is most of the usage in these sessions (the two Codex runs above read 65,000 and 246,000 input tokens and wrote under 700). Its author's headline saving is for output tokens only, and it was not measured here. Use it for status chatter, never for reports to you, reviews or evidence.
+- **Composio** ([source](https://github.com/ComposioHQ/composio)). One connection that reaches many apps, with sign-in handled by Composio. Not installed anywhere. It would put a third party between JARVIS and your accounts, so adopt it only for a named app that has no simpler connector, with your consent. Pricing seen in third-party pages was inconsistent and is not repeated here.
+- **Apify Store.** Ready-made web scrapers paid by use. Not installed. No objective needs it.
+- **Spec-Kit** ([source](https://github.com/github/spec-kit)). Write what and why, then the technical plan, then ordered tasks, then cross-check them. Logs show `specify`, `plan` and `tasks` opened once. Never use `speckit-implement`: Hermes owns tasks.
+- **ICM** ([source](https://github.com/RinDig/icm-architect)). Structure is the context: a small index, a contract per folder, detail opened on demand. Used for JARVIS-003 in pull request 8. Its reported cold-walk result showed no saving for Claude, on one run per side.
+- **SkillOpt and TokenEconomizer.** Microsoft experiments: one proposes skill edits and gates them on scores, the other finds unused skills and repeated failures. Not installed. Earlier offline trials found SkillOpt can accept an edit that widens authority, and TokenEconomizer's loop guard would have saved nothing on 102 good jobs. Keep them as experiments.
+- **FreeLLMAPI.** Merged as `python -m jarvis.delegate`. Right for drafting and summarising public JARVIS text. Not used in this assessment: it runs against the live runtime, which this work was told not to touch. The older user-level `freellmapi` Codex skill duplicates it.
+- **Testing and security.** `review-exact-head`, `review-boundaries` and `ponytail-review` carry review today; `security-review` is recommended and does not appear in the logs. Not seen in the logs and worth trying on their real trigger: `property-based-testing` (memory record parsing), `secret-serialization` (new credential fields), `gha-security-review` (workflow changes), `mutation-testing` (judging a suite).
+- **The eight `wp-` style skills.** Written for the trading repositories and without a recorded license, so their text stays private. JARVIS skills do their jobs: `plan-dependent-steps`, `review-exact-head`, `review-boundaries`, `docs/STATE.md`.
+
+## Bundles
+
+| Work | Load | Add when it applies | Evidence expected |
+|---|---|---|---|
+| Any change | objective-delivery, ponytail | caveman for chatter | diff and checks |
+| Planning | plan-dependent-steps | speckit specify, plan, tasks; icm-architect | acceptance list |
+| Libraries, APIs, CLIs | context7 | microsoft-docs | library id, query, decision |
+| Debugging | systematic-debugging, post-patch-validation | variant-analysis, fp-check | failing then passing case |
+| Security or authority | security-review | gha, secret, semgrep, dependency audit | findings or none, negative test |
+| Tests | none forced | property-based, mutation | test run |
+| Review | ponytail-review, review-exact-head | differential-review, spec-to-code | verdict on an exact commit |
+| UI | frontend-design | web-design-guidelines, playwright-cli | screenshot |
+| Documents | doc-coauthoring | | reader check |
+| Finishing | verification-before-completion | | command output |
+
+**Where each applies.** Development (Claude Code and Codex) uses the table above. The runtime (Hermes workers) uses only `config/skills.json`, at most three skills per job, admitted by digest. A skill moves from development to runtime only through that registry and a test. Where a record says B for a skill that is not in it, the runtime does that job with an equivalent listed there (`equivalent_of`) or, for the Hermes audit skill and Ruff, outside skill routing. Design, web and other-project skills belong in neither for JARVIS.
+
+## How routing and discovery work
+- `python scripts/route.py "<task>"` names the bundle. `--record` keeps the choice in `runs/routing.jsonl`, without the task text.
+- `AGENTS.md` tells Claude Code and Codex sessions to run it first. That is an instruction, not an enforcement. A hook in `.claude/settings.json` was built and then left out: Claude workers run inside a checkout of this repository, so they would have run a hook script that a maker could have edited. `--hook` is there for when workers are started with hooks off, which changes `jarvis/worker.py` and needs its own review.
+- `--usage` reads this project's local Claude Code and Codex logs and lists what was opened or called. A read that failed still counts. Of other projects it reads only the first lines of each log, at most 20, to learn the folder. Compare it with the recorded route.
+- `--discover` lists installed skills the registry does not know. They are not written to the public registry until someone assesses them. It also lists plugin and built-in Codex skills, which the registry generator does not record one by one. On this computer that is about 70, mostly office, finance and page templates that Codex ships. None is assessed, and none is needed for JARVIS work so far. `--discover --upstream` asks GitHub whether pinned sources moved.
+- After adding a skill: add a line to `config/skill_assessment.tsv`, run `python scripts/skills_manifest.py`, and follow `ADOPT_LOOP_2_1_R.md` before relying on it.
+
+The matching is by keywords. It can offer too much or miss a need; the session still decides and says what it skipped. Rollback: remove the line in `AGENTS.md` and the `.mcp.json` file.
+
+Upstream on 2027-01-01: ICM, Addy Osmani, TokenEconomizer and OpenAI's skills are at the pinned commit. Ponytail and Superpowers are only partly: the default branch matches some of the pinned skills, and others are pinned at older commits. Caveman, Spec-Kit, SkillOpt, Anthropic, Sentry, Trail of Bits, Vercel, OpenAI Codex and Compound Engineering have moved. Nothing was updated; a move is a reason to read the change.
+
+## Recommended next
+1. Approve the Context7 server when Claude Code asks.
+2. Use `ponytail-audit` and `ponytail-debt` once pull request 8 is merged.
+3. Try `property-based-testing` on the memory record parser.
+4. Run one matched comparison of Context7 against official-page search on a few real JARVIS questions, counting tokens and wrong answers. Do the same for Caveman only if output tokens matter.
+
+Not recommended now: Composio, Apify, the full Superpowers pack, Compound Engineering, any paid plan.
+
+## Not known
+Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. Claude Code was not run headless here, because the command line could not sign in from inside this session.

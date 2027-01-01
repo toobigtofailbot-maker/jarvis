@@ -873,3 +873,6 @@ Two groups differ from the installed files and their digests: a personal folder 
 Why equivalents for WP: the originals call scripts and paths of the trading repositories. Running them here would mean reading those projects, which stay isolated.
 
 V means that a real worker's command printed the skill's text (`evidence/jarvis-002/*/skill-receipts.json`). It is not proof of benefit. A means a shown effect on an accepted result; no skill is claimed at A yet.
+
+## 9. Assessment and routing (2027-01-01)
+Where this section differs from an earlier one, this one wins. Per-capability records, including skills installed since the baseline, are generated into [SKILL_RECORDS.md](SKILL_RECORDS.md) from `config/skill_assessment.tsv`. Families, Context7, bundles and recommendations are in [SKILL_ASSESSMENT.md](SKILL_ASSESSMENT.md). Development routing is `scripts/route.py` with `config/routing.json`; runtime routing stays `jarvis/skills.py` with `config/skills.json`.

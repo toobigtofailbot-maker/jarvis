@@ -1,0 +1,123 @@
+{
+ "stages": [
+  {
+   "id": "always",
+   "use": [
+    "objective-delivery",
+    "ponytail"
+   ],
+   "also": {
+    "caveman": "\\b(brief|terse|fewer tokens|less tokens)\\b"
+   }
+  },
+  {
+   "id": "plan",
+   "match": "\\b(spec|specify|plan|design|architect|objective|roadmap)",
+   "use": [
+    "plan-dependent-steps"
+   ],
+   "also": {
+    "speckit-specify": "spec|objective",
+    "speckit-plan": "plan|design",
+    "speckit-tasks": "task|objective",
+    "icm-architect": "context|workspace|memory|icm|folder",
+    "prompt-optimizer": "prompt"
+   }
+  },
+  {
+   "id": "docs-api",
+   "match": "\\b(api|sdk|librar|framework|version|upgrade|integrat|depend|flag|cli|config|mcp|sqlite|hermes|docker|codex|claude code)",
+   "use": [
+    "context7"
+   ],
+   "also": {
+    "microsoft-docs": "microsoft|azure|windows|powershell|\\.net|power ?bi"
+   }
+  },
+  {
+   "id": "debug",
+   "match": "\\b(bug|fail|error|broken|crash|regress|repair|fix|finding)",
+   "use": [
+    "systematic-debugging",
+    "post-patch-validation"
+   ],
+   "also": {
+    "variant-analysis": "variant|elsewhere|same bug",
+    "fp-check": "false positive|exploit"
+   }
+  },
+  {
+   "id": "security",
+   "match": "\\b(secur|secret|credential|token|auth|permission|isolat|sandbox|untrusted|injection|workflow|ci\\b)",
+   "use": [
+    "security-review"
+   ],
+   "also": {
+    "gha-security-review": "workflow|actions|\\bci\\b",
+    "secret-serialization": "secret|token|log",
+    "semgrep": "scan|semgrep",
+    "supply-chain-risk-auditor": "depend|supply",
+    "insecure-defaults": "default|fail.?open"
+   }
+  },
+  {
+   "id": "test",
+   "match": "\\b(test|verify|coverage|mutat|pars|serial)",
+   "use": [],
+   "also": {
+    "property-based-testing": "pars|serial|round.?trip|invariant|propert",
+    "mutation-testing": "mutat"
+   }
+  },
+  {
+   "id": "review",
+   "match": "\\b(review|pull request|pr\\b|merge|accept)",
+   "use": [
+    "ponytail-review",
+    "review-exact-head"
+   ],
+   "also": {
+    "differential-review": "secur|diff",
+    "spec-to-code-compliance": "spec"
+   }
+  },
+  {
+   "id": "ui",
+   "match": "\\b(ui\\b|frontend|dashboard|css|react|page|layout)",
+   "use": [
+    "frontend-design"
+   ],
+   "also": {
+    "web-design-guidelines": "access|ux|review",
+    "playwright-cli": "browser|e2e|click"
+   }
+  },
+  {
+   "id": "docs",
+   "match": "\\b(document|report|write.?up|memo|readme)",
+   "use": [
+    "doc-coauthoring"
+   ]
+  },
+  {
+   "id": "finish",
+   "match": "\\b(done|finish|complete|ship|commit|pull request|pr\\b|hand.?off)",
+   "use": [
+    "verification-before-completion"
+   ]
+  }
+ ],
+ "built_in": {
+  "claude": [
+   "context7",
+   "security-review"
+  ],
+  "codex": [
+   "context7"
+  ]
+ },
+ "equivalents": {
+  "systematic-debugging": "repair-root-cause",
+  "post-patch-validation": "repair-root-cause"
+ }
+}

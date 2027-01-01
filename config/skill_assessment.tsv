@@ -1,0 +1,99 @@
+# security-review is also built into Claude Code, which has no folder for it.
+# name	family	used by (A development, B runtime)	disposition	what it does	use when	skip when
+objective-delivery	jarvis	A,B	retain	Frame acceptance, reuse, build, verify, independent review, record	any non-trivial change	one-line edits
+plan-dependent-steps	jarvis	B	retain	Split work only where one part depends on another being right	runtime planner	single-step work
+repair-root-cause	jarvis	B	retain	Turn review feedback into a fix at the cause	maker after rejection	first attempt
+review-boundaries	jarvis	B	retain	Check untrusted input, secrets and permissions	checker on boundary changes	no boundary touched
+review-exact-head	jarvis	A,B	retain	Judge one exact commit against the objective	every consequential review	no commit to judge
+ponytail	ponytail	A,B	retain	Read the code, then the smallest change that fully works; prefer stdlib and reuse	any coding	pure prose
+ponytail-review	ponytail	A,B	retain	Review a change for wrong logic, safety, load, missing tests and extra lines	before handing over a change	no change
+ponytail-audit	ponytail	A	retain	The same lens over the whole repository	between objectives, before a release	during a small task
+ponytail-debt	ponytail	A	retain	List marked shortcuts and what would trigger revisiting them	planning the next objective	no shortcut comments
+ponytail-gain	ponytail	none	archive	Show the author's benchmark figures	curiosity; not our evidence	always in routing
+ponytail-help	ponytail	none	archive	Command reference	a person asks how to use it	always in routing
+code-simplifier	simplify	A	retain	Clarity refactor that keeps behaviour	explicit cleanup	ponytail-review already covers it
+caveman	efficiency	A	benchmark	Terser replies that keep technical facts	status chatter in long sessions	reports, reviews, acceptance, owner explanations
+context7	context7	A	integrate	Current library documentation by search, then a narrow query	unfamiliar or version-bound API	standard behaviour you can check locally
+context7-mcp	context7	A	retain	Codex instruction for when and how to call Context7	Codex library questions	Claude Code, which uses the server directly
+systematic-debugging	superpowers	A,B	retain	Reproduce and find the cause before fixing	any failure	obvious typo
+verification-before-completion	superpowers	A,B	retain	Run the proof before saying done	before any success claim	nothing is claimed
+review-agent	review	A	retain	Read-only defect-first review when another agent delegates one	second reader	same context as the maker
+post-patch-validation	testing	A,B	retain	Show a fix against the original failure and its variants	after a patch	feature work
+property-based-testing	testing	A	benchmark	Generated inputs against an invariant	parsers, round trips	fixed examples suffice
+mutation-testing	testing	A	benchmark	Change code and see whether tests notice	judging a test suite	quick change
+spec-to-code-compliance	testing	A	retain	Which requirements the code meets, breaks or lacks	acceptance against a spec	no written spec
+differential-review	security	A	retain	Security review of a diff with blast radius	protected changes	docs only
+security-review	security	A	retain	Built-in review of pending changes	authority, isolation, workers, CI	no such change
+sentry-security-review	security	A	replace	Confidence-scored security review	second method on a finding	security-review already ran
+secret-serialization	security	A	retain	Find secrets that leak through repr, dumps or logs	new credential field or logging	no secrets involved
+gha-security-review	security	A	retain	Exploit-minded review of GitHub workflows	workflow change	no workflow change
+semgrep	security	A	benchmark	Pattern and taint scan	scan requested or new parser of untrusted input	tool not installed
+codeql	security	A	benchmark	Deep dataflow scan	periodic audit	every change
+sarif-parsing	security	A	retain	Read scanner output	a scan produced SARIF	no scan
+fp-check	security	A	retain	Prove a suspected bug real or false	disputed finding	discovery
+find-bugs	security	A	replace	Bug hunt over local changes	never beside ponytail-review	duplicate
+sharp-edges	security	A	retain	Spot APIs and settings that invite misuse	new configuration surface	internal helper
+variant-analysis	security	A	retain	Search for siblings of a found bug	after a real defect	no defect
+trailmark	security	A	archive	Code graph for large audits	large unfamiliar code	this repository's size
+insecure-defaults-audit	security	B	retain	Fail-open and default-credential audit, Hermes copy	configuration review in Hermes	code without settings
+insecure-defaults	security	A	retain	The same audit for Codex	configuration review	no settings
+supply-chain-risk-auditor	security	A	retain	Advisories, abandoned upstreams, install scripts	new or updated dependency	no dependency change
+second-opinion	review	A	benchmark	Ask another model to review	high-risk disagreement	routine
+modern-python	python	none	archive	uv, ruff, ty project setup	new Python project	JARVIS is stdlib only
+speckit-specify	spec-kit	A	retain	Write what and why with testable requirements	multi-part objective	small change
+speckit-clarify	spec-kit	A	retain	Ask about gaps in a spec	ambiguous spec	owner already decided
+speckit-plan	spec-kit	A	retain	Technical design from the spec	after specify	small change
+speckit-tasks	spec-kit	A	retain	Ordered task list	after plan	runtime planner, Hermes owns tasks
+speckit-analyze	spec-kit	A	retain	Cross-check spec, plan and tasks	before building a large objective	no such files
+speckit-checklist	spec-kit	A	archive	Extra checklist	asked for	duplicates acceptance
+speckit-converge	spec-kit	A	benchmark	Compare code with artifacts and append remaining work	resuming a half-built objective	Hermes holds the tasks
+speckit-implement	spec-kit	none	archive	Execute tasks.md itself	never here	would be a second task runner
+icm-architect	icm	A	retain	Folders and small contracts as the context structure	restructuring context or memory	adding one file
+doc-coauthoring	docs	A	retain	Gather context, draft, test on a fresh reader	substantive document	short note
+prompt-optimizer	prompts	A	benchmark	Rewrite and test prompts	a role prompt fails	no measured prompt problem
+skill-creator	skills	A	retain	Create and evaluate skills	new skill needed	adopting an existing one
+find-skills	skills	A	replace	Search public skill lists	a real gap	route.py --discover covers what is installed
+openai-docs	docs	A	retain	Official OpenAI documentation route	OpenAI or Codex API work	other libraries
+microsoft-docs	docs	A	retain	Official Microsoft documentation	Windows, PowerShell, Azure	other vendors
+microsoft-code-reference	docs	A	retain	Verify Microsoft SDK calls	Microsoft SDK code	none used here
+microsoft-skill-creator	docs	none	archive	Build skills from Microsoft docs	not needed	always
+freellmapi	free-models	A	replace	Older user-level Codex adapter	prefer python -m jarvis.delegate	any JARVIS work
+frontend-design	design	A	retain	Design direction for new UI	new interface	no UI
+apple-design	design	none	archive	Apple-style pages	that style is asked	JARVIS has no UI
+awesome-design	design	none	archive	Design systems of known sites	copying a look is asked	no UI
+design-taste-frontend	design	none	archive	Landing page taste rules	landing page	no UI
+high-end-visual-design	design	none	archive	Agency styling rules	marketing page	no UI
+image-to-code	design	none	archive	Generate an image, then build it	visual site on Codex	no UI
+impeccable	design	A	benchmark	Frontend design and critique commands	a JARVIS UI appears	no UI
+redesign-existing-projects	design	none	archive	Upgrade an existing site	redesign asked	no UI
+vercel-react-best-practices	design	none	archive	React performance rules	React code	no React
+web-design-guidelines	design	A	retain	Accessibility and UX checklist	reviewing UI	no UI
+playwright-cli	browser	A	retain	Drive a browser from the command line	end-to-end UI check	no UI
+wp-predraft-inspector	wp	A	replace	Inspect repo truth before drafting	trading repositories	JARVIS uses plan-dependent-steps
+wp-readiness-preflight	wp	A	replace	Deterministic readiness checks	trading repositories	JARVIS uses plan-dependent-steps
+wp-minimum-test-plan	wp	A	replace	Smallest justified test plan	trading repositories	JARVIS uses plan-dependent-steps
+wp-one-shot-review	wp	A	replace	One-pass review of a drafted work package	trading repositories	JARVIS uses review-exact-head
+pr-evidence-reconcile	wp	A	replace	Check PR claims against commit and CI	trading repositories	JARVIS uses review-exact-head
+canonical-evidence-audit	wp	A	replace	Check provenance of research artifacts	trading repositories	JARVIS uses review-exact-head
+session-handoff-compact	wp	A	replace	Small resume note	trading repositories	JARVIS uses docs/STATE.md
+runtime-authority-boundary-review	wp	A	replace	Keep paper and live trading apart	trading repositories	JARVIS uses review-boundaries
+cpw-migration-parity-review	other-project	none	archive	Another project's migration check	only in that project	JARVIS
+hermes-alpha-reuse-check	other-project	none	archive	Another project's reuse check	only in that project	JARVIS
+financial-invariant-check	other-project	none	archive	Money arithmetic checks	trading code	JARVIS
+ui-data-truth-check	other-project	none	archive	Dashboard data truth	trading dashboards	JARVIS
+dimensional-analysis	other-project	none	archive	Unit tracking in financial code	arithmetic-heavy code	JARVIS
+ruff	runtime	B	retain	Admitted linter, 8 of 8 seeded defects	every worker head	non-Python
+Superpowers	superpowers	A	retain	Workflow pack: brainstorm, plan, test-first, subagents, review	adopt one skill at a time on a measured gap	whole pack duplicates objective-delivery and Spec-Kit
+Composio	connectors	none	benchmark	Gateway to many app APIs with hosted OAuth	a named external app has no native connector	Git, GitHub and local work
+Apify Store	connectors	none	archive	Ready-made web scrapers	a scraping objective	documentation lookup
+Microsoft SkillOpt	optimisers	A	benchmark	Propose skill edits and gate them on scores	a holdout of accepted objectives exists	as an authority to edit skills
+Microsoft TokenEconomizer	optimisers	A	benchmark	Find unused skills and repeated failures	a large session history	its switch-off advice unverified
+Addy Osmani agent-skills	methods	A	benchmark	Engineering lifecycle skills	one measured gap	whole pack
+Compound Engineering	methods	B	archive	Turn lessons into reusable notes	already done by gateway knowledge	second workflow
+context7 MCP server	context7	A	integrate	Two tools: resolve a library, query its docs	see context7	private text in queries
+microsoft-docs plugin 0.3.1	docs	A	retain	Microsoft Learn search and fetch	Windows, PowerShell	other vendors
+frontend-design plugin 1.1.1	design	A	retain	Design direction skill	new UI	no UI
+apple-design plugin 1.0.0	design	none	archive	Apple-style design	that style is asked	JARVIS
+Codex bundled plugins	codex	A	benchmark	Office files, browser and computer control	the owner asks for one	unattended or read-only runs
+Hermes bundled skills	hermes	B	benchmark	Skills shipped inside Hermes	a measured gap in JARVIS routing	workers, until admitted one by one
+Codex CLI 0.142.0 (global)	codex	none	replace	Old global command line	never	use the pinned worker CLI
