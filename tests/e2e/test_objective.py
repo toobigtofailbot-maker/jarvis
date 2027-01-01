@@ -271,6 +271,7 @@ class Objective(unittest.TestCase):
         self.assertEqual(self.r.run(), "idle")
         self.assertEqual(self.task(now[1])["status"], "done")
         self.assertIsNone(improve.submit_next(call))
+        call(f"memory/{r['id']}/delete", {"reason": "only for this test"})
 
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")
