@@ -46,6 +46,15 @@ def safe(*texts):
         raise Refused("this looks like a credential; memory never stores those")
 
 
+def _texts(r):
+    return (f"{r['title']}\n{r['body']}", r["reason"], *r["tags"], *(str(e["ref"]) for e in r["evidence"]))
+
+
+def _quarantined(r):
+    # A record written under an earlier rule can still be inspected and repaired by a person.
+    return any(SECRET.search(t) for t in _texts(r))
+
+
 def words(text):
     return re.findall(r"[^\W_]+", text.casefold())
 
@@ -106,7 +115,8 @@ class Reader:
         else:
             mine = r["kind"] in KINDS and r["project"] == self.project
         # What a worker reads can end up in a public commit, and a disputed record would mislead it.
-        return mine and (self.role == "operator" or r["tier"] == "open" and r["status"] != "disputed")
+        return mine and (self.role == "operator" or r["tier"] == "open" and r["status"] != "disputed"
+                         and self.project not in r.get("disputes", ()))
 
     def edits(self, r):
         return self.owner if r["kind"] in ("personal", "shared") else self.role == "operator" and r["project"] == self.project
@@ -134,7 +144,7 @@ class Memory:
         return self._shelf(r["kind"], r["project"]) / f"{r['id']}.md"
 
     def _write(self, path, r):
-        safe(r["title"], r["body"], r["reason"], *r["tags"], *(str(e["ref"]) for e in r["evidence"]))
+        safe(*_texts(r))
         self._save(path, dump(r))
 
     def _save(self, path, text):
@@ -167,7 +177,10 @@ class Memory:
         """Every live record this credential may see. Scoping happens here, before any text is compared or indexed."""
         folders = None if who.owner else [self.root / "shared", *(self._shelf(k, who.project) for k in KINDS)]
         with self.lock:
-            return [r for r in self._all(folders) if r["status"] in LIVE and who.sees(r) and self._fresh(r)]
+            return [r for r in self._all(folders) if who.sees(r) and self._readable(who, r)]
+
+    def _readable(self, who, r):
+        return r["status"] in LIVE and self._fresh(r) and (who.owner or who.role == "operator" or not _quarantined(r))
 
     def _fresh(self, r):
         """A shared copy counts only while its source still says the same."""
@@ -192,13 +205,14 @@ class Memory:
     def get(self, who, rid):
         with self.lock:
             r = self._find(who, rid)
-            if not who.edits(r) and (r["status"] not in LIVE or not self._fresh(r)):
+            if not who.edits(r) and not self._readable(who, r):
                 raise Missing(rid)
             return self._shown(who, r)
 
     def _shown(self, who, r):
         """Who receives a shared copy learns nothing about the record behind it."""
-        return r if r["kind"] != "shared" or who.owner else {k: v for k, v in r.items() if k not in ("source", "grants", "evidence", "reason")}
+        return r if r["kind"] != "shared" or who.owner else {
+            k: v for k, v in r.items() if k not in ("source", "grants", "evidence", "reason", "disputes")}
 
     # --- writing ---
     def add(self, who, kind, title, body="", *, tags=(), tier="private", evidence, project=None, status="candidate"):
@@ -211,6 +225,7 @@ class Memory:
         if kind == "personal" and tier != "private":
             raise Refused("a personal record is always private; release a copy with share")
         evidence = {**evidence, "ref": clean(evidence["ref"], 300)}
+        safe(*tags, evidence["ref"])
         rid = _id(kind, project, title, body)
         r = {"id": rid, "kind": kind, "project": project, "title": title, "tags": tags, "tier": tier, "status": status, "revision": 1,
              "by": who.name, "at": int(time.time()), "reason": "first recorded", "evidence": [evidence], "body": body}
@@ -245,19 +260,30 @@ class Memory:
         and nothing that changed since it was shown."""
         with self.lock:
             r = self._find(who, rid)
-            if r["kind"] not in KINDS or r["status"] not in LIVE or r["revision"] != revision:
+            if r["status"] not in LIVE or r["revision"] != revision:
+                return r
+            if r["kind"] == "shared":
+                # A new release replaces this copy, including its project-specific disputes.
+                if not right and who.project in r["grants"] and self._fresh(r):
+                    r = {**r, "disputes": sorted({*r.get("disputes", ()), who.project})}
+                    self._save(self._path(r), dump(r))
+                return r
+            if r["kind"] not in KINDS:
                 return r
             if not right:
                 # A fault that is no longer there was repaired; any other record that fails was wrong, and a person decides.
                 r = self._mark(r, "resolved" if "improvement" in r["tags"] else "disputed", who.name, f"no longer true at {evidence['ref']}")
             elif evidence["ref"] not in {e["ref"] for e in r["evidence"]} and evidence["objective"] not in {e.get("objective") for e in r["evidence"]}:
+                safe(evidence["ref"])
                 r = {**r, "evidence": r["evidence"] + [evidence]}
                 r = self._mark(r, "verified", who.name, f"confirmed at {evidence['ref']}")
             return r
 
     def _mark(self, r, status, by, reason):
         r = {**r, "status": status, "by": by, "at": int(time.time()), "reason": clean(reason, 300)}
-        self._write(self._path(r), r)
+        # Only the new text needs validation. Old text stays screened even after a status change.
+        safe(r["reason"])
+        self._save(self._path(r), dump(r))
         return r
 
     def similar(self, who):
@@ -293,7 +319,8 @@ class Memory:
             if r["revision"] != revision:
                 raise Stale(f"{rid} is at revision {r['revision']}")
             self._check_words(r, title, body)
-            self._write(self._path(r).parent / "_history" / f"{rid}.r{revision}.md", r)
+            if not _quarantined(r):
+                self._write(self._path(r).parent / "_history" / f"{rid}.r{revision}.md", r)
             # Earlier confirmations were of the earlier words. The person who corrects it vouches for the new ones.
             return self._mark({**r, "title": title, "body": body, "revision": revision + 1}, "verified", who.name, reason)
 
@@ -320,10 +347,21 @@ class Memory:
             reason = clean(reason, 300)
             safe(reason)
             order = {self._path(x): x for t in (r, *self._twins(r)) for x in (t, *self._derived(t))}
+            for path, record in order.items():
+                self._validate_erasure(path, record)
             paths = [p.relative_to(self.root).as_posix() for p in order]
             self._save(self.pending, json.dumps({"paths": paths, "by": who.name, "reason": reason}))
             self._finish()
             return list(order.values())
+
+    def _validate_erasure(self, path, record):
+        """Check the whole plan before a bad file could leave every project retrying it."""
+        for file in (path, *self._history(record)):
+            old = self._read(file)
+            if not old or self._path(old) != path:
+                raise Refused(f"damaged record: {file.relative_to(self.root).as_posix()}")
+            if file != path and file.name != f"{record['id']}.r{old['revision']}.md":
+                raise Refused(f"wrong revision: {file.relative_to(self.root).as_posix()}")
 
     def _finish(self):
         """The first path is the request. Keep the list until every history is gone."""
@@ -406,7 +444,7 @@ class Memory:
                 raise Refused("only a verified original can be shared")
             if not projects or not all(isinstance(p, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", p) for p in projects):
                 raise Refused("name the projects that may read it")
-            if title is None and body:
+            if title is None and body is not None:
                 raise Refused("new wording needs a title as well as a body")
             if title is None and r["tier"] != "open":
                 raise Refused("a private record needs its own wording for others")
@@ -462,7 +500,10 @@ def fit(rows, limit, budget, *, render=None):
 
 def line(r):
     """A catalog entry: enough to decide whether to open the record."""
-    return {k: r[k] for k in ("id", "kind", "project", "title", "tags", "tier", "status", "revision")} | {"tokens": tokens(f"{r['title']} {r['body']}")}
+    row = {k: r[k] for k in ("id", "kind", "project", "title", "tags", "tier", "status", "revision")}
+    if _quarantined(r):
+        row["status"] = "quarantined"
+    return row | {"tokens": tokens(f"{r['title']} {r['body']}")}
 
 
 def brief(rows):

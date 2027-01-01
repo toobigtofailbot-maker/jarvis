@@ -80,6 +80,12 @@ class Objective(unittest.TestCase):
         with self.assertRaises(runner.Paused):
             self.r.run()
         self.assertEqual(self.task(root)["status"], "triage")       # quota exhaustion costs nothing
+        self.r.close()
+        self.start()
+        with mock.patch.object(self.r, "project", "unknown"), self.assertRaisesRegex(runner.Paused, "no contract"):
+            self.r.run()
+        self.assertEqual(self.task(root)["status"], "triage")
+        self.assertFalse((self.r.jobs / f"{root}-plan0/a2").exists())
         self.assertEqual(self.r.run(), "idle")
         done = self.task(root)
         one, two = sorted(done["parents"], key=lambda t: self.task(t)["title"])

@@ -77,9 +77,13 @@ class Scope(Base):
                 self.learn("The router", body=f"router key is {key}")
 
     def test_new_wording_without_a_title_is_not_dropped_silently(self):
-        r = self.learn("Retries are three", status="verified")
-        with self.assertRaises(Refused):
-            self.m.share(OWNER, r["id"], ["beta"], "x", body="safe wording")
+        r = self.learn("Retries are three", body="Original details", status="verified")
+        for body in ("safe wording", ""):
+            with self.subTest(body=body), self.assertRaises(Refused):
+                self.m.share(OWNER, r["id"], ["beta"], "x", body=body)
+        self.assertEqual(self.m.visible(MK_B), [])
+        self.m.share(OWNER, r["id"], ["beta"], "x", title="Short version", body="")
+        self.assertEqual(self.m.visible(MK_B)[0]["body"], "")
 
     def test_correction_keeps_an_omitted_body_and_cannot_bring_back_deleted_words(self):
         gone = self.learn("The dock is red")
@@ -165,6 +169,20 @@ class Life(Base):
             self.m = Memory(self.root)
             self.assertEqual(self.texts(MK, "Quokka"), [])
             self.assertNotIn("Zanzibar", self.everything())
+
+    def test_damaged_history_refuses_the_whole_plan_before_publication(self):
+        a, b = self.learn("Red"), self.learn("Blue")
+        self.m.correct(OP, b["id"], 1, "Red", "", "x")
+        history = self.m._history(b)[0]
+        history.write_text("---\n", encoding="utf-8")
+        for rid in (b["id"], a["id"]):
+            with self.assertRaisesRegex(Refused, history.name):
+                self.m.delete(OP, rid, "x")
+            self.assertFalse(self.m.pending.exists())
+            self.assertEqual(self.m.get(MK, a["id"])["title"], "Red")
+            self.assertEqual(self.m.get(MK, b["id"])["title"], "Red")
+        self.learn("Another project", who=OP_B)
+        self.assertEqual([r["title"] for r in Memory(self.root).search(MK_B, "project")], ["Another project"])
 
     def test_the_complete_erasure_list_precedes_the_first_mark(self):
         a, b = self.learn("Red"), self.learn("Blue")
@@ -315,6 +333,23 @@ class Life(Base):
 
 
 class Content(Base):
+    def test_legacy_credentials_are_quarantined_and_can_be_removed(self):
+        for n, bad in enumerate(("Authorization: Bearer " + "a" * 43, "FREELLMAPI_ENCRYPTION_KEY=" + "ab" * 32)):
+            r = self.learn(f"Router {n}", status="verified")
+            self.m._save(self.m._path(r), memory.dump({**r, "body": bad}))
+            self.m = Memory(self.root)
+            for who in (MK, Reader("ck", "alpha", "checker")):
+                self.assertEqual(self.m.visible(who), [])
+                self.assertEqual(self.m.search(who, "router"), [])
+                with self.assertRaises(Missing):
+                    self.m.get(who, r["id"])
+            self.assertEqual(self.m.visible(OP)[0]["body"], bad)
+            self.assertEqual(memory.line(self.m.visible(OP)[0])["status"], "quarantined")
+            self.m.correct(OP, r["id"], 1, r["title"], "Public details", "removed credential")
+            self.assertEqual(self.m.get(MK, r["id"])["body"], "Public details")
+            self.assertNotIn(bad, self.everything())
+            self.m.delete(OP, r["id"], "x")
+
     def test_bearer_headers_and_encryption_keys_are_credentials(self):
         for bad in ("Authorization: Bearer " + "a" * 43, "FREELLMAPI_ENCRYPTION_KEY=" + "ab" * 32):
             with self.subTest(bad=bad), self.assertRaisesRegex(Refused, "credential"):

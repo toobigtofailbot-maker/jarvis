@@ -212,23 +212,40 @@ class Affordable(unittest.TestCase):
             self.assertEqual((prompts, used["contract"]), (["old", expected], expected))
 
     def test_a_paused_plan_reloads_context_but_an_existing_attempt_keeps_it(self):
-        r = runner.Runner.__new__(runner.Runner)
-        r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        r.project, r.log = "jarvis", mock.Mock()
-        r.config, r._admitted = {"pause_at_percent": 95}, set()
+        jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        client = mock.Mock()
+        client.call.return_value = {"reserved": True}
         provider = mock.Mock(**{"quota.return_value": {"included": True, "percent": 95, "resets_at": None}})
-        args = (mock.Mock(), "planner", "plan", "query")
-        with mock.patch.object(runner.context, "load", side_effect=[("old", {"tokens": 1, "records": []}),
-                                                                   ("new", {"tokens": 1, "records": []}),
-                                                                   runner.context.NoContract("missing")]):
-            r.recall(*args)
+
+        def plan():
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.project, r.log = jobs, "jarvis", mock.Mock()
+            r.config, r._admitted = {"pause_at_percent": 95, "timeout_s": 5}, set()
+            r.heartbeat_s, r.effort, r.model = 1, "low", None
+            return r.job(client, provider, "t", "plan", str, jobs, "read", role="planner", query="query")
+
+        (jobs / "plan").mkdir()
+        w._write_atomic(jobs / "plan/context.json", ("old", {"tokens": 1, "records": []}))
+        with mock.patch.object(runner.context, "load", return_value=("old", {"tokens": 1, "records": []})) as load, \
+                mock.patch.object(w, "run") as run:
             with self.assertRaises(runner.Paused):
-                r.admit(args[0], provider, "t", "plan.1")
-            self.assertEqual(r.recall(*args)[0], "new")
-            with self.assertRaises(runner.context.NoContract):
-                r.recall(*args)
-            w.attempt_dir(r.jobs, "plan", 1).mkdir()
-            self.assertEqual(r.recall(*args)[0], "new")
+                plan()
+            load.assert_not_called()
+            self.assertFalse(w.attempt_dir(jobs, "plan", 1).exists())
+            provider.quota.return_value = None
+            load.side_effect = runner.context.NoContract("missing")
+            with self.assertRaisesRegex(runner.context.NoContract, "missing"):
+                plan()
+            run.assert_not_called()
+            load.side_effect = None
+            load.return_value = ("new", {"tokens": 1, "records": []})
+            run.return_value = {"state": "succeeded", "duration_s": 1, "usage": {}}
+            plan()
+            self.assertEqual(run.call_args.args[1].prompt, "new")
+            w.attempt_dir(jobs, "plan", 1).mkdir()
+            with mock.patch.object(w, "recover", return_value=run.return_value):
+                plan()
+            self.assertEqual(load.call_count, 2)
 
     def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
         r = runner.Runner.__new__(runner.Runner)

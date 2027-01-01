@@ -165,17 +165,20 @@ class Gateway:
         except ValueError:
             self.control.audit(who.scope, "conflict", {"source": source, "event": event})
             raise Problem(409, "conflict", "this event was already submitted with a different payload")
-        if current and (not row or row["state"] != "done"):
+        active = None
+        if current:
             record, task, _ = current
-            return {"task": task, "record": record, "created": False}
+            active = {"task": task, "record": record, "created": False}
         key, deadline = remote_key(who.project, source, event), time.monotonic() + 15
-        while row["state"] != "done":
+        while row and row["state"] != "done":
+            if active and row["state"] != "unknown":
+                return active
             with self._guard:
                 mine = key not in self._busy
                 self._busy.add(key)
             if mine:
                 try:
-                    return self._settle_or_create(who, source, event, payload, key)
+                    return self._settle_or_create(who, source, event, payload, key, active)
                 finally:
                     with self._guard:
                         self._busy.discard(key)
@@ -183,13 +186,15 @@ class Gateway:
                 raise Problem(503, "unknown", "outcome unknown; repeat the same event to reconcile")
             time.sleep(0.02)
             row = self.control.ingress(who.scope, source, event, payload)
-        return {"task": row["receipt"], "created": False}
+        return {"task": row["receipt"], "created": False} if row else active
 
-    def _settle_or_create(self, who, source, event, payload, key):
+    def _settle_or_create(self, who, source, event, payload, key, active):
         """Sole holder of this key in the only gateway process, so no create can be in flight."""
         row = self.control.ingress(who.scope, source, event, payload)
         if row["state"] == "unknown" and self.settle(who.scope, source, event) == "unknown":
             raise Problem(409, "ambiguous", "several native tasks carry this key")
+        if active:
+            return active
         if row["state"] == "done":
             return {"task": row["receipt"], "created": False}
         ids = self.hermes.find(who.project, key)    # a lost ledger must not duplicate either
