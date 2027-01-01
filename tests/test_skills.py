@@ -120,7 +120,7 @@ class Receipts(Base):
 class Gate(unittest.TestCase):
     """A result counts only once the skills offered to its worker were loaded."""
 
-    def gate(self, *receipts, also=()):
+    def gate(self, *receipts, earlier=()):
         """Runs the gate over the receipts the runner would see, in order. Keeps the jobs it asked for."""
         self.asked, self.counted, shown = [], [], iter(receipts)
 
@@ -133,30 +133,54 @@ class Gate(unittest.TestCase):
             return {"session_id": "s2", "final": "again"}
         host = type("Host", (), {"job": staticmethod(job), "log": lambda *a, **k: None})()
         return runner.Runner.require_skills(host, receipt, {"session_id": "s1", "final": "first"}, "maker", "client",
-                                            "provider", "goal", "t-r1", "tree", "write", None, "task", also)
+                                            "provider", "goal", "t-r1", "THE TASK", "tree", "write", None, "task", earlier)
 
     def test_a_result_with_every_skill_loaded_is_accepted_as_it_is(self):
         result, used = self.gate({"lean": True})
         self.assertEqual((result["final"], self.asked), ("first", []))
         self.assertTrue(used["selected"][0]["loaded"])
 
-    def test_a_worker_that_skipped_a_skill_is_asked_once_in_the_same_session(self):
-        result, _ = self.gate({"lean": False, "debug": True}, {"lean": True, "debug": True}, also=("t-r1p",))
+    def test_the_follow_up_resumes_the_session_and_carries_the_whole_task(self):
+        result, _ = self.gate({"lean": False, "debug": True}, {"lean": True, "debug": True}, earlier=("t-r0",))
         self.assertEqual(result["final"], "again")
         (ask,) = self.asked
         self.assertEqual((ask[3], ask[8:]), ("t-r1s", ("task", "s1")))
-        self.assertIn("- .agents/skills/lean/SKILL.md", ask[4])
-        self.assertNotIn("debug", ask[4])
-        self.assertEqual(self.counted[-1], ("s2", ("t-r1", "t-r1p", "t-r1s")))
+        self.assertTrue(ask[4].startswith("THE TASK"))      # a retry without a session still knows its job
+        for name in ("lean", "debug"):
+            self.assertIn(f"- .agents/skills/{name}/SKILL.md", ask[4])
+        self.assertEqual(self.counted[-1], ("s2", ("t-r0", "t-r1", "t-r1s")))
 
     def test_a_skill_still_unread_fails_the_job(self):
         with self.assertRaisesRegex(RuntimeError, "required skills: lean"):
             self.gate({"lean": False}, {"lean": False})
         self.assertEqual(len(self.asked), 1)
 
-    def test_a_skill_loaded_earlier_is_not_demanded_again_from_a_resumed_id(self):
-        result, _ = self.gate({"lean": False, "debug": True}, {"lean": True, "debug": False})
-        self.assertEqual(result["final"], "again")
+    def test_a_skill_another_session_read_does_not_count_for_this_one(self):
+        with self.assertRaisesRegex(RuntimeError, "required skills: debug"):
+            self.gate({"lean": False, "debug": True}, {"lean": True, "debug": False})
+
+    def test_a_verdict_given_after_the_reminder_still_gets_its_probes(self):
+        """The checker only sees its doubt once it has read the skill: that verdict's probes must run."""
+        verdict = {"verdict": "accept", "summary": "ok", "lesson": "", "findings": []}
+        finals = {"t-c1": verdict, "t-c1s": {**verdict, "probes": [{"code": "x"}]}, "t-c1p": {**verdict, "summary": "probed"}}
+        loaded = iter([False, True, True])
+        ran, sent, probed = [], [], []
+
+        def job(client, provider, objective, job_id, *a):
+            ran.append(job_id)
+            return {"session_id": "s", "final": finals[job_id], "provider": "codex", "usage": None}
+        r = runner.Runner.__new__(runner.Runner)
+        r.jobs = pathlib.Path("absent")
+        r.ck = type("Client", (), {"call": lambda _, path, body: sent.append(body)})()
+        r.checker = None
+        r.job, r.probe = job, lambda head, wanted: probed.append(wanted) or []
+        r.equip = lambda *a: ("", lambda *a: {"selected": [{"id": "lean", "loaded": next(loaded)}]})
+        r.objective_of = r.tip = r.start_of = lambda *a: "base"
+        r.verify = lambda *a: ([], {})
+        r.worktree, r.drop, r.admit, r.log = lambda *a: "tree", lambda *a: None, lambda *a: None, lambda *a, **k: None
+        r._check({"id": "t", "title": "x", "body": "y", "objective": False}, {"worker": "w", "run_id": 1}, "head")
+        self.assertEqual((ran, len(probed)), (["t-c1", "t-c1s", "t-c1p"], 1))
+        self.assertIn("probed", sent[-1]["summary"])
 
 
 class ToolOutputs(unittest.TestCase):
