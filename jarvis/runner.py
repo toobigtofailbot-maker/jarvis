@@ -14,6 +14,7 @@ from . import context, skills, worker
 from .capability import Capabilities, Denied, SandboxUnavailable, sandbox
 from .clean import clean
 from .client import Client, GatewayError
+from .memory import LIVE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROJECTS = json.loads((ROOT / "config/projects.json").read_text(encoding="utf-8"))
@@ -173,6 +174,23 @@ class Runner:
         self.log("context", job=name, tokens=used["tokens"], records=[r["id"] for r in used["records"]])
         return text, used
 
+    def current(self, client, name):
+        """Whether everything this session was told from memory may still be told to this worker, unchanged."""
+        try:
+            _, used = json.loads((self.jobs / name / "context.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        for r in used["records"]:
+            try:
+                now = client.call(f"memory/{r['id']}")
+            except GatewayError as e:
+                if e.status != 404:
+                    raise
+                return False            # deleted, withdrawn, disputed or hidden since
+            if now["revision"] != r["revision"] or now["status"] not in LIVE:
+                return False
+        return True
+
     def admit(self, client, provider, objective, job):
         """Reserve this job, or say why it may not start now."""
         if job in self._admitted:
@@ -203,6 +221,9 @@ class Runner:
                 r = worker.recover(provider, self.jobs, job_id, attempt)
             else:
                 self.admit(client, provider, objective, f"{job_id}.{attempt}")
+                # A resumed session holds what it was told. If memory has withdrawn any of it, start afresh instead.
+                if session and not self.current(client, name):
+                    session = None
                 if not session:
                     name = job_id
                 told, used = self.recall(client, role, name, query, fresh=not session)

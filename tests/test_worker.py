@@ -213,6 +213,36 @@ class Affordable(unittest.TestCase):
                 _, used = r.job(mock.Mock(), mock.Mock(), "t", "plan", str, r.jobs, "read", role="planner", query="q")
             self.assertEqual((prompts, used["contract"]), (["old", expected], expected))
 
+    def test_a_record_deleted_or_changed_since_is_never_sent_again(self):
+        told = {"id": "p-1", "revision": 1, "status": "verified"}
+        cases = {"unchanged": (dict(told), "old", "session-1"),
+                 "deleted": (runner.GatewayError(404, "not_found", "gone"), "new", None),
+                 "corrected": ({**told, "revision": 2}, "new", None),
+                 "retired": ({**told, "status": "merged"}, "new", None)}
+        for name, (now, prompt, session) in cases.items():
+            for case in ("retry", "follow-up"):
+                with self.subTest(name=name, case=case):
+                    r = runner.Runner.__new__(runner.Runner)
+                    r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                    r.project, r.log, r.admit = "jarvis", mock.Mock(), mock.Mock()
+                    r.config, r.heartbeat_s, r.effort, r.model = {"timeout_s": 5}, 1, "low", None
+                    client, sent = mock.Mock(), []
+                    client.call.side_effect = [now] if isinstance(now, Exception) else None
+                    client.call.return_value = now
+
+                    def run(provider, job, root, sent=sent, **kw):
+                        sent.append((job.prompt, job.session_id))
+                        w.attempt_dir(root, job.job_id, job.attempt).mkdir(parents=True)
+                        state = "unknown" if case == "retry" and len(sent) == 1 else "succeeded"
+                        return {"state": state, "session_id": "session-1", "duration_s": 1, "usage": {}}
+                    snapshots = [(word, {"tokens": 1, "records": [told]}) for word in ("old", "new")]
+                    with mock.patch.object(runner.context, "load", side_effect=snapshots), mock.patch.object(w, "run", side_effect=run):
+                        r.job(client, mock.Mock(), "t", "check", str, r.jobs, "read", role="checker", query="q")
+                        if case == "follow-up":
+                            r.job(client, mock.Mock(), "t", "checkp", str, r.jobs, "read", None, None, "session-1",
+                                  role="checker", query="q")
+                    self.assertEqual(sent[-1], (prompt, session))
+
     def test_a_paused_plan_reloads_context_but_an_existing_attempt_keeps_it(self):
         jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         client = mock.Mock()

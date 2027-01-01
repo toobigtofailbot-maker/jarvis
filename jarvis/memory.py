@@ -356,13 +356,64 @@ class Memory:
                 return []
             reason = clean(reason, 300)
             safe(reason)
-            order = {self._path(x): x for t in (r, *self._twins(r)) for x in (t, *self._derived(t))}
+            order, drop, marks = self._plan(r)
             for path, record in order.items():
                 self._validate_erasure(path, record)
-            paths = [p.relative_to(self.root).as_posix() for p in order]
-            self._save(self.pending, json.dumps({"paths": paths, "by": who.name, "reason": reason}))
+            plan = {k: [p.relative_to(self.root).as_posix() for p in v] for k, v in (("paths", order), ("drop", drop), ("marks", marks))}
+            self._save(self.pending, json.dumps({**plan, "by": who.name, "reason": reason}))
             self._finish()
             return list(order.values())
+
+    def _plan(self, r):
+        """Deleting is about words, not one record: every wording it ever had goes from every place that holds one.
+
+        A record that says one of them now is erased too, which may add wordings, so this runs until nothing changes.
+        Returns the records to erase, the earlier wordings to drop from records that stay, and extra markers."""
+        if r["kind"] == "shared":      # withdrawing a release leaves the original and its words alone
+            return {self._path(r): r}, [], []
+        project = r["project"]
+        shelves = [self._shelf(k, project) for k in KINDS] if r["kind"] in KINDS else [self._path(r).parent]
+
+        def said(x):
+            return _wording("", project, x["title"], x["body"])
+        rows = {self._path(x): x for x in self._all(shelves) if x["status"] != "deleted"}
+        past = {}
+        for f in (f for d in shelves for f in sorted(d.glob("_history/*.md"))):
+            old = self._read(f)     # one that cannot be read in full might hold the words; say so rather than leave them
+            if not old or self._path(old).parent != f.parent.parent or f.read_text(encoding="utf-8") != dump(old):
+                raise Refused(f"damaged record: {f.relative_to(self.root).as_posix()}")
+            past[f] = old
+        mine = tuple(d.relative_to(self.root).as_posix() + "/" for d in shelves)
+        copies = [o for o in self._all([self.root / "shared"]) if o["status"] != "deleted" and o["source"]["path"].startswith(mine)]
+        # Deleting a duplicate spares the record kept, even if that was folded into another one later.
+        spared, parent = set(), r.get("into")
+        while parent and parent not in spared:
+            spared.add(parent)
+            parent = next((x.get("into") for x in rows.values() if x["id"] == parent), None)
+
+        order, words, unsaved, queue = {}, set(), set(), [r]
+
+        def gone(x):
+            return said(x) in words or x["kind"] != "shared" and _wording(x["kind"], project, x["title"], x["body"]) in unsaved
+        while queue:
+            x = queue.pop()
+            path = self._path(x)
+            if path not in order:
+                order[path] = x
+                words.update(said(v) for v in (x, *(past[f] for f in self._history(x))))
+                unsaved.update(x.get("unsaved", ()))
+                queue.extend(self._derived(x))
+            if not queue:
+                queue = [y for p, y in [*rows.items(), *((self._path(o), o) for o in copies)]
+                         if p not in order and y["id"] not in spared and gone(y)]
+        drop = [f for f, old in past.items() if self._path(old) not in order and gone(old)]
+        marks = []
+        for o in order.values():       # a copy's own wording must not come back either
+            if o["kind"] == "shared":
+                source = self.root / o["source"]["path"]
+                kind = source.parent.name if source.parent.name in KINDS else "personal"
+                marks.append(source.parent / "_deleted" / _wording(kind, project, o["title"], o["body"]))
+        return order, drop, marks
 
     def _validate_erasure(self, path, record):
         """Check the whole plan before a bad file could leave every project retrying it."""
@@ -380,9 +431,14 @@ class Memory:
             plan = json.loads(self.pending.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return
+        for path in plan.get("marks", ()):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).touch()
         for i, path in enumerate(plan["paths"]):
             r = parse((self.root / path).read_text(encoding="utf-8"))
             self._erase(r, plan["by"], "its source was deleted" if i else plan["reason"])
+        for path in plan.get("drop", ()):
+            (self.root / path).unlink(missing_ok=True)
         self.pending.unlink()
 
     def _marker(self, r, title, body):
@@ -403,21 +459,6 @@ class Memory:
         yield r
         for path in self._history(r):
             yield parse(path.read_text(encoding="utf-8"))
-
-    def _twins(self, r):
-        """Other records on the same shelf that now say the same words."""
-        if r["kind"] == "shared":
-            return []
-
-        def said(x):
-            return _wording(x["kind"], x["project"], x["title"], x["body"])
-        rows = {x["id"]: x for x in self._all([self._path(r).parent])}
-        # Spare the record kept, even if it was folded into another one later.
-        skip, parent = {r["id"]}, r.get("into")
-        while parent in rows and parent not in skip:
-            skip.add(parent)
-            parent = rows[parent].get("into")
-        return [x for x in rows.values() if x["id"] not in skip and x["status"] != "deleted" and said(x) == said(r)]
 
     def _derived(self, r):
         """Shared copies of a record, and the records that were folded into it."""
@@ -462,7 +503,11 @@ class Memory:
             if title is None and r["tier"] != "open":
                 raise Refused("a private record needs its own wording for others")
             tags = r["tags"] if title is None else []       # other words were chosen so that these stay here
-            title, body = self._text(title, body or "") if title is not None else (r["title"], r["body"])
+            if title is not None:
+                title, body = self._text(title, body or "")
+                self._check_words(r, title, body)
+            else:
+                title, body = r["title"], r["body"]
             path = self._path(r).relative_to(self.root).as_posix()
             old = next((o for o in self._all([self.root / "shared"]) if o["source"]["path"] == path), None)
             sid = old["id"] if old else "s-" + secrets.token_hex(8)      # not derived from the text, which would confirm a guess

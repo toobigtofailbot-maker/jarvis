@@ -1,4 +1,6 @@
 import pathlib
+import random
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -187,6 +189,78 @@ class Damage(Base):
         self.assertTrue(self.m.damaged(OWNER))
 
 
+class Erasure(Base):
+    def test_a_wording_from_the_history_of_a_deleted_record_goes_wherever_it_is(self):
+        a = self.learn("Alpha pier")
+        self.m.correct(OP, a["id"], 1, "Bravo pier", "", "x")
+        self.m.correct(OP, a["id"], 2, "Charlie pier", "", "x")
+        b = self.learn("Bravo pier")
+        self.m.delete(OP, a["id"], "x")
+        self.assertEqual(self.texts(OP, "pier"), [])
+        self.assertNotIn("Bravo", self.everything())
+        self.assertEqual(self.m.get(OP, b["id"])["status"], "deleted")
+
+    def test_deleted_words_leave_the_history_and_other_shelves_of_records_that_stay(self):
+        gone, stays = self.learn("Delta pier"), self.learn("Echo pier")
+        self.m.correct(OP, stays["id"], 1, "Delta pier", "", "x")
+        self.m.correct(OP, stays["id"], 2, "Foxtrot pier", "", "x")
+        twin = self.m.add(OP, "operational", "Delta pier", evidence=seen())
+        self.m.delete(OP, gone["id"], "x")
+        self.assertNotIn("Delta", self.everything())
+        self.assertEqual(self.m.get(OP, stays["id"])["title"], "Foxtrot pier")
+        self.assertEqual(self.m.get(OP, twin["id"])["status"], "deleted")
+
+    def test_own_wording_of_a_shared_copy_does_not_come_back_after_its_source_is_deleted(self):
+        r = self.learn("Golf pier", status="verified")
+        self.m.share(OWNER, r["id"], ["beta"], "x", title="Hotel pier")
+        self.m.delete(OP, r["id"], "x")
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.learn("Hotel pier")
+        other = self.learn("India pier", status="verified")
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            self.m.share(OWNER, other["id"], ["beta"], "x", title="Golf pier")
+
+    def test_no_random_history_of_changes_brings_deleted_words_back(self):
+        """Create, correct, merge, duplicate, share and delete in any order: what was deleted is gone and stays refused."""
+        for seed in range(250):
+            with self.subTest(seed=seed):
+                self.run_random(random.Random(seed))
+
+    def run_random(self, rnd):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        m, said, gone = Memory(root), {}, set()
+        words = [f"tok{n}" for n in range(6)]
+        for _ in range(25):
+            live = sorted((r["id"] for r in m.visible(OP) if r["kind"] != "shared"))
+            verb = rnd.choice(["add", "add", "correct", "correct", "merge", "share", "delete", "reopen"])
+            word = rnd.choice(words)
+            try:
+                if verb == "add":
+                    r = m.add(OP, rnd.choice(["learning", "operational"]), word, tier="open", evidence=seen(), status="verified")
+                    self.assertNotIn(word, gone)
+                    said.setdefault(r["id"], set()).add(r["title"])
+                elif verb == "reopen":
+                    m = Memory(root)
+                elif live and verb == "correct":
+                    rid = rnd.choice(live)
+                    m.correct(OP, rid, m.get(OP, rid)["revision"], word, "", "x")
+                    self.assertNotIn(word, gone)
+                    said[rid].add(word)
+                elif len(live) > 1 and verb == "merge":
+                    m.merge(OP, *rnd.sample(live, 2), "x")
+                elif live and verb == "share":
+                    m.share(OWNER, rnd.choice(live), ["beta"], "x", title=word)
+                    self.assertNotIn(word, gone)
+                elif live and verb == "delete":
+                    erased = m.delete(OP, rnd.choice(live), "x")
+                    for r in erased:
+                        gone |= said.get(r["id"], set())
+            except Refused:
+                pass
+            stored = "\n".join(f.read_text(encoding="utf-8") for f in root.rglob("*") if f.is_file())
+            self.assertEqual({w for w in gone if re.search(rf"\b{w}\b", stored)}, set())
+
+
 class Backup(Base):
     def test_a_restore_still_refuses_deleted_words_and_finishes_a_half_done_erasure(self):
         """Runs the two scripts that stack.py runs in the container, on a folder here."""
@@ -361,12 +435,12 @@ class Life(Base):
             self.assertEqual({x["id"] for x in self.m.delete(OP, pair[first]["id"], "x")}, {r["id"] for r in pair})
             self.assertNotIn(word, self.everything())
 
-    def test_deleting_spares_a_record_that_says_what_this_one_said_earlier(self):
-        r, sound = self.learn("The pier is red"), self.learn("The pier is blue")
+    def test_deleting_also_erases_a_record_that_says_what_this_one_said_earlier(self):
+        r, other = self.learn("The pier is red"), self.learn("The pier is blue")
         self.m.correct(OP, r["id"], 1, "The pier is blue", "", "x")
         self.m.correct(OP, r["id"], 2, "The pier is green", "", "x")
-        self.assertEqual([x["id"] for x in self.m.delete(OP, r["id"], "x")], [r["id"]])
-        self.assertEqual(self.texts(OP, "pier"), [sound["title"]])
+        self.assertEqual({x["id"] for x in self.m.delete(OP, r["id"], "x")}, {r["id"], other["id"]})    # the answer names both
+        self.assertEqual(self.texts(OP, "pier"), [])
 
     def test_a_failed_erasure_is_finished_by_asking_again(self):
         r = self.learn("Quokka one")
