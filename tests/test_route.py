@@ -1,5 +1,6 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import json, pathlib, shutil, subprocess, tempfile, unittest
+import json, os, pathlib, shutil, subprocess, tempfile, unittest, sys, time
+from unittest import mock
 
 from scripts import route
 
@@ -97,11 +98,115 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.stop(calls), {})
 
 
+class Watch(unittest.TestCase):
+    PIN, NEW = "a" * 40, "b" * 40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = pathlib.Path(tmp.name) / "runs/upstream.json"
+        self.manifest = {"capabilities": [{"name": f"s{i}", "source": f"o/r{i}", "revision": self.PIN} for i in range(5)]}
+        self.heads, self.asked = {}, []
+
+    def watch(self, day):
+        def look(source, timeout):
+            self.asked.append(source[-2:])
+            return self.heads.get(source[-2:], self.PIN)
+        return route.watch(self.manifest, self.path, day * 86400.0, look, lambda line, **k: None)
+
+    def test_a_few_sources_at_a_time_and_each_at_most_weekly(self):
+        self.watch(100)
+        self.watch(100)
+        self.watch(100)
+        self.assertEqual(sorted(self.asked), ["r0", "r1", "r2", "r3", "r4"])
+        self.watch(106)
+        self.assertEqual(len(self.asked), 5)
+        self.watch(107)
+        self.assertEqual(len(self.asked), 8)
+
+    def test_a_move_is_reported_once_and_again_only_for_a_newer_commit(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        self.heads["r0"] = self.NEW
+        (line,) = self.watch(100)
+        self.assertIn("o/r0 (1 skills pinned here). Nothing was changed.", line)
+        self.assertEqual(self.watch(108), [])
+        self.heads["r0"] = "c" * 40
+        self.assertEqual(len(self.watch(116)), 1)
+        self.heads["r0"] = self.NEW                     # upstream went back to a commit already reported
+        self.assertEqual(self.watch(124), [])
+
+    def test_a_commit_is_recorded_only_after_it_was_told(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        def cut_off(line, **k):
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            route.watch(self.manifest, self.path, 100 * 86400.0, lambda *a: self.NEW, cut_off)
+        self.heads["r0"] = self.NEW
+        self.assertEqual(len(self.watch(108)), 1)
+
+    def test_a_record_that_cannot_be_read_is_not_overwritten(self):
+        with mock.patch.object(route, "load", side_effect=PermissionError):
+            self.assertEqual((self.watch(100), self.asked), ([], []))
+        self.assertFalse(self.path.exists())
+
+    def test_a_check_already_running_is_left_to_finish(self):
+        self.path.parent.mkdir()
+        self.path.with_suffix(".lock").touch()
+        self.assertEqual((self.watch(100), self.asked), ([], []))
+
+    def test_git_is_asked_without_the_persons_settings_or_tokens(self):
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_PARAMETERS": "x", "GIT_DIR": "y",
+                                          "HTTPS_PROXY": "http://name:word@proxy:1", "HTTP_PROXY": "http://proxy:1", "SSH_ASKPASS": "helper"}):
+            env = route.bare_git(str(self.path.parent))
+        self.assertEqual([k for k in env if k.startswith("GIT_CONFIG_")], ["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"])
+        self.assertNotIn("GIT_DIR", env)
+        self.assertNotIn("SSH_ASKPASS", env)
+        self.assertNotIn("HTTPS_PROXY", env)
+        self.assertEqual(env["HTTP_PROXY"], "http://proxy:1")
+        self.assertEqual(env["HOME"], str(self.path.parent))
+
+    def test_an_unreachable_source_is_retried_after_a_day_and_a_broken_record_is_replaced(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        self.path.parent.mkdir()
+        self.path.write_text("not json", encoding="utf-8")
+        self.heads["r0"] = None
+        self.assertEqual(self.watch(100), [])
+        self.watch(100.5)
+        self.watch(101)
+        self.assertEqual(self.asked, ["r0", "r0"])
+
+    def test_a_record_of_the_wrong_type_does_not_stop_the_checks(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        (source,) = route.pins(self.manifest)
+        self.heads["r0"] = self.NEW
+        self.path.parent.mkdir()
+        for day, bad in ((100, {"at": None}), (110, {"heads": None})):
+            self.path.write_text(json.dumps({source: bad}), encoding="utf-8")
+            self.assertEqual(len(self.watch(day)), 1, bad)
+
+    def test_a_timeout_ends_the_helper_git_started_too(self):
+        self.path.parent.mkdir()
+        beat, stub = self.path.parent / "beat", self.path.parent / "git.py"
+        helper = f"import time\nwhile True: open({str(beat)!r}, 'a').write('.'); time.sleep(0.1)"
+        stub.write_text(f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {helper!r}])\ntime.sleep(60)\n",
+                        encoding="utf-8")
+        self.addCleanup(setattr, route, "GIT", route.GIT)
+        route.GIT = [sys.executable, str(stub)]
+        self.assertIsNone(route.head_of("anything", 5))
+        size = beat.stat().st_size
+        time.sleep(1)
+        self.assertEqual(beat.stat().st_size, size)
+
+    def test_a_source_that_cannot_be_asked_gives_nothing(self):
+        self.assertIsNone(route.head_of(str(self.path / "no-such-repository"), 5))
+
+
 class Commands(unittest.TestCase):
     def test_the_codex_hook_commands_work_from_a_folder_below_the_project(self):
         hooks = json.loads((route.ROOT / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
         for event in ("UserPromptSubmit", "Stop"):
             done = subprocess.run(hooks[event][0]["hooks"][0]["command"], shell=True, cwd=route.ROOT / "tests",
+                                  env=os.environ | {"SKILL_UPSTREAM": "off"},     # tests ask nothing of the network
                                   input=json.dumps({"session_id": "test-command", "turn_id": "1", "prompt": "fix a bug"}),
                                   capture_output=True, text=True, timeout=60)
             self.assertEqual(done.returncode, 0, done.stderr)
