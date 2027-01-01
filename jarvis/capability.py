@@ -270,6 +270,8 @@ class Capabilities:
         d = self.dir / cid / active[0][1]
         # The registry, not a file beside the artifact, says what was tested.
         m = self.registry.manifest(self.scope, cid, active[0][1])
+        if m.get("kind") == "service":
+            raise Denied(f"{cid} is a service, not a sandbox tool")
         if hashlib.sha256((d / m["wheel"]).read_bytes()).hexdigest() != m["sha256"] or tree_digest(d / "tree") != m["tree"]:
             raise Denied(f"{cid} differs from the tested artifact")
         excess = outside_scope(m, self.scope.project)
@@ -279,16 +281,23 @@ class Capabilities:
         return sandbox([*m["argv"], *args], cap=d / "tree", src=src)
 
     def retire(self, cid, target, reason):
-        for _, version, _ in [r for r in self.registry.active(self.scope, 20) if r[0] == cid]:
+        states = ("active", "disabled") if target == "revoked" else ("active",)
+        with self.registry.tx() as t:
+            rows = t.execute("SELECT revision,status FROM capabilities WHERE project=? AND id=?", (self.scope.project, cid)).fetchall()
+        versions = [v for v, status in rows if status in states]
+        for version in versions:        # a kill switch leaves no version running
             self.registry.transition(self.scope, cid, version, target, reason)
-            return version
-        raise Denied(f"{cid} is not active")
+        if not versions:
+            raise Denied(f"{cid} is not active")
+        return ", ".join(versions)
 
     def export(self):
         """Lock entries that let another machine reproduce the active set."""
         out = []
         for cid, version, _ in self.registry.active(self.scope, 20):
             m = self.registry.manifest(self.scope, cid, version)
+            if m.get("kind") == "service":      # admitted by its own consumer, not installable from the lock
+                continue
             out.append({**{k: v for k, v in m.items() if k != "tree"}, "project": self.scope.project})
         return out
 
