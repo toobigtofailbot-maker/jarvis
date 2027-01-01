@@ -4,11 +4,12 @@ python run.py context7|ponytail <out.json> [repeats]
 Needs the CODEX variable (a codex executable signed in with a subscription) and the image skill-bench:local
 (Dockerfile beside this file). Generated code runs only in that image with no network.
 """
-import concurrent.futures as cf, json, os, pathlib, re, subprocess, sys, tempfile, time
+import collections, concurrent.futures as cf, json, os, pathlib, re, subprocess, sys, tempfile, time
 
 from tasks import CONTEXT7, IMPORTS, PONYTAIL
 
 HERE = pathlib.Path(__file__).resolve().parent
+LOOKUPS = ("resolve-library-id", "query-docs")
 # The account's apps (GitHub among them) and plugins arrive even with --ignore-user-config; no arm may have them.
 OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
        "in_app_browser", "image_generation", "multi_agent", "shell_tool")
@@ -68,8 +69,11 @@ def one(suite, task, arm, n, logs):
     row |= {"usage": usage[-1] if usage else None,
             "context7_calls": sum(i["type"] == "mcp_tool_call" and i.get("server") == "context7" and i.get("status") == "completed"
                                   for i in items),
-            "other_tool_calls": sum(i["type"] in ("command_execution", "web_search") or
-                                    i["type"] == "mcp_tool_call" and i.get("server") != "context7" for i in items)}   # should be 0
+            # every tool call that is not a Context7 lookup, by name
+            "other_tool_calls": collections.Counter(
+                f"{i.get('server') or i['type']}.{i.get('tool') or ''}" for i in items
+                if i["type"] in ("mcp_tool_call", "command_execution", "web_search")
+                and not (i.get("server") == "context7" and i.get("tool") in LOOKUPS))}
     block = re.search(r"```(?:python)?\n(.*?)```", said[-1] if said else "", re.S)
     if not block:
         return row | {"passed": None, "error": "no answer"}       # the run failed, not the code

@@ -59,8 +59,8 @@ wants `['']`. The task did not say which it wanted. Leaving that task out, both 
 
 ## Continuous discovery (PR 10's router, checked the same day)
 
-- In the code, every routed prompt names installed skills the registry does not know. Run by hand with a test prompt, it named
-  two that had just appeared.
+- In the code, the prompt hook (`route.py --hook`) names installed skills the registry does not know, up to five per prompt.
+  Routing by hand does not. Running the hook command by hand with a test prompt named two that had just appeared.
 - Checking pinned sources for new revisions (`route.py --discover --upstream`) does not run by itself. Its output is in
   `discovery.txt`: of 19 sources, 12 had moved, 2 partly, 5 were unchanged.
 - Neither host has yet been seen to fire the hooks itself.
