@@ -1,9 +1,13 @@
+import contextlib
+import io
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from jarvis.reconcile import reconcile
 from tests.test_reconcile import correction, record
@@ -47,6 +51,19 @@ class ReconcilePreviewTests(unittest.TestCase):
 
     def test_empty(self):
         self.check_preview([], [], [], 0)
+
+    def test_text_preview_with_stringio(self):
+        self.records.write_bytes(b"[]")
+        self.corrections.write_bytes(b"[]")
+        argv = [
+            "jarvis.reconcile_preview", "--project", "P",
+            "--records", str(self.records), "--corrections", str(self.corrections),
+        ]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as output:
+            with self.assertRaises(SystemExit) as exit_status:
+                runpy.run_module("jarvis.reconcile_preview", run_name="__main__")
+        self.assertEqual(exit_status.exception.code, 0)
+        self.assertEqual(output.getvalue(), "Preview only. Nothing was changed.\n")
 
     def test_active_display_only(self):
         lesson = "one\n two\tthree\x00\x7f\x1b[31mred\x1b[0m\x9b2K!\x1b]0;title\x07"

@@ -54,7 +54,8 @@ def main():
     if args.json:
         print(json.dumps(result))
     else:
-        sys.stdout.reconfigure(errors="replace")
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
         print_preview(result)
     return int(bool(result["rejected"]))
 
