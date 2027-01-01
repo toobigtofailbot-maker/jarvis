@@ -9,7 +9,7 @@ python -m jarvis.discovery analyze [ID]              local speech, on-screen tex
 python -m jarvis.discovery assess ID FILE            record a researched decision
 python -m jarvis.discovery show [ID] | digest
 """
-import argparse, collections, csv, datetime, hashlib, io, json, os, pathlib, re, subprocess, sys, urllib.parse, zipfile
+import argparse, collections, csv, datetime, hashlib, io, itertools, json, os, pathlib, re, subprocess, sys, tempfile, urllib.parse, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_FILE, MAX_EXPORT, MAX_ROWS, MAX_TEXT = 8 << 20, 64 << 20, 10000, 16000
@@ -60,7 +60,8 @@ def canonical_url(raw):
     p = urllib.parse.urlsplit(raw)
     if any(c.isspace() for c in raw) or p.scheme != "https" or not p.hostname or "@" in p.netloc or p.port not in (None, 443):
         raise ValueError("expected a plain HTTPS address without credentials")
-    if p.hostname in INSTAGRAM:
+    name = p.hostname.rstrip(".")
+    if name in INSTAGRAM:
         m = POST.fullmatch(p.path)
         if not m:
             raise ValueError("expected a direct Instagram post or reel address")
@@ -68,10 +69,10 @@ def canonical_url(raw):
         return f"instagram:{code}", f"https://www.instagram.com/{kind}/{code}/"
     query = urllib.parse.parse_qsl(p.query, keep_blank_values=True)
     # Only parameters that name the thing are kept. Anything else may carry a token.
-    keep = [(k, v) for k, v in query if p.hostname in ("youtube.com", "www.youtube.com") and k == "v"]
-    if p.hostname not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
+    keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k == "v"]
+    if name not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
         raise ValueError("remove the part after '?' first: it may carry a private token")
-    host = f"[{p.hostname}]" if ":" in p.hostname else p.hostname
+    host = f"[{name}]" if ":" in name else name
     url = urllib.parse.urlunsplit(("https", host, p.path or "/", urllib.parse.urlencode(keep), ""))
     return "url:" + digest(url)[:24], url
 
@@ -103,8 +104,9 @@ def write(path, text):
     if not inside(path.parent):
         raise ValueError("a folder inside the private folder points somewhere else")
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_text(text, encoding="utf-8")
+    handle, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")      # always a new file, never a planted link
+    with open(handle, "w", encoding="utf-8") as f:
+        f.write(text)
     os.replace(temp, path)
 
 
@@ -158,12 +160,13 @@ def read(path, limit=MAX_FILE):
 def rows(path):
     body = read(path)
     if path.suffix.lower() == ".csv":
-        return list(csv.DictReader(io.StringIO(body)))
+        return list(itertools.islice(csv.DictReader(io.StringIO(body)), MAX_ROWS + 1))
     if path.suffix.lower() == ".json":
         data = json.loads(body)
         data = data.get("items", data) if isinstance(data, dict) else data
         return data if isinstance(data, list) else [data]
-    return [{"text": body}]
+    links = re.findall(r"https://\S+", body)
+    return [{"url": link, "note": body} for link in links] if len(links) > 1 else [{"text": body}]
 
 
 def unmangle(text):
@@ -204,41 +207,51 @@ def export_collections(data):
     for entry in data:
         try:
             media = [v for v in entry.get("label_values") or [] if v.get("title") == "Media"]
-            urls = [labelled({"label_values": post.get("dict")}, "URL") for group in media for post in group.get("dict") or []]
+            urls = [labelled({"label_values": post.get("dict")}, "URL") if isinstance(post, dict) else ""
+                    for group in media for post in group.get("dict") or []]
             if name := unmangle(labelled(entry, "Name")):
                 yield name, str(entry.get("fbid") or ""), urls
         except (AttributeError, TypeError):
             yield None
 
 
-def export_files(path):
+def export_files(path, stats):
     """The saved files from a .zip or an unpacked folder, every copy of each. Nothing is extracted to disk."""
-    wanted, found = ("saved_posts.json", "saved_collections.json"), collections.defaultdict(list)
+    wanted, found, total = ("saved_posts.json", "saved_collections.json"), collections.defaultdict(list), 0
+
+    def take(name, size, body):
+        nonlocal total
+        total += size
+        if total > MAX_EXPORT:
+            raise ValueError("export too large")
+        try:
+            found[name].append(json.loads(body()))
+        except (ValueError, RecursionError, RuntimeError, zipfile.BadZipFile):
+            stats["unreadable_files"] += 1
+
     if path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as z:
             for info in z.infolist():
                 if (name := info.filename.rsplit("/", 1)[-1]) in wanted:
-                    if info.file_size > MAX_EXPORT:
-                        raise ValueError("export member too large")
-                    found[name].append(json.loads(z.read(info)))
+                    take(name, info.file_size, lambda: z.read(info))
     else:
         for f in (path.rglob("*.json") if path.is_dir() else [path]):
             if f.name in wanted and inside(f):
-                found[f.name].append(json.loads(read(f, MAX_EXPORT)))
+                take(f.name, f.stat().st_size, lambda: read(f, MAX_EXPORT))
     return found
 
 
 def import_export(path):
     """Saved posts and collection membership. Reports what it could not read instead of guessing."""
-    found = export_files(path)
+    stats, posts, members = collections.Counter(new=0), {}, {}
+    found = export_files(path, stats)
     if not found:
-        raise ValueError("no saved_posts.json or saved_collections.json in this export")
-    stats, posts, members = collections.Counter(), {}, {}
+        raise ValueError("no readable saved_posts.json or saved_collections.json in this export")
     for row in (row for data in found.get("saved_posts.json", []) for row in export_posts(data)):
         stats["saved_posts"] += 1
         try:
             url, stamp, caption = row
-            posts.setdefault(canonical_url(url or "")[0], []).append((url, stamp, caption))
+            posts.setdefault(canonical_url(url or "")[0], {})[(url, stamp, caption)] = None
         except (ValueError, TypeError):
             stats["unreadable"] += 1
     for shelf in (shelf for data in found.get("saved_collections.json", []) for shelf in export_collections(data)):
@@ -250,7 +263,7 @@ def import_export(path):
         for url in urls:
             stats["memberships"] += 1
             try:
-                members.setdefault(canonical_url(url)[0], []).append((name, cid, url))
+                members.setdefault(canonical_url(url)[0], {})[(name, cid, url)] = None
             except ValueError:
                 stats["unreadable"] += 1
     for item_id in sorted(posts.keys() | members.keys()):
@@ -266,44 +279,55 @@ def import_export(path):
                     stats["unreadable"] += 1
     stats["items"] = len(posts.keys() | members.keys())
     stats["in_a_collection_but_not_in_saved_posts"] = len(members.keys() - posts.keys())
-    write(home() / "imports" / f"{digest([sorted(posts), sorted(members.items())])[:16]}.json",
+    write(home() / "imports" / f"{digest([sorted(posts), sorted((k, list(v)) for k, v in members.items())])[:16]}.json",
           json.dumps({"at": now(), "source": path.name, "counts": stats,
                       "memberships": {k: sorted(n for n, _, _ in v) for k, v in members.items()}}, ensure_ascii=False, indent=1))
     return dict(stats)
+
+
+def file_sha(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def add_media(path, item_id=None):
     """Attach a media file to an item, matched by post code in the file name, or make it its own item."""
     if path.suffix.lower() not in MEDIA or path.is_symlink() or not path.is_file():
         raise ValueError("not a supported media file")
-    with open(path, "rb") as f:
-        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    sha = file_sha(path)
     existing = items()
     # The whole post code, and the longest one that fits: ABC is not a match for ABC123.mp4.
     named = [i for i in existing if i["id"].startswith("instagram:")
-             and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_])", path.stem)]
+             and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_-])", path.stem)]
     post = max(named, key=lambda i: len(i["id"]), default=None)
+    here = {"path": str(path.resolve()), "sha256": sha}
     if held := next((i for i in existing if (i.get("media") or {}).get("sha256") == sha), None):
-        if held["id"].startswith("media:") and post and not post.get("media"):      # the post arrived after the file
-            post.update(media={"path": str(path.resolve()), "sha256": sha}, evidence=held["evidence"],
-                        assessments=post["assessments"] + held["assessments"])
+        if post and not post.get("media"):      # the post arrived after the file, or two posts share one file
+            post.update(media=here, evidence=held["evidence"])
+            if held["id"].startswith("media:"):      # the stand-alone record moves into the post, with all it holds
+                post["seen"] += held["seen"]
+                for entry in held.get("history", []) + held["assessments"]:
+                    decide(post, entry)
             save(post)
-            record_path(held["id"]).unlink()
+            if held["id"].startswith("media:"):
+                record_path(held["id"]).unlink()
             return post["id"], True
-        if not pathlib.Path(held["media"]["path"]).is_file():                       # renamed or moved
-            held["media"]["path"] = str(path.resolve())
+        old = pathlib.Path(held["media"]["path"])
+        if str(old) != here["path"] and (not old.is_file() or file_sha(old) != sha):      # renamed or moved
+            held["media"] = here
             save(held)
         return None, False
     if not item_id and post:
         # A second file for the same post is kept on its own, never swapped in over an analysed one.
-        busy = post.get("media") and pathlib.Path(post["media"]["path"]).is_file() and post["media"]["path"] != str(path.resolve())
+        busy = post.get("media") and (post["evidence"] or (post["media"]["path"] != here["path"]
+                                                          and pathlib.Path(post["media"]["path"]).is_file()))
         item_id = None if busy else post["id"]
     item_id = item_id or f"media:{sha[:24]}"
     if not record_path(item_id).is_file():
         put(item_id, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None, "note": None,
                                    "topic": None, "saved_at": None, "event_id": sha[:24]})
     item = load(item_id)
-    item["media"], item["evidence"] = {"path": str(path.resolve()), "sha256": sha}, None
+    item["media"], item["evidence"] = here, None
     save(item)
     return item_id, True
 
@@ -335,7 +359,10 @@ def sync():
     for path in each("exports"):
         if path.is_dir() or path.suffix.lower() in (".zip", ".json"):
             try:
-                report["from_exports"] += import_export(path)["new"]
+                counts = import_export(path)
+                report["from_exports"] += counts["new"]
+                if lost := counts.get("unreadable", 0) + counts.get("unreadable_files", 0):
+                    errors.append(f"exports/{path.name}: {lost} entries or files could not be read")
             except Exception as e:
                 errors.append(f"exports/{path.name}: {type(e).__name__}")
     for path in each("media"):
@@ -377,11 +404,15 @@ def analyze(item_id=None, tool=media_tool):
             raise ValueError("this item has no media yet: put the file in the media folder and sync")
         path = pathlib.Path(item["media"]["path"])
         try:
-            with open(path, "rb") as f:
-                if hashlib.file_digest(f, "sha256").hexdigest() != item["media"]["sha256"]:
-                    raise ValueError("the media file changed since it was added")
-            evidence = scrub(tool(path, home() / "evidence" / record_path(item["id"]).stem))
+            sha, out = item["media"]["sha256"], home() / "evidence" / record_path(item["id"]).stem
+            if not inside(path) or not inside(out):
+                raise ValueError("the media or evidence path points outside the private folder")
+            if file_sha(path) != sha:
+                raise ValueError("the media file changed since it was added")
+            evidence = scrub(tool(path, out))
             item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
+            if item["media"]["sha256"] != sha:
+                raise ValueError("the media was replaced during analysis")
             item["evidence"] = evidence
             save(item)
             done.append(item["id"])
@@ -390,6 +421,16 @@ def analyze(item_id=None, tool=media_tool):
         except (ValueError, OSError, subprocess.TimeoutExpired) as e:
             failed[item["id"]] = str(e)[:300]
     return {"analyzed": done, "partial": partial, "failed": failed}
+
+
+def decide(item, entry):
+    """One current decision per project and candidate, the newest; earlier ones stay as history."""
+    def same(a):
+        return (a["project"], a["candidate"]) == (entry["project"], entry["candidate"])
+
+    rivals = sorted([a for a in item["assessments"] if same(a)] + [entry], key=lambda a: a["at"])
+    item.setdefault("history", []).extend(rivals[:-1])
+    item["assessments"] = [a for a in item["assessments"] if not same(a)] + rivals[-1:]
 
 
 def assess(item_id, body):
@@ -410,9 +451,7 @@ def assess(item_id, body):
              "reason": clean(body["reason"]), "claims": [{k: clean(c.get(k)) for k in ("claim", "status", "source")} for c in claims],
              "revisit": clean(body.get("revisit")) or None, "next_action": clean(body.get("next_action")) or None,
              "tested": clean(body.get("tested")) or None, "at": now()}
-    # One current decision per project and candidate; earlier ones stay as history.
-    item.setdefault("history", []).extend(a for a in item["assessments"] if (a["project"], a["candidate"]) == (project, entry["candidate"]))
-    item["assessments"] = [a for a in item["assessments"] if (a["project"], a["candidate"]) != (project, entry["candidate"])] + [entry]
+    decide(item, entry)
     save(item)
     return entry
 

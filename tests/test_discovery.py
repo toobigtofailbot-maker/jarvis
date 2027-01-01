@@ -108,7 +108,7 @@ class Hostile(Store):
         self.file("exports/two/x/saved_posts.json", json.dumps([{"label_values": [{"label": "URL", "href": REEL[:-1] + "Z/"}]}]))
         (self.home / "exports/two").rename(self.home / "exports/one/two")
         result = discovery.sync()
-        self.assertEqual(len(result["errors"]), 2)
+        self.assertEqual(len(result["errors"]), 3)
         self.assertEqual(len(discovery.items()), 3)
         self.assertEqual(len(discovery.load("instagram:AbC_123-x")["seen"]), 2)
 
@@ -162,7 +162,7 @@ class Media(Store):
         post = discovery.load("instagram:ABC123")
         self.assertTrue(post["media"])
         self.assertEqual((len(discovery.items()), discovery.load("instagram:ABC").get("media")), (2, None))
-        (self.home / "media/ABC123.mp4").rename(self.home / "media/ABC123-a.mp4")
+        (self.home / "media/ABC123.mp4").rename(self.home / "media/ABC123 (a).mp4")
         discovery.sync()
         discovery.analyze(tool=lambda *a: {"ok": True})
         self.clip("ABC123-b.mp4", b"two")
@@ -177,6 +177,43 @@ class Media(Store):
         discovery.sync()
         discovery.analyze(tool=lambda *a: discovery.capture({"url": REEL, "collection": "Late"}) and {})
         self.assertEqual(discovery.load("instagram:AbC_123-x")["seen"][-1]["collection"], "Late")
+
+
+class Again(Store):
+    def test_shared_text_with_two_links_and_a_dotted_host(self):
+        self.file("inbox/a.txt", "https://instagram.com/p/ABC/ https://instagram.com./p/DEF/")
+        discovery.sync()
+        discovery.capture({"url": "https://instagram.com./p/ABC/"})
+        self.assertEqual(sorted(i["id"] for i in discovery.items()), ["instagram:ABC", "instagram:DEF"])
+
+    def test_export_keeps_what_it_can_and_says_what_it_lost(self):
+        post = {"label_values": [{"label": "URL", "href": REEL}]}
+        self.file("exports/e/saved_posts.json", json.dumps([post, post, None]))
+        self.file("exports/e/saved_collections.json", "{")
+        result = discovery.sync()
+        self.assertEqual((result["from_exports"], len(result["errors"])), (1, 1))
+
+    def test_one_clip_for_two_posts_a_replaced_clip_and_moved_decisions(self):
+        clip = lambda name, tag=b"one": self.file(f"media/{name}", b"\0\0\0\x18ftyp" + tag)
+        clip("ABC.mp4")
+        clip("DEF.mp4")
+        discovery.sync()
+        media = discovery.items()[0]["id"]
+        decision = {"project": "jarvis", "candidate": "x/y", "disposition": "KEEP", "reason": "first"}
+        discovery.assess(media, decision)
+        discovery.assess(media, {**decision, "reason": "second"})
+        for code in ("ABC", "DEF"):
+            discovery.capture({"url": f"https://www.instagram.com/p/{code}/"})
+        discovery.sync()
+        discovery.sync()
+        self.assertEqual(len(discovery.items()), 2)
+        one = discovery.load("instagram:ABC")
+        self.assertEqual((one["assessments"][0]["reason"], len(one["history"])), ("second", 1))
+        self.assertTrue(discovery.load("instagram:DEF")["media"])
+        discovery.analyze("instagram:ABC", tool=lambda *a: {"ok": 1})
+        clip("ABC.mp4", b"two")
+        discovery.sync()
+        self.assertEqual(discovery.load("instagram:ABC")["evidence"], {"ok": 1})
 
 
 class Analyze(Store):
