@@ -31,6 +31,15 @@ def suites(chosen):
         yield "capability", [py, "tests/e2e/test_capability.py"]
 
 
+def prepare(chosen):
+    """The stacks run the code baked into their images, so build them from this checkout first. Under its own tag, which
+    leaves the images of a running runtime alone."""
+    if {"native", "isolation", "e2e"} & set(chosen):
+        os.environ.setdefault("JARVIS_TAG", "verify")
+        if subprocess.run([sys.executable, str(ROOT / "scripts/stack.py"), "build"]).returncode:
+            sys.exit("the images could not be built from this checkout, so nothing was verified")
+
+
 def execute(item):
     name, cmd = item
     t = time.time()
@@ -52,6 +61,7 @@ def git(*a):
 def main():
     sys.stdout.reconfigure(errors="replace")       # a failure log may hold what this console cannot show
     chosen = sys.argv[1:] or ["unit", "native", "isolation", "e2e", "capability"]
+    prepare(chosen)
     with cf.ThreadPoolExecutor(12) as p:
         done = list(p.map(execute, suites(chosen)))
     report = {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
