@@ -51,6 +51,24 @@ class Scope(Base):
         with self.assertRaises(Missing):        # the recipient may read it, not change or erase it
             self.m.delete(OP_B, shared["id"], "x")
 
+    def test_the_free_model_keys_are_credentials_too(self):
+        for key in ("freellmapi-" + "0a1b" * 6, "gsk_" + "Ab12" * 8):
+            with self.assertRaises(Refused):
+                self.learn("The router", body=f"router key is {key}")
+
+    def test_new_wording_without_a_title_is_not_dropped_silently(self):
+        r = self.learn("Retries are three", status="verified")
+        with self.assertRaises(Refused):
+            self.m.share(OWNER, r["id"], ["beta"], "x", body="safe wording")
+
+    def test_correction_keeps_an_omitted_body_and_cannot_bring_back_deleted_words(self):
+        gone = self.learn("The dock is red")
+        self.m.delete(OP, gone["id"], "x")
+        r = self.learn("The dock", body="It is long")
+        self.assertEqual(self.m.correct(OP, r["id"], 1, "The old dock", None, "renamed")["body"], "It is long")
+        with self.assertRaises(Refused):
+            self.m.correct(OP, r["id"], 2, "The dock is red", "", "x")
+
     def test_a_shared_copy_dies_with_its_source(self):
         for end in ("correct", "delete"):
             r = self.learn(f"Retry limit for {end} is three")

@@ -1,9 +1,9 @@
 {
  "model_calls": 0,
- "commits": {
-  "tokeneconomizer": "7cdeb264383e9600445b1d86a6d5a4304a540ead",
-  "skillopt": "db2f42741334c0c045e46323be31c9e877d72722"
- },
+ "commits": [
+  "tokeneconomizer@7cdeb264383e9600445b1d86a6d5a4304a540ead",
+  "skillopt@db2f42741334c0c045e46323be31c9e877d72722"
+ ],
  "loop_guard": {
   "jobs": 102,
   "succeeded": 102,

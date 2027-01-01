@@ -375,7 +375,8 @@ class Gateway:
                 rid, reason = rest[0], text(body, "reason", 300)
                 safe(reason)
                 if done == "correct":
-                    r = self.memory.correct(me, rid, number(body, "revision"), text(body, "title", 300), body.get("body") and text(body, "body") or "", reason)
+                    r = self.memory.correct(me, rid, number(body, "revision"), text(body, "title", 300),
+                                            None if "body" not in body else body["body"] and text(body, "body") or "", reason)
                 elif done == "verify":
                     r = self.memory.verify(me, rid, reason)
                 elif done == "merge":

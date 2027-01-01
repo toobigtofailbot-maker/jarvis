@@ -611,7 +611,8 @@ def main():
                    project=PROJECTS[a.project]["key"], config=json.loads(a.config.read_text(encoding="utf-8")), capabilities=Capabilities(a.state, a.project), base=a.base, effort=a.effort, model=a.model)
         for provider in {type(p): p for p in (r.maker, r.checker)}.values():
             provider.check_auth()
-            provider.check_isolation(sorted((a.state.resolve() / "tokens").iterdir()),
+            host = {root.resolve() / ".env" for root in (ROOT, a.repo)}      # the free-model router key lives there
+            provider.check_isolation(sorted((a.state.resolve() / "tokens").iterdir()) + sorted(f for f in host if f.is_file()),
                                      [a.state.resolve(), pathlib.Path(r.git("rev-parse", "--path-format=absolute", "--git-common-dir"))])
         r.log("finished", result=r.run())
     except (Paused, *NOT_READY) as e:

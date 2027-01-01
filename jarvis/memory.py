@@ -20,7 +20,7 @@ STATES = (*LIVE, "resolved", "merged", "deleted")     # resolved: an improvement
 SAME, MAX_BODY = 0.6, 4000         # the repeated lesson of JARVIS-002 scores 0.7, the next pair 0.3
 FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "tier": str, "status": str, "revision": int,
           "by": str, "at": int, "reason": str, "evidence": list}
-SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
+SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|freellmapi-|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
                     r"|(?i:password|passwd|secret|api[_ -]?key|token)\s*[:=]\s*['\"]?[^\s'\"]{8,}")
 STOP = frozenset("a an and any are as at be been before but by can did do does for from had has have how i if in into is it its may more must no "
                  "not of on only or our should so than that the their them then there these they this to up us use used was we were what when "
@@ -271,7 +271,8 @@ class Memory:
 
     def correct(self, who, rid, revision, title, body, reason):
         with self.lock:
-            r, (title, body) = self._find(who, rid, edit=True), self._text(title, body)
+            r = self._find(who, rid, edit=True)
+            title, body = self._text(title, r["body"] if body is None else body)     # no body given keeps the old one
             if r["kind"] == "shared":
                 raise Refused("correct the source, then share it again")
             if r["status"] not in LIVE:
@@ -280,6 +281,9 @@ class Memory:
                 return r                # the same request again
             if r["revision"] != revision:
                 raise Stale(f"{rid} is at revision {r['revision']}")
+            gone = self._read(self._path({**r, "id": _id(r["kind"], r["project"], title, body)}))
+            if gone and gone["status"] == "deleted":
+                raise Refused(f"these words were deleted before: {gone['reason']}")
             self._write(self._path(r).parent / "_history" / f"{rid}.r{revision}.md", r)
             # Earlier confirmations were of the earlier words. The person who corrects it vouches for the new ones.
             return self._mark({**r, "title": title, "body": body, "revision": revision + 1}, "verified", who.name, reason)
@@ -355,6 +359,8 @@ class Memory:
                 raise Refused("only a verified original can be shared")
             if not projects or not all(isinstance(p, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", p) for p in projects):
                 raise Refused("name the projects that may read it")
+            if title is None and body:
+                raise Refused("new wording needs a title as well as a body")
             if title is None and r["tier"] != "open":
                 raise Refused("a private record needs its own wording for others")
             tags = r["tags"] if title is None else []       # other words were chosen so that these stay here
