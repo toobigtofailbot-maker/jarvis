@@ -71,14 +71,16 @@ def canonical_url(raw):
     keep = [(k, v) for k, v in query if p.hostname in ("youtube.com", "www.youtube.com") and k == "v"]
     if p.hostname not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
         raise ValueError("remove the part after '?' first: it may carry a private token")
-    url = urllib.parse.urlunsplit(("https", p.hostname, p.path or "/", urllib.parse.urlencode(keep), ""))
+    host = f"[{p.hostname}]" if ":" in p.hostname else p.hostname
+    url = urllib.parse.urlunsplit(("https", host, p.path or "/", urllib.parse.urlencode(keep), ""))
     return "url:" + digest(url)[:24], url
 
 
 # ---------- the store: one JSON file per item ----------
 
 def record_path(item_id):
-    return home() / "records" / (re.sub(r"[^A-Za-z0-9_-]", "-", item_id) + ".json")
+    # Post codes differ by case alone and Windows file names do not, so the name carries a hash of the exact id.
+    return home() / "records" / f'{re.sub(r"[^A-Za-z0-9_-]", "-", item_id)}-{digest(item_id)[:8]}.json'
 
 
 def load(item_id):
@@ -92,7 +94,14 @@ def items():
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((home() / "records").glob("*.json"))]
 
 
+def inside(path):
+    """A link or junction must not lead a read or a write out of the private folder."""
+    return not path.is_symlink() and path.resolve().is_relative_to(home())
+
+
 def write(path, text):
+    if not inside(path.parent):
+        raise ValueError("a folder inside the private folder points somewhere else")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(text, encoding="utf-8")
@@ -173,16 +182,19 @@ def labelled(entry, label):
 
 
 def export_posts(data):
-    """saved_posts.json, current and older layout. -> [(url, saved timestamp, caption)]"""
-    if isinstance(data, dict) and isinstance(data.get("saved_saved_media"), list):
-        for entry in data["saved_saved_media"]:
-            on = (entry.get("string_map_data") or {}).get("Saved on") or {}
-            yield on.get("href"), on.get("timestamp"), ""
-    elif isinstance(data, list):
-        for entry in data:
-            yield labelled(entry, "URL"), entry.get("timestamp"), unmangle(labelled(entry, "Caption"))
-    else:
+    """saved_posts.json, current and older layout. -> [(url, saved timestamp, caption)], None for a bad entry"""
+    older = isinstance(data, dict) and isinstance(data.get("saved_saved_media"), list)
+    if not older and not isinstance(data, list):
         raise ValueError("unrecognised saved-posts layout")
+    for entry in data["saved_saved_media"] if older else data:
+        try:
+            if older:
+                on = (entry.get("string_map_data") or {}).get("Saved on") or {}
+                yield on.get("href"), on.get("timestamp"), ""
+            else:
+                yield labelled(entry, "URL"), entry.get("timestamp"), unmangle(labelled(entry, "Caption"))
+        except (AttributeError, TypeError):
+            yield None
 
 
 def export_collections(data):
@@ -190,26 +202,29 @@ def export_collections(data):
     if not isinstance(data, list):
         raise ValueError("unrecognised collections layout")
     for entry in data:
-        media = [v for v in entry.get("label_values") or [] if v.get("title") == "Media"]
-        urls = [labelled({"label_values": post.get("dict")}, "URL") for group in media for post in group.get("dict") or []]
-        if name := unmangle(labelled(entry, "Name")):
-            yield name, str(entry.get("fbid") or ""), urls
+        try:
+            media = [v for v in entry.get("label_values") or [] if v.get("title") == "Media"]
+            urls = [labelled({"label_values": post.get("dict")}, "URL") for group in media for post in group.get("dict") or []]
+            if name := unmangle(labelled(entry, "Name")):
+                yield name, str(entry.get("fbid") or ""), urls
+        except (AttributeError, TypeError):
+            yield None
 
 
 def export_files(path):
-    """The two saved files from a .zip or an unpacked folder. Nothing is extracted to disk."""
-    wanted, found = ("saved_posts.json", "saved_collections.json"), {}
+    """The saved files from a .zip or an unpacked folder, every copy of each. Nothing is extracted to disk."""
+    wanted, found = ("saved_posts.json", "saved_collections.json"), collections.defaultdict(list)
     if path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as z:
             for info in z.infolist():
                 if (name := info.filename.rsplit("/", 1)[-1]) in wanted:
                     if info.file_size > MAX_EXPORT:
                         raise ValueError("export member too large")
-                    found[name] = json.loads(z.read(info))
+                    found[name].append(json.loads(z.read(info)))
     else:
         for f in (path.rglob("*.json") if path.is_dir() else [path]):
-            if f.name in wanted:
-                found[f.name] = json.loads(read(f, MAX_EXPORT))
+            if f.name in wanted and inside(f):
+                found[f.name].append(json.loads(read(f, MAX_EXPORT)))
     return found
 
 
@@ -219,13 +234,18 @@ def import_export(path):
     if not found:
         raise ValueError("no saved_posts.json or saved_collections.json in this export")
     stats, posts, members = collections.Counter(), {}, {}
-    for url, stamp, caption in export_posts(found.get("saved_posts.json", [])):
+    for row in (row for data in found.get("saved_posts.json", []) for row in export_posts(data)):
         stats["saved_posts"] += 1
         try:
-            posts[canonical_url(url or "")[0]] = (url, stamp, caption)
-        except ValueError:
+            url, stamp, caption = row
+            posts.setdefault(canonical_url(url or "")[0], []).append((url, stamp, caption))
+        except (ValueError, TypeError):
             stats["unreadable"] += 1
-    for name, cid, urls in export_collections(found.get("saved_collections.json", [])):
+    for shelf in (shelf for data in found.get("saved_collections.json", []) for shelf in export_collections(data)):
+        if shelf is None:
+            stats["unreadable"] += 1
+            continue
+        name, cid, urls = shelf
         stats["collections"] += 1
         for url in urls:
             stats["memberships"] += 1
@@ -234,16 +254,16 @@ def import_export(path):
             except ValueError:
                 stats["unreadable"] += 1
     for item_id in sorted(posts.keys() | members.keys()):
-        url, stamp, caption = posts.get(item_id, (None, None, ""))
-        saved = ""
-        if isinstance(stamp, (int, float)) and 0 < stamp < 1e11:
-            saved = datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc).isoformat()
-        for name, cid, member_url in members.get(item_id) or [("", "", url)]:
-            try:    # one odd row is counted, it does not end the import
-                stats["new"] += capture({"url": url or member_url, "collection": name[:256], "collection_id": cid,
-                                         "note": caption[:MAX_TEXT], "saved_at": saved}, "instagram-export")[1]
-            except (ValueError, TypeError):
-                stats["unreadable"] += 1
+        for url, stamp, caption in posts.get(item_id, [(None, None, "")]):
+            saved = ""
+            if isinstance(stamp, (int, float)) and 0 < stamp < 1e11:
+                saved = datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc).isoformat()
+            for name, cid, member_url in members.get(item_id) or [("", "", url)]:
+                try:    # one odd row is counted, it does not end the import
+                    stats["new"] += capture({"url": url or member_url, "collection": name[:256], "collection_id": cid,
+                                             "note": caption[:MAX_TEXT], "saved_at": saved}, "instagram-export")[1]
+                except (ValueError, TypeError):
+                    stats["unreadable"] += 1
     stats["items"] = len(posts.keys() | members.keys())
     stats["in_a_collection_but_not_in_saved_posts"] = len(members.keys() - posts.keys())
     write(home() / "imports" / f"{digest([sorted(posts), sorted(members.items())])[:16]}.json",
@@ -259,10 +279,26 @@ def add_media(path, item_id=None):
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     existing = items()
-    if any((i.get("media") or {}).get("sha256") == sha for i in existing):
+    # The whole post code, and the longest one that fits: ABC is not a match for ABC123.mp4.
+    named = [i for i in existing if i["id"].startswith("instagram:")
+             and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_])", path.stem)]
+    post = max(named, key=lambda i: len(i["id"]), default=None)
+    if held := next((i for i in existing if (i.get("media") or {}).get("sha256") == sha), None):
+        if held["id"].startswith("media:") and post and not post.get("media"):      # the post arrived after the file
+            post.update(media={"path": str(path.resolve()), "sha256": sha}, evidence=held["evidence"],
+                        assessments=post["assessments"] + held["assessments"])
+            save(post)
+            record_path(held["id"]).unlink()
+            return post["id"], True
+        if not pathlib.Path(held["media"]["path"]).is_file():                       # renamed or moved
+            held["media"]["path"] = str(path.resolve())
+            save(held)
         return None, False
-    item_id = item_id or next((i["id"] for i in existing if i["id"].startswith("instagram:")
-                               and i["id"][10:] in path.stem), f"media:{sha[:24]}")
+    if not item_id and post:
+        # A second file for the same post is kept on its own, never swapped in over an analysed one.
+        busy = post.get("media") and pathlib.Path(post["media"]["path"]).is_file() and post["media"]["path"] != str(path.resolve())
+        item_id = None if busy else post["id"]
+    item_id = item_id or f"media:{sha[:24]}"
     if not record_path(item_id).is_file():
         put(item_id, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None, "note": None,
                                    "topic": None, "saved_at": None, "event_id": sha[:24]})
@@ -277,7 +313,9 @@ def sync():
     report, errors = collections.Counter(), []
 
     def each(folder):
-        return sorted(p for p in (home() / folder).glob("*") if not p.name.startswith("."))
+        found = sorted(p for p in (home() / folder).glob("*") if not p.name.startswith("."))
+        errors.extend(f"{folder}/{p.name}: points outside the private folder" for p in found if not inside(p))
+        return [p for p in found if inside(p)]
 
     for path in each("inbox"):
         try:
@@ -286,24 +324,24 @@ def sync():
             batch = rows(path)
             if len(batch) > MAX_ROWS:
                 raise ValueError("too many rows")
-        except (ValueError, OSError) as e:
+        except Exception as e:      # any one bad file is reported; the others are still read
             errors.append(f"inbox/{path.name}: {type(e).__name__}")
             continue
         for row in batch:
             try:
                 report["captured" if capture(row, "inbox")[1] else "already_known"] += 1
-            except (ValueError, TypeError):
+            except Exception:
                 errors.append(f"inbox/{path.name}: a row was refused")
     for path in each("exports"):
         if path.is_dir() or path.suffix.lower() in (".zip", ".json"):
             try:
                 report["from_exports"] += import_export(path)["new"]
-            except (ValueError, OSError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as e:
+            except Exception as e:
                 errors.append(f"exports/{path.name}: {type(e).__name__}")
     for path in each("media"):
         try:
             report["media_added"] += add_media(path)[1]
-        except (ValueError, OSError):
+        except Exception:
             errors.append(f"media/{path.name}: refused")
     result = {"at": now(), **report, "errors": errors}
     write(home() / "last-sync.json", json.dumps(result, ensure_ascii=False, indent=1))
@@ -342,7 +380,9 @@ def analyze(item_id=None, tool=media_tool):
             with open(path, "rb") as f:
                 if hashlib.file_digest(f, "sha256").hexdigest() != item["media"]["sha256"]:
                     raise ValueError("the media file changed since it was added")
-            item["evidence"] = scrub(tool(path, home() / "evidence" / record_path(item["id"]).stem))
+            evidence = scrub(tool(path, home() / "evidence" / record_path(item["id"]).stem))
+            item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
+            item["evidence"] = evidence
             save(item)
             done.append(item["id"])
             if lost := item["evidence"].get("failures"):

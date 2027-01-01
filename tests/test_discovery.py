@@ -98,6 +98,87 @@ class Sync(Store):
         self.assertEqual(discovery.items(), [])
 
 
+class Hostile(Store):
+    def test_one_bad_file_or_entry_never_ends_the_sync(self):
+        self.file("inbox/a.csv", "url\n" + "x" * 200_000)
+        self.file("inbox/b.json", "[" * 100_000 + "0" + "]" * 100_000)
+        self.file("inbox/c.txt", "still read")
+        good = {"label_values": [{"label": "URL", "href": REEL}], "timestamp": 1700000000}
+        self.file("exports/one/saved_posts.json", json.dumps([good, None, {**good, "timestamp": 1700000001}]))
+        self.file("exports/two/x/saved_posts.json", json.dumps([{"label_values": [{"label": "URL", "href": REEL[:-1] + "Z/"}]}]))
+        (self.home / "exports/two").rename(self.home / "exports/one/two")
+        result = discovery.sync()
+        self.assertEqual(len(result["errors"]), 2)
+        self.assertEqual(len(discovery.items()), 3)
+        self.assertEqual(len(discovery.load("instagram:AbC_123-x")["seen"]), 2)
+
+    def test_codes_that_differ_only_in_case_stay_apart(self):
+        for code in ("AbC123", "abc123"):
+            discovery.capture({"url": f"https://www.instagram.com/p/{code}/"})
+        self.assertEqual(len(discovery.items()), 2)
+        self.assertNotEqual(*(str(discovery.record_path(f"instagram:{c}")).lower() for c in ("AbC123", "abc123")))
+
+    def test_an_ipv6_address_keeps_its_brackets(self):
+        self.assertEqual(discovery.canonical_url("https://[2001:db8::1]/a")[1], "https://[2001:db8::1]/a")
+
+    def test_a_link_out_of_the_private_folder_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as outside:
+            pathlib.Path(outside, "secret.txt").write_text("private", encoding="utf-8")
+            try:
+                (self.home / "inbox").mkdir()
+                (self.home / "inbox/s.txt").symlink_to(pathlib.Path(outside, "secret.txt"))
+                (self.home / "records").symlink_to(outside, target_is_directory=True)
+            except OSError:
+                self.skipTest("this account may not create links")
+            self.assertEqual(len(discovery.sync()["errors"]), 1)
+            with self.assertRaises(ValueError):
+                discovery.capture({"text": "idea"})
+            self.assertEqual(sorted(os.listdir(outside)), ["secret.txt"])
+
+
+    @unittest.skipUnless(os.name == "nt", "junctions are a Windows thing")
+    def test_a_junction_does_not_lead_a_write_out(self):
+        import _winapi
+        with tempfile.TemporaryDirectory() as outside:
+            _winapi.CreateJunction(outside, str(self.home / "records"))
+            try:
+                with self.assertRaises(ValueError):
+                    discovery.capture({"text": "idea"})
+                self.assertEqual(os.listdir(outside), [])
+            finally:
+                os.rmdir(self.home / "records")
+
+
+class Media(Store):
+    def clip(self, name, tag):
+        return self.file(f"media/{name}", b"\0\0\0\x18ftyp" + tag)
+
+    def test_file_first_then_post_then_rename_and_a_second_file(self):
+        self.clip("ABC123.mp4", b"one")
+        discovery.sync()
+        discovery.capture({"url": "https://www.instagram.com/p/ABC/"})
+        discovery.capture({"url": "https://www.instagram.com/p/ABC123/"})
+        discovery.sync()
+        post = discovery.load("instagram:ABC123")
+        self.assertTrue(post["media"])
+        self.assertEqual((len(discovery.items()), discovery.load("instagram:ABC").get("media")), (2, None))
+        (self.home / "media/ABC123.mp4").rename(self.home / "media/ABC123-a.mp4")
+        discovery.sync()
+        discovery.analyze(tool=lambda *a: {"ok": True})
+        self.clip("ABC123-b.mp4", b"two")
+        discovery.sync()
+        discovery.sync()
+        self.assertEqual(discovery.load("instagram:ABC123")["evidence"], {"ok": True})
+        self.assertEqual(len(discovery.items()), 3)
+
+    def test_what_arrives_during_analysis_is_kept(self):
+        discovery.capture({"url": REEL})
+        self.clip("AbC_123-x.mp4", b"one")
+        discovery.sync()
+        discovery.analyze(tool=lambda *a: discovery.capture({"url": REEL, "collection": "Late"}) and {})
+        self.assertEqual(discovery.load("instagram:AbC_123-x")["seen"][-1]["collection"], "Late")
+
+
 class Analyze(Store):
     def test_media_is_matched_to_its_post_and_a_changed_file_is_refused(self):
         discovery.capture({"url": REEL})
