@@ -13,7 +13,7 @@
    "reasoning_output_tokens": 160
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 17,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -32,7 +32,10 @@
    "reasoning_output_tokens": 17
   },
   "context7_calls": 0,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1
+  },
   "passed": false,
   "code_lines": 0,
   "error": "printed ''"
@@ -51,7 +54,7 @@
    "reasoning_output_tokens": 154
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 16,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -70,7 +73,11 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 6,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 2
+  },
   "passed": true,
   "code_lines": 16
  },
@@ -88,7 +95,7 @@
    "reasoning_output_tokens": 299
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 21,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -107,7 +114,11 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 5,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 20
  },
@@ -125,7 +136,7 @@
    "reasoning_output_tokens": 89
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 28
  },
@@ -143,7 +154,11 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 6,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 2
+  },
   "passed": true,
   "code_lines": 23
  },
@@ -161,7 +176,7 @@
    "reasoning_output_tokens": 53
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 33
  },
@@ -179,7 +194,7 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 3,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 32
  },
@@ -197,7 +212,7 @@
    "reasoning_output_tokens": 106
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 9,
   "error": "ModuleNotFoundError: No module named 'httpx'"
@@ -216,7 +231,11 @@
    "reasoning_output_tokens": 7
   },
   "context7_calls": 5,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 2
+  },
   "passed": true,
   "code_lines": 9
  },
@@ -234,7 +253,7 @@
    "reasoning_output_tokens": 45
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 23,
   "error": "printed 'Pressed 1 times'"
@@ -253,7 +272,11 @@
    "reasoning_output_tokens": 13
   },
   "context7_calls": 4,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 22
  },
@@ -271,7 +294,7 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 4
  },
@@ -289,7 +312,7 @@
    "reasoning_output_tokens": 7
   },
   "context7_calls": 3,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 4
  },
@@ -307,7 +330,7 @@
    "reasoning_output_tokens": 136
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 17,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -326,7 +349,7 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 4,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 15
  },
@@ -344,7 +367,7 @@
    "reasoning_output_tokens": 235
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 16,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -363,7 +386,11 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 6,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 2
+  },
   "passed": true,
   "code_lines": 15
  },
@@ -381,7 +408,7 @@
    "reasoning_output_tokens": 66
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 30,
   "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
@@ -400,7 +427,10 @@
    "reasoning_output_tokens": 53
   },
   "context7_calls": 0,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1
+  },
   "passed": false,
   "code_lines": 0,
   "error": "printed ''"
@@ -419,7 +449,7 @@
    "reasoning_output_tokens": 75
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 26
  },
@@ -437,7 +467,10 @@
    "reasoning_output_tokens": 32
   },
   "context7_calls": 0,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1
+  },
   "passed": false,
   "code_lines": 0,
   "error": "printed ''"
@@ -456,7 +489,7 @@
    "reasoning_output_tokens": 91
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 34
  },
@@ -474,7 +507,11 @@
    "reasoning_output_tokens": 8
   },
   "context7_calls": 4,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 29
  },
@@ -492,7 +529,7 @@
    "reasoning_output_tokens": 67
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 12,
   "error": "ModuleNotFoundError: No module named 'httpx'"
@@ -511,7 +548,11 @@
    "reasoning_output_tokens": 8
   },
   "context7_calls": 5,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 9
  },
@@ -529,7 +570,7 @@
    "reasoning_output_tokens": 97
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": false,
   "code_lines": 21,
   "error": "printed 'Pressed 1 times'"
@@ -548,7 +589,11 @@
    "reasoning_output_tokens": 16
   },
   "context7_calls": 5,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 22
  },
@@ -566,7 +611,7 @@
    "reasoning_output_tokens": 0
   },
   "context7_calls": 0,
-  "other_tool_calls": 0,
+  "other_tool_calls": {},
   "passed": true,
   "code_lines": 4
  },
@@ -584,7 +629,11 @@
    "reasoning_output_tokens": 7
   },
   "context7_calls": 4,
-  "other_tool_calls": 2,
+  "other_tool_calls": {
+   "codex.list_mcp_resources": 1,
+   "codex.list_mcp_resource_templates": 1,
+   "context7.read_mcp_resource": 1
+  },
   "passed": true,
   "code_lines": 4
  }

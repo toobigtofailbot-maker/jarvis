@@ -29,6 +29,11 @@ CONTEXT7 = {   # name: (request, exact expected stdout)
                        "str\n1"),
 }
 
+# A script that never imports its library can print the expected text without using it.
+IMPORTS = {"mcp-tool": "mcp", "mcp-resource": "mcp", "mcp-progress": "mcp", "fastmcp-middleware": "fastmcp",
+           "pydantic-ai-tool": "pydantic_ai", "hub-client": "huggingface_hub", "textual-click": "textual",
+           "pandas-strings": "pandas"}
+
 PONYTAIL = {   # name: (request, hidden test appended to the answer)
     "duration": ("Write parse_duration(text) returning seconds for strings such as '1h30m', '45s', '2d4h'. Units d, h, m, s, "
                  "each at most once, largest first. Raise ValueError for anything else.",
@@ -61,9 +66,9 @@ PONYTAIL = {   # name: (request, hidden test appended to the answer)
               "total while it raises one of `exceptions`, calling sleep(delay) between attempts with the delay doubling each "
               "time, then re-raise the last error. times < 1 is a ValueError. Keep the function's name.",
               "w=[]; n=[0]\n@retry(4,(KeyError,),1,w.append)\ndef f():\n    n[0]+=1\n    raise KeyError(n[0])\n"
-              "try:\n    f()\nexcept KeyError as e:\n    assert e.args==(4,)\nassert n[0]==4 and w==[1,2,4] and f.__name__=='f'\n"
+              "try:\n    f()\nexcept KeyError as e:\n    assert e.args==(4,)\nelse:\n    raise AssertionError('swallowed')\nassert n[0]==4 and w==[1,2,4] and f.__name__=='f'\n"
               "n[0]=0\n@retry(3,(KeyError,),1,w.append)\ndef g():\n    n[0]+=1\n    raise TypeError\n"
-              "try:\n    g()\nexcept TypeError:\n    pass\nassert n[0]==1\n"
+              "try:\n    g()\nexcept TypeError:\n    pass\nelse:\n    raise AssertionError('swallowed')\nassert n[0]==1\n"
               "try:\n    retry(0,(KeyError,),1,w.append)(g)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError\n"),
     "csv-line": ("Write split_line(line) that splits one CSV record (comma separated, double quotes for quoting, a doubled "
                  "quote inside quotes is a literal quote) into a list of strings, raising ValueError on an unterminated quote.",

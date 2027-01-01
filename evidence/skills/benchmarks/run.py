@@ -6,7 +6,7 @@ Needs the CODEX variable (a codex executable signed in with a subscription) and 
 """
 import concurrent.futures as cf, json, os, pathlib, re, subprocess, sys, tempfile, time
 
-from tasks import CONTEXT7, PONYTAIL
+from tasks import CONTEXT7, IMPORTS, PONYTAIL
 
 HERE = pathlib.Path(__file__).resolve().parent
 # The account's apps (GitHub among them) and plugins arrive even with --ignore-user-config; no arm may have them.
@@ -33,6 +33,18 @@ def offline(code):
                         "no-new-privileges", "--memory", "1g", "--pids-limit", "200", "--entrypoint", "/venv/bin/python",
                         "skill-bench:local", "-"], input=code.encode(), capture_output=True, timeout=120)
     return r.returncode, r.stdout.decode(errors="replace").strip(), r.stderr.decode(errors="replace").strip()
+
+
+def score(suite, task, code):
+    """(passed, why not). A hidden test must reach its last line, so an early exit is no pass."""
+    if suite == "context7":
+        exit_code, out, err = offline(code)
+        used = re.search(rf"^\s*(from|import)\s+{IMPORTS[task]}\b", code, re.M)
+        passed = exit_code == 0 and out == CONTEXT7[task][1] and bool(used)
+    else:
+        exit_code, out, err = offline(code + "\n\n" + PONYTAIL[task][1] + "\nprint('REACHED THE END')\n")
+        passed = exit_code == 0 and out.endswith("REACHED THE END")
+    return passed, "" if passed else (err.splitlines() or [f"printed {out[:120]!r}"])[-1][:200]
 
 
 def one(suite, task, arm, n, logs):
@@ -63,12 +75,9 @@ def one(suite, task, arm, n, logs):
         return row | {"passed": None, "error": "no answer"}       # the run failed, not the code
     code = block[1]
     (logs / f"{suite}-{task}-{arm}-{n}.py").write_text(code, encoding="utf-8")
-    exit_code, out, err = offline(code if suite == "context7" else code + "\n\n" + PONYTAIL[task][1])
-    passed = exit_code == 0 and (suite != "context7" or out == CONTEXT7[task][1])
+    passed, why = score(suite, task, code)
     row |= {"passed": passed, "code_lines": sum(bool(x.strip()) and not x.strip().startswith("#") for x in code.splitlines())}
-    if not passed:
-        row["error"] = (err.splitlines() or [f"printed {out[:120]!r}"])[-1][:200]
-    return row
+    return row | ({"error": why} if why else {})
 
 
 def main():
@@ -81,9 +90,9 @@ def main():
         rows = list(pool.map(lambda w: one(*w, logs), work))
     out.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8", newline="\n")
     for arm in ("without", "with"):
-        got = [r for r in rows if r["arm"] == arm and r["passed"] is not None]
+        got = [r for r in rows if r["arm"] == arm]      # a run with no answer counts as not passed, cost and all
         tok = [r["usage"] for r in got if r["usage"]]
-        print(arm, f"passed {sum(r['passed'] for r in got)}/{len(got)}",
+        print(arm, f"passed {sum(bool(r['passed']) for r in got)}/{len(got)}",
               {k: sum(u.get(k, 0) for u in tok) for k in ("input_tokens", "cached_input_tokens", "output_tokens")},
               "seconds", round(sum(r["seconds"] for r in got)), "lines", sum(r.get("code_lines", 0) for r in got))
 
