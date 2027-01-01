@@ -6,7 +6,7 @@ need -> registry -> discover -> screen -> isolated install -> functional test ->
 Candidate code only ever runs in a container with no network, no credentials, a read-only
 root and read-only inputs. Admission re-hashes the installed artifact on every use.
 """
-import argparse, datetime, functools, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, datetime, functools, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 
 from .control import Control, Scope
 
@@ -147,6 +147,41 @@ def screen(c, need, project):
         (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad] + outside_scope(c, project)
 
 
+# CLI-Hub's catalogues (HKUDS/CLI-Anything, Apache-2.0). Read as data only: the `cli-hub` client is not used, because it
+# runs the catalogue's own install command on this machine and reports usage to a third party unless told not to.
+HUB = "https://raw.githubusercontent.com/HKUDS/CLI-Anything/main/"
+HUB_FILES = ("registry.json", "public_registry.json")
+
+
+def install_kind(command):
+    """What a catalogue's install command would do. Only a named package can go on to the ordinary screen."""
+    if not command:
+        return "none"
+    if re.search(r"[|&;<>`\n]|\$\(", command):
+        return "shell"
+    if "git+" in command:
+        return "git-pinned" if re.search(r"@[0-9a-f]{40}(?![0-9a-f])", command) else "git-unpinned"
+    m = re.fullmatch(r"(pip|npm) install (?:-g )?@?[A-Za-z0-9][\w./-]*", command)
+    return {"pip": "pypi", "npm": "npm"}[m[1]] if m else "other"
+
+
+def hub(words):
+    """Catalogue entries matching any word. A listing is a lead, never proof: nothing here is installed or admitted."""
+    def text(v, limit):     # strangers wrote it
+        return "".join(ch for ch in str(v or "") if ch.isprintable())[:limit]
+
+    words, found, revisions = [w.lower() for w in words if w], [], {}
+    for name in HUB_FILES:
+        raw = fetch(HUB + name)
+        revisions[name] = hashlib.sha256(raw).hexdigest()
+        for e in json.loads(raw)["clis"]:
+            about = " ".join(str(e.get(k) or "") for k in ("name", "display_name", "category", "description")).lower()
+            if any(w in about for w in words):
+                found.append({"name": text(e.get("name"), 60), "about": text(e.get("description"), 160),
+                              "install": install_kind(e.get("install_cmd")), "catalogue": name})
+    return {"digests": revisions, "matches": found}
+
+
 class Capabilities:
     def __init__(self, state, project, actor="capability-runtime"):
         self.dir = pathlib.Path(state) / "capabilities" / project
@@ -217,7 +252,7 @@ class Capabilities:
         incumbent = self.search(need["need"])
         if incumbent:
             return {"decision": "KEEP", "active": incumbent[0]}
-        report = {"need": need["need"], "project": self.scope.project, "discovered": self.discover(need),
+        report = {"need": need["need"], "project": self.scope.project, "discovered": self.discover(need), "hub": self.hub(need),
                   "baseline": self.score(need["baseline"], need), "candidates": []}
         best, best_score = None, report["baseline"]
         for spec in need["candidates"]:
@@ -261,6 +296,14 @@ class Capabilities:
             return {"unavailable": type(e).__name__}
         return [{"repo": i["full_name"], "stars": i["stargazers_count"], "license": (i["license"] or {}).get("spdx_id"),
                  "pushed": i["pushed_at"][:10], "archived": i["archived"]} for i in items]
+
+    def hub(self, need):
+        if not need.get("hub"):
+            return None
+        try:
+            return hub(need["hub"])
+        except (OSError, KeyError, ValueError, TypeError, AttributeError) as e:
+            return {"unavailable": type(e).__name__}
 
     def run(self, cid, src, args=(".",)):
         """Admission, then use. Anything not exactly what was tested is refused."""
@@ -338,13 +381,16 @@ def load_need(name):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("action", choices=["adopt", "restore", "run", "disable", "revoke", "report"])
-    a.add_argument("name", nargs="?", help="need for adopt, capability id otherwise")
+    a.add_argument("action", choices=["adopt", "restore", "run", "disable", "revoke", "report", "hub"])
+    a.add_argument("name", nargs="?", help="need for adopt, search word for hub, capability id otherwise")
     a.add_argument("args", nargs="*")
     a.add_argument("--project", default="jarvis")
     a.add_argument("--state", default=str(ROOT / ".state"))
     a.add_argument("--src", default=str(ROOT))
     a = a.parse_args()
+    if a.action == "hub":       # reads the catalogues and nothing else
+        print(json.dumps(hub([a.name, *a.args]), indent=1))
+        return
     caps = Capabilities(a.state, a.project)
     if a.action == "adopt":
         r = caps.adopt(load_need(a.name))

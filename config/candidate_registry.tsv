@@ -19,3 +19,5 @@ W4-17	Nick Saraev	https://nicksaraev.com/	monitor	E1	2026-12-30	public metadata	
 W4-18	ICM runtime	https://github.com/KakkoiDev/icm-runtime	compare	E1	unpinned	license verify	pin/test
 W4-19	OpenAI harness	https://openai.com/index/harness-engineering/	adapt	E1	2026-02	self-report	measure JARVIS outcomes
 W4-20	Boris Cherny	https://www.infoq.com/news/2026/01/claude-code-creator-workflow/	adapt	E1	2026-01	secondary account	no measured quota
+W4-21	CLI-Anything and CLI-Hub	https://github.com/HKUDS/CLI-Anything	discovery source; harnesses not activated	experiments/cli_anything/README.md	34f519533bc175d2fe287ab8316b0dd99bb9cc43	Apache-2.0	a harness that beats a library; pinned git install path
+W4-22	Playwright CLI	https://github.com/microsoft/playwright-cli	benchmark, not adopted	experiments/cli_anything/README.md	0.1.27	Apache-2.0	a real exploration task
