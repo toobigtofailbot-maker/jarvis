@@ -281,7 +281,7 @@ class ReceiptsNeverDecide(unittest.TestCase):
     def test_a_failing_receipt_is_recorded_and_the_work_goes_on(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = runner.Runner.__new__(runner.Runner)
-            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.jobs, r.skills, r.project, r.log = pathlib.Path(tmp), [], "jarvis", lambda *a, **k: None
             r.maker = r.checker = w.Codex(["codex"])
             (r.jobs / "j").mkdir()
             with mock.patch.object(runner.skills, "receipt", side_effect=AttributeError("odd output")):
@@ -291,7 +291,7 @@ class ReceiptsNeverDecide(unittest.TestCase):
     def test_only_the_session_that_succeeded_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = runner.Runner.__new__(runner.Runner)
-            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.jobs, r.skills, r.project, r.log = pathlib.Path(tmp), [], "jarvis", lambda *a, **k: None
             r.maker = r.checker = w.Codex(["codex"])
             for job, attempt, session in (("j", "a1", "dead"), ("j", "a2", "live"), ("jp", "a1", "live")):
                 (r.jobs / job / attempt).mkdir(parents=True)

@@ -64,7 +64,7 @@ else:
         if "slow" in task:
             (here / "slow.txt").write_text("x\n")
     else:
-        final = {"verdict": "accept", "summary": "reviewed", "lesson": "tests live in tests/", "findings": [], "probes": []}
+        final = {"verdict": "accept", "summary": "reviewed", "lesson": "tests live in tests/", "findings": [], "probes": [], "known": []}
         if "probe" in task and "PROBE RESULTS" not in prompt:
             final["probes"] = [{"name": "wrong", "code": "from double import double\nprint('probe showed', double(2))\nassert double(2) == 4"},
                                {"name": "network", "code": "import socket\ntry:\n    socket.create_connection(('1.1.1.1', 53), 2)\n"

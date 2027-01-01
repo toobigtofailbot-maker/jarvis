@@ -44,6 +44,7 @@ class Control:
     def tx(self):
         c=sqlite3.connect(self.db,timeout=20,isolation_level=None)
         try:
+            c.execute("PRAGMA secure_delete=ON")       # SQLite otherwise leaves deleted text in the file
             c.execute("BEGIN IMMEDIATE")
             yield c
             c.commit()
@@ -173,10 +174,14 @@ class Control:
     def holds(self,scope,period,job,units):
         with self.tx() as c:
             return c.execute("SELECT 1 FROM reservations WHERE project=? AND period=? AND job=? AND units=?",(scope.project,period,job,units)).fetchone() is not None
-    def learn(self,scope,task,head,lesson):
+    def old_lessons(self):
+        """Lessons from before jarvis/memory.py held them. Nothing writes this table any more."""
         with self.tx() as c:
-            c.execute("INSERT OR IGNORE INTO knowledge(project,task,head,lesson,at) VALUES(?,?,?,?,?)",(scope.project,task,head,lesson,time.time()))
-    def recall(self,scope,limit=10):
+            return c.execute("SELECT project,task,head,lesson FROM knowledge ORDER BY seq").fetchall()
+    def forget(self,gone):
+        """Erase the old copy of deleted records, found by the work they came from."""
         with self.tx() as c:
-            return [dict(zip(("task","head","lesson"),r,strict=True)) for r in c.execute(
-                "SELECT task,head,lesson FROM knowledge WHERE project=? ORDER BY seq DESC LIMIT ?",(scope.project,limit))]
+            for project,evidence in gone:
+                for e in evidence:
+                    task,_,head=e["ref"].partition("@")
+                    c.execute("DELETE FROM knowledge WHERE project=? AND task=? AND head=?",(project,task,head))

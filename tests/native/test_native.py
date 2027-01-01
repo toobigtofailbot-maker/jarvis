@@ -7,7 +7,8 @@ from jarvis.hermes_bridge import Hermes, remote_key
 
 HERE = pathlib.Path(__file__).parent
 PEOPLE = [("in-a", "alpha", "ingress"), ("mk-a", "alpha", "maker"), ("ck-a", "alpha", "checker"),
-          ("op-a", "alpha", "operator"), ("in-b", "beta", "ingress"), ("mk-b", "beta", "maker")]
+          ("op-a", "alpha", "operator"), ("in-b", "beta", "ingress"), ("mk-b", "beta", "maker"),
+          ("op-b", "beta", "operator"), ("owner", "owner", "owner")]
 H1, H2 = "1" * 40, "2" * 40
 OK = {"tests_passed": True, "tested_head": H1}
 
@@ -393,6 +394,101 @@ class Lifecycle(Base):
             self.c("in-a").call("events", self.event(i, f"p{pr}", priority=pr))
         order = [self.mk.call("claims", {"worker": f"w{i}"})["task"]["title"] for i in range(3)]
         self.assertEqual(order, ["p5", "p1", "p0"])
+
+
+class Memory(Base):
+    """What was learned outlives the process, stays in its project, and can be corrected, released and erased."""
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def accept(self, n, lesson, head=H1, **receipt):
+        t = self.c("in-a").call("events", self.event(n))["task"]
+        run = self.c("mk-a").call("claims", {"worker": "w"})["run_id"]
+        self.c("mk-a").call(f"tasks/{t}/handoff", {"worker": "w", "run_id": run, "head": head, "evidence": {"log": "x"}})
+        run = self.c("ck-a").call("reviews", {"worker": "r"})["run_id"]
+        body = {"worker": "r", "run_id": run, "head": head, "verdict": "accept", "summary": "ok", "lesson": lesson or None,
+                "receipt": {"tests_passed": True, "tested_head": head, **receipt}}
+        self.c("ck-a").call(f"tasks/{t}/verdict", body)
+        return t, body
+
+    def find(self, who, query, **k):
+        return [r["title"] for r in self.c(who).call("memory/search", {"query": query, **k})["records"]]
+
+    def fact(self, who="op-a", kind="project", title="The release branch is called harbour", **k):
+        return self.c(who).call("memory", {"kind": kind, "title": title, "source": "decision of 2027-01-01", **k})
+
+    def test_a_lesson_is_confirmed_only_by_another_objective_and_survives_a_restart(self):
+        self.accept(1, "The parser rejects tabs")
+        r = self.c("op-a").call("memory")["records"][0]
+        self.assertEqual((r["kind"], r["status"], r["tier"]), ("learning", "candidate", "open"))
+        t, body = self.accept(2, "", H2, known=[{"id": r["id"], "holds": True}, {"id": "l-" + "0" * 16, "holds": True}, {"id": None}, "junk"])
+        self.kill()
+        self.start()
+        self.assertTrue(self.c("ck-a").call(f"tasks/{t}/verdict", body)["replayed"])
+        full = self.c("mk-a").call(f"memory/{r['id']}")
+        self.assertEqual((full["status"], len(full["evidence"])), ("verified", 2))
+        self.assertEqual(self.find("mk-a", "does the parser take tabs"), ["The parser rejects tabs"])
+        self.accept(3, "", "3" * 40, known=[{"id": r["id"], "holds": False}])
+        self.assertEqual(self.find("mk-a", "does the parser take tabs"), [])
+        self.assertEqual(self.c("op-a").call("memory")["records"][0]["status"], "disputed")
+
+    def test_findings_that_did_not_block_are_kept_as_improvements(self):
+        self.accept(1, "", findings=[{"path": "a.py", "line": 3, "severity": "low", "problem": "Empty names print a blank row",
+                                      "situation": "a board without tasks", "blocking": False}, {"blocking": False}, 7])
+        rows = self.c("op-a").call("memory")["records"]
+        self.assertEqual([(r["kind"], r["tags"], r["status"]) for r in rows], [("operational", ["improvement"], "candidate")])
+
+    def test_projects_and_roles_are_kept_apart(self):
+        a = self.fact(body="Only alpha knows", tier="open")["id"]
+        private = self.fact(title="The harbour budget is small")["id"]
+        mine = self.fact("owner", "personal", "The owner prefers harbour views")["id"]
+        for who in ("op-b", "mk-b"):
+            self.assertEqual(self.c(who).call("memory")["records"], [])
+            self.assertEqual(self.find(who, "harbour release branch budget owner"), [])
+            for rid in (a, private, mine):
+                self.refused(404, self.c(who).call, f"memory/{rid}")
+        for action, extra in (("correct", {"revision": 1, "title": "x"}), ("verify", {}), ("delete", {}), ("merge", {"into": private}),
+                              ("share", {"projects": ["beta"]})):
+            self.refused(404, self.c("op-b").call, f"memory/{a}/{action}", {"reason": "r", **extra})
+            self.refused(403, self.c("mk-a").call, f"memory/{a}/{action}", {"reason": "r", **extra})
+        self.refused(404, self.c("op-a").call, f"memory/{a}/share", {"reason": "r", "projects": ["beta"]})
+        self.refused(404, self.c("op-a").call, f"memory/{mine}")
+        self.assertEqual([r["id"] for r in self.c("mk-a").call("memory")["records"]], [a])       # private stays with the operator
+        self.refused(403, self.c("in-a").call, "memory")
+        self.refused(403, self.c("mk-a").call, "memory", {"kind": "learning", "title": "x", "source": "y"})
+        for who, body in (("op-a", {"kind": "personal"}), ("op-a", {"kind": "project", "project": "beta"}), ("owner", {"kind": "project"})):
+            self.refused(403, self.c(who).call, "memory", {"title": "x", "source": "y", **body})
+        for path, body in (("tasks", None), ("events", self.event(1)), ("claims", {"worker": "w"}), ("budget", {"period": "d", "cap": 1})):
+            self.refused(403, self.c("owner").call, path, *([body] if body else []))
+
+    def test_a_shared_copy_lives_as_long_as_its_source_says_the_same(self):
+        a = self.fact(body="Ships on Fridays", tier="open")
+        s = self.c("owner").call(f"memory/{a['id']}/share", {"reason": "beta ships too", "projects": ["beta"]})
+        self.assertEqual(self.find("mk-b", "which release branch"), [a["title"]])
+        self.refused(404, self.c("op-b").call, f"memory/{s['id']}/delete", {"reason": "r"})
+        self.c("op-a").call(f"memory/{a['id']}/correct", {"revision": 1, "title": "The release branch is called quay", "reason": "renamed"})
+        self.assertEqual(self.refused(409, self.c("op-a").call, f"memory/{a['id']}/correct",
+                                      {"revision": 1, "title": "The release branch is called pier", "reason": "late"}), "stale")
+        self.assertEqual(self.find("mk-b", "which release branch"), [])
+        self.assertEqual(self.find("mk-a", "which release branch"), ["The release branch is called quay"])
+
+    def test_deleting_leaves_the_text_nowhere_in_the_state(self):
+        word = "zanzibar"
+        db = sqlite3.connect(self.state / "control.sqlite")        # a lesson from before this store existed
+        db.execute("INSERT INTO knowledge(project,task,head,lesson,at) VALUES('alpha','t_old',?,?,1)", (H1, f"Old {word} fact"))
+        db.commit(), db.close()
+        self.kill()
+        self.start()
+        old = self.c("op-a").call("memory")["records"][0]
+        self.c("op-a").call(f"memory/{old['id']}/correct", {"revision": 1, "title": f"New {word} fact", "reason": "better"})
+        self.c("owner").call(f"memory/{old['id']}/share", {"reason": "r", "projects": ["beta"]})
+        self.assertEqual(self.find("mk-b", word), [f"New {word} fact"])
+        self.c("op-a").call(f"memory/{old['id']}/delete", {"reason": "asked to"})
+        self.kill()
+        self.assertEqual([f.name for f in self.state.rglob("*") if f.is_file() and word.encode() in f.read_bytes()], [])
+        self.start()
+        self.assertEqual(self.c("op-a").call("memory")["records"], [])
 
 
 if __name__ == "__main__":

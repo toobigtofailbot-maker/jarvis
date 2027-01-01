@@ -23,7 +23,7 @@ def _text(value):
     return re.sub(r"([\\`*_{}\[\]()<>#+.!|~&-])", r"\\\1", clean(value))
 
 
-def render(tasks, knowledge) -> str:
+def render(tasks, knowledge, disputed=()) -> str:
     sections = {"Needs you": [], "In progress": [], "Accepted": [], "Lessons": []}
     for task in tasks:
         status = task["status"]
@@ -44,6 +44,8 @@ def render(tasks, knowledge) -> str:
             detail = status
         sections["Needs you" if waiting else SECTIONS[status]].append(f"- {title} ({detail})")
 
+    for record in disputed:
+        sections["Needs you"].append(f"- {_text(record['title'])} (memory {record['id']} was found wrong: correct, verify or delete it)")
     for entry in knowledge[:5]:
         lesson = _text(entry["lesson"])
         if lesson:
@@ -71,7 +73,8 @@ def main(argv=None):
         tasks = [client.call(f"tasks/{task['id']}") for task in client.call("tasks")["tasks"]
                  if task["status"] in SECTIONS]
         knowledge = client.call("knowledge")["knowledge"]
-        report = render(tasks, knowledge)
+        disputed = [r for r in client.call("memory")["records"] if r["status"] == "disputed"]
+        report = render(tasks, knowledge, disputed)
     except Exception:
         print("Could not load the project report from the gateway.", file=sys.stderr)
         return 1

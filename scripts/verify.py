@@ -6,7 +6,7 @@ import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 E2E = ("137", "2456", "089")        # three networks each; a default Docker host has about 30 in all
-NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
+NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle", "Memory")
 
 
 def suites(chosen):

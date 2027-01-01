@@ -12,13 +12,14 @@ from pathlib import Path
 
 from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
+from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line
 
 MAX_BODY = 256 * 1024
 JOBS_TO_PLAN, JOBS_PER_TASK = 3, 21    # six rounds of maker, checker and probe follow-up, and three failed attempts
 # Below the container's pids limit, so no single project network can exhaust the threads.
 MAX_CONNECTIONS, MAX_PER_SOURCE = 320, 100
 SHA = re.compile(r"[0-9a-f]{40}")
-ROLES = {"ingress", "maker", "checker", "operator"}
+ROLES = {"ingress", "maker", "checker", "operator", "owner"}
 
 
 class Problem(Exception):
@@ -37,6 +38,10 @@ class Principal:
     def scope(self):
         return Scope(self.project, self.name)
 
+    @property
+    def reader(self):
+        return Reader(self.name, self.project, self.role)
+
 
 def load_principals(path):
     """[{name, project, role, token_sha256}] - only digests are stored."""
@@ -44,6 +49,8 @@ def load_principals(path):
     for p in json.loads(Path(path).read_text(encoding="utf-8")):
         if p["role"] not in ROLES or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", p["project"]):
             raise ValueError("invalid principal")
+        if (p["role"] == "owner") != (p["project"] == OWNER):       # the owner belongs to no project, and no project may pose as the owner
+            raise ValueError("invalid owner principal")
         if not re.fullmatch(r"[0-9a-f]{64}", p["token_sha256"]) or p["token_sha256"] in out:
             raise ValueError("invalid or shared token digest")
         if p["name"] in {q.name for q in out.values()}:
@@ -77,6 +84,11 @@ def sha(body, key="head"):
     return v
 
 
+def _rows(value):
+    """Up to 50 objects of a list that a model filled in."""
+    return [x for x in value if isinstance(x, dict)][:50] if isinstance(value, list) else []
+
+
 class Gateway:
     def __init__(self, state, principals, hermes=None):
         state = Path(state)
@@ -90,7 +102,10 @@ class Gateway:
         self._guard, self._busy = threading.Lock(), set()       # event keys being settled right now
         self._transition = threading.Lock()     # keeps the ledger and Hermes in step per handoff or verdict
         self.control = Control(state / "control.sqlite")
-        self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()}))
+        self.hermes = hermes or Hermes(state / "hermes", sorted({p.project for p in principals.values()} - {OWNER}))
+        self.memory = Memory(state / "memory")
+        for project, task, head, lesson in self.control.old_lessons():      # from before JARVIS-003; repeating this adds nothing
+            self._learn(Scope(project, "gateway"), task, head, lesson)
         self.recovered = self.reconcile_orphans()
 
     # --- authentication ---
@@ -252,6 +267,8 @@ class Gateway:
                 raise Refused("this run already has a different verdict")
             done = {"accept": "completed", "changes": "changes_requested"}[verdict]
             if self.hermes.outcome(who.project, task, run) == done:
+                if verdict == "accept":     # a crash may have come between the acceptance and what was learned
+                    self._remember(who, task, head, receipt, lesson)
                 return {"status": verdict, "replayed": True}
         self._own(who, task, body)
         offered = self.control.latest_handoff(who.scope, task)
@@ -268,11 +285,94 @@ class Gateway:
         self.control.verdict(who.scope, task, run, head, verdict, receipt)
         if verdict == "accept":
             self.hermes.accept(who.project, task, run, summary, {"head": head, "receipt": receipt})
-            if lesson:
-                self.control.learn(who.scope, task, head, lesson)
+            self._remember(who, task, head, receipt, lesson)
         else:
             self.hermes.changes(who.project, task, run, summary)
         return {"status": verdict}
+
+    # --- memory ---
+    def _learn(self, scope, task, head, title, body="", kind="learning", tags=()):
+        """What workers find out comes from code they may publish, so it is open. It stays a candidate until someone else confirms it."""
+        try:
+            title, _, rest = title.strip().partition("\n")
+            if len(title) > 200:
+                cut = title.rfind(" ", 0, 190)
+                title, rest = title[:cut if cut > 0 else 190] + " …", f"{title}\n{rest}"
+            self.memory.add(Reader(scope.actor, scope.project, "checker"), kind, title, f"{rest}\n{body}"[:3900], tags=tags, tier="open",
+                            evidence={"ref": f"{task}@{head}", "objective": self._objective(scope.project, task)})
+        except Unfit as e:
+            self.control.audit(scope, "not-remembered", {"task": task, "reason": str(e)[:200]})
+
+    def _objective(self, project, task):
+        t = self.hermes.task(project, task)
+        for c in t["children"] if t else ():
+            if self.hermes.task(project, c)["objective"]:
+                return c
+        return task
+
+    def _remember(self, who, task, head, receipt, lesson):
+        """After an acceptance: the lesson, what the checker saw of known records, and the findings that did not block."""
+        if lesson:
+            self._learn(who.scope, task, head, lesson)
+        evidence = {"ref": f"{task}@{head}", "objective": self._objective(who.project, task)}
+        for k in _rows(receipt.get("known")):
+            try:
+                self.memory.judge(who.reader, str(k.get("id")), k.get("holds") is True, evidence)
+            except Missing:
+                self.control.audit(who.scope, "unknown-record", {"task": task, "id": str(k.get("id"))[:40]})
+        for f in _rows(receipt.get("findings")):
+            if f.get("blocking") is False and isinstance(f.get("problem"), str) and f["problem"].strip():
+                where = f"{f.get('path')}: {f.get('situation')}"
+                self._learn(who.scope, task, head, f["problem"], where, "operational", ["improvement"])
+
+    def _memory(self, who, method, rest, body):
+        if who.role == "ingress":
+            raise Problem(403, "forbidden", "this credential only submits work")
+        me = who.reader
+        if method == "GET":
+            if not rest:
+                return {"records": [line(r) for r in self.memory.visible(me)], "damaged": self.memory.damaged(me)}
+            if rest == ["similar"]:
+                return {"pairs": self.memory.similar(me)}
+            if len(rest) == 1:
+                return self.memory.get(me, rest[0])
+        elif rest == ["search"]:
+            kinds, limit, budget = body.get("kinds"), body.get("limit", 5), body.get("budget", 1200)
+            if kinds is not None and not (isinstance(kinds, list) and all(isinstance(k, str) for k in kinds)) \
+                    or type(limit) is not int or not 1 <= limit <= 20 or type(budget) is not int or not 1 <= budget <= 8000:
+                raise Problem(400, "invalid", "kinds is a list, limit 1 to 20 and budget 1 to 8000")
+            return {"records": self.memory.search(me, text(body, "query"), kinds=kinds, limit=limit, budget=budget)}
+        elif who.role in ("operator", "owner"):
+            done, r = ("add" if not rest else rest[-1]), None
+            if not rest:
+                kind, project = text(body, "kind", 20), body.get("project", who.project)
+                if me.owner != (kind == "personal") or not me.owner and (kind not in KINDS or project != who.project):
+                    raise Problem(403, "forbidden", "the owner keeps personal records, an operator those of its own project")
+                tags = body.get("tags", [])
+                if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+                    raise Problem(400, "invalid", "tags must be a list of texts")
+                r = self.memory.add(me, kind, text(body, "title", 300), body.get("body") and text(body, "body") or "", tags=tags,
+                                    tier=body.get("tier", "private"), evidence={"ref": text(body, "source", 300), "objective": None}, status="verified")
+            elif len(rest) == 2:
+                rid, reason = rest[0], text(body, "reason", 300)
+                if done == "correct":
+                    r = self.memory.correct(me, rid, number(body, "revision"), text(body, "title", 300), body.get("body") and text(body, "body") or "", reason)
+                elif done == "verify":
+                    r = self.memory.verify(me, rid, reason)
+                elif done == "merge":
+                    r = self.memory.merge(me, rid, text(body, "into", 40), reason)
+                elif done == "share":
+                    r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), text(body, "body", required=False))
+                elif done == "delete":
+                    gone = self.memory.delete(me, rid, reason)
+                    self.control.forget([(g["project"], g["evidence"]) for g in gone])
+                    r = {"id": rid, "status": "deleted"}
+            if r:
+                self.control.audit(who.scope, f"memory-{done}", {"id": r["id"]})        # never the text
+                return r
+        else:
+            raise Problem(403, "forbidden", "workers learn through accepted work only")
+        raise Problem(404, "not-found", "unknown route")
 
     # --- budget (worker invocations, not money) ---
     def reserve(self, who, body):
@@ -299,6 +399,10 @@ class Gateway:
                 self.control.audit(who.scope, "denied", {"path": path, "role": who.role})
                 raise Problem(403, "forbidden", f"role {who.role} may not do this")
 
+        if parts[:1] == ["memory"]:
+            return self._memory(who, method, parts[1:], body)
+        if who.role == "owner":
+            role()          # the owner's credential opens memory only; work goes through a project
         if method == "GET":
             if parts == ["tasks"]:
                 return {"tasks": self.hermes.tasks(who.project)}
@@ -306,7 +410,9 @@ class Gateway:
                 role("operator")
                 return {"unsettled": self.control.unsettled(who.scope)}
             if parts == ["knowledge"]:
-                return {"knowledge": self.control.recall(who.scope)}
+                found = [r for r in self.memory.visible(who.reader) if r["kind"] == "learning"] if who.role != "ingress" else []
+                return {"knowledge": [{"task": (r["evidence"][0]["ref"]).partition("@")[0], "head": r["evidence"][0]["ref"].partition("@")[2],
+                                       "lesson": f"{r['title']}\n{r['body']}".strip()} for r in sorted(found, key=lambda r: -r["at"])[:10]]}
             if len(parts) == 3 and parts[0] == "tasks" and parts[2] == "records":
                 role("operator")
                 return self.control.records(who.scope, parts[1])
@@ -386,6 +492,10 @@ def serve(gateway, host, port):
                 self.reply(e.status, {"error": e.code, "message": str(e)})
             except Refused as e:
                 self.reply(409, {"error": "refused", "message": str(e)})
+            except Missing:
+                self.reply(404, {"error": "not-found", "message": "no such record"})
+            except Stale as e:
+                self.reply(409, {"error": "stale", "message": str(e)})
             except ValueError as e:
                 self.reply(400, {"error": "invalid", "message": str(e)})
             except (BrokenPipeError, ConnectionResetError):

@@ -1,0 +1,167 @@
+{
+ "provider": "codex-cli 0.180.0",
+ "usage": {
+  "input_tokens": 12072,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1734,
+  "reasoning_output_tokens": 0
+ },
+ "facts": [
+  {
+   "number": 1,
+   "question": "Why can't we safely let developers use separate Git checkouts on the same machine?",
+   "task": "Review the security of the workspace setup for automated contributors. Determine whether a contributor can influence commands run under the repository owner's account."
+  },
+  {
+   "number": 3,
+   "question": "What happens to an assignment if the AI service is unavailable or the account runs out of allowance?",
+   "task": "Implement error handling for failed attempts to start an AI coding session. Determine how service availability problems should affect scheduling and the assignment's remaining attempts."
+  },
+  {
+   "number": 5,
+   "question": "Why did running more test suites at the same time cause failures?",
+   "task": "Investigate intermittent failures during concurrent integration testing. Identify the shared resource responsible and recommend an appropriate concurrency limit."
+  },
+  {
+   "number": 7,
+   "question": "Is there any benefit to checking the finished feature again after its individual pieces have been reviewed?",
+   "task": "Evaluate whether the final assessment of a completed feature can be removed to save time. Examine previous results for defects that escaped earlier assessments."
+  },
+  {
+   "number": 9,
+   "question": "What recurring issue caused so many submissions to be sent back, and could we solve it once for everyone?",
+   "task": "Analyze historical rejection logs to identify repeated problems across different assignments. Recommend a reusable improvement that would reduce future repair cycles."
+  },
+  {
+   "number": 11,
+   "question": "What should happen if the safety check before a job takes too long?",
+   "task": "Make startup recovery more resilient after an unexpected shutdown. Determine how the job processor should handle a prerequisite security check that exceeds its allotted time."
+  },
+  {
+   "number": 13,
+   "question": "Why couldn't the experiment tell us whether splitting the work was better than giving it to one developer?",
+   "task": "Design a fair experiment comparing two ways of organizing development work. Examine the previous experiment and identify requirements that could prevent a meaningful comparison."
+  },
+  {
+   "number": 15,
+   "question": "How does the system know when to stop starting jobs before the account runs out of usage?",
+   "task": "Improve scheduling so that coding sessions stay within the available subscription allowance. Determine which usage measurement should govern admission and when it should be checked."
+  },
+  {
+   "number": 17,
+   "question": "After rebooting the computer, will my assignments still be there and will processing resume automatically?",
+   "task": "Prepare recovery instructions for an operator following a machine reboot. Verify which information survives and what action is needed to restore processing."
+  },
+  {
+   "number": 19,
+   "question": "Can we safely send a command again if the system crashed before telling us whether it worked?",
+   "task": "Implement recovery for an external operation whose response was lost during a shutdown. Determine how to handle uncertainty without causing the operation to happen twice."
+  },
+  {
+   "number": 21,
+   "question": "Why does someone still have to approve merging code when all the tests are green?",
+   "task": "Assess whether successful automated checks are sufficient to permit unattended merges. Investigate whether submitted code can influence its own results and identify the safeguards needed to change the current arrangement."
+  },
+  {
+   "number": 23,
+   "question": "Why can't I sign in with an API key when the usual account isn't available?",
+   "task": "Review authentication options for a coding service outage. Determine whether an alternative billing method is permitted and what authorization would be needed to enable it."
+  },
+  {
+   "number": 25,
+   "question": "Why does the project avoid installing third-party Python packages, and how can we get one approved?",
+   "task": "Evaluate a proposed external Python dependency for a new feature. Identify the project's default dependency policy and the process for making an exception."
+  },
+  {
+   "number": 27,
+   "question": "How many guides does a coding agent see, and how do we know it actually read one?",
+   "task": "Update the way instructions are presented at the beginning of a coding assignment. Determine how much guidance should be offered and what evidence demonstrates that the agent consulted it."
+  },
+  {
+   "number": 29,
+   "question": "Does proof that an agent read a guide make its work eligible for approval?",
+   "task": "Review the acceptance logic for submissions accompanied by records of instructional material being consulted. Determine what those records establish and what reviewers must evaluate independently."
+  },
+  {
+   "number": 31,
+   "question": "Why do the WP guides work differently here than in the trading projects?",
+   "task": "Prepare the WP guidance for use in the development environment. Investigate its original implementation and determine how to provide the intended assistance while respecting repository boundaries."
+  },
+  {
+   "number": 33,
+   "question": "Can SkillOpt apply its suggested changes automatically, or does someone need to check them first?",
+   "task": "Evaluate whether to enable automatic updates from SkillOpt. Examine previous validation results and determine which safety properties must be established before granting additional permissions."
+  },
+  {
+   "number": 35,
+   "question": "Why is there a deliberately broken Python file in the repository, and should we fix the warning it causes?",
+   "task": "Investigate the remaining CodeQL parsing warning before cleaning up the repository. Establish the affected file's purpose and whether removing it would interfere with existing evaluations."
+  },
+  {
+   "number": 37,
+   "question": "How do I get an interrupted coding session going again if the job processor crashes?",
+   "task": "Write recovery instructions for an unexpected termination during an active assignment. Determine how to restore processing and what happens to the previously running child process and session."
+  },
+  {
+   "number": 39,
+   "question": "What should I do when a submitted event keeps coming back as unclear or returns HTTP 409?",
+   "task": "Diagnose a submission that cannot be matched conclusively to a single assignment. Identify the likely cause and document the authorized cleanup procedure needed to restore normal processing."
+  },
+  {
+   "number": 41,
+   "question": "How do I get an assignment moving again after it runs out of allowed jobs without making it redo finished work?",
+   "task": "Prepare an operator procedure for an objective that has exhausted its execution allowance. Account for repeated interruptions, preservation of reviewer comments, and the effect on other active work."
+  },
+  {
+   "number": 43,
+   "question": "Why is Docker saying it has run out of network addresses when I try to run the tests?",
+   "task": "Troubleshoot a local integration suite that fails while creating container networks. Determine the capacity needed for a complete run and how to free enough resources."
+  },
+  {
+   "number": 45,
+   "question": "How can I turn off a tool I no longer trust, and can I bring it back later?",
+   "task": "Prepare an incident response procedure for a potentially unsafe registered tool. Identify the available administrative commands and explain which actions can be reversed."
+  },
+  {
+   "number": 47,
+   "question": "Do we need to ask permission again before connecting a tested tool to something the project already has access to?",
+   "task": "Implement activation of a tested integration using existing project permissions. Determine the required admission checks and whether the normal activation path needs human intervention."
+  },
+  {
+   "number": 49,
+   "question": "When does an agent need to stop and ask for more permission, and can it keep doing the rest of the work?",
+   "task": "Define how an automated assignment should proceed when one operation exceeds its existing authorization. Identify the circumstances requiring escalation and how to handle unaffected portions of the assignment."
+  },
+  {
+   "number": 51,
+   "question": "What can we share with outside AI services, and when are we allowed to use their help?",
+   "task": "Prepare instructions for outsourcing suitable development work to an external AI service. Establish the permitted inputs, cost restrictions, experimental exclusions, and evidentiary value of returned answers."
+  },
+  {
+   "number": 53,
+   "question": "What stops a coding agent from changing the rules or disabling the tests that judge its own submission?",
+   "task": "Audit enforcement of restrictions on files that automated contributors can modify. Locate the relevant configuration and regression tests covering attempts to bypass project safeguards."
+  },
+  {
+   "number": 55,
+   "question": "How do we make sure automated coding sessions never run up extra charges?",
+   "task": "Audit the controls that keep automated development within prepaid usage. Trace authentication, environment preparation, and job admission safeguards to their corresponding tests."
+  },
+  {
+   "number": 57,
+   "question": "How does the system stop an agent from using an unapproved guide or one that someone has secretly edited?",
+   "task": "Verify the integrity of instructional resources supplied to automated contributors. Identify when validation occurs and locate tests covering unauthorized resources and modifications after approval."
+  }
+ ],
+ "unrelated": [
+  "How do I keep homemade bread soft for several days?",
+  "What is the best way to roast carrots so they caramelize evenly?",
+  "Can I substitute yogurt for cream in a curry?",
+  "When should I plant tomatoes in a region with late spring frosts?",
+  "How often should I water basil growing on a sunny balcony?",
+  "Which flowers attract butterflies to a small garden?",
+  "What is the easiest way to travel between Lisbon and Porto?",
+  "How should I pack for a week of hiking in rainy weather?"
+ ]
+}
