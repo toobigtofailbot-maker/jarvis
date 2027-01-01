@@ -10,16 +10,23 @@ from .client import Client, GatewayError
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SETTLED = ("done", "archived")
+OPENING = "A confirmed improvement to this repository (memory record "
 
 
 def submit_next(call):
     """(record id, task id, status) of the improvement now open, or None when there is nothing to do."""
-    rows = [r for r in call("memory")["records"] if r["kind"] == "operational" and "improvement" in r["tags"] and r["status"] == "verified"]
+    for t in call("tasks")["tasks"]:
+        body = "" if t["status"] in SETTLED else call(f"tasks/{t['id']}")["body"] or ""
+        if body.startswith(OPENING):
+            return body[len(OPENING):].partition(")")[0], t["id"], t["status"]
+    # A task's text reaches workers and perhaps a public commit, so a private record never becomes one.
+    rows = [r for r in call("memory")["records"]
+            if r["kind"] == "operational" and "improvement" in r["tags"] and (r["status"], r["tier"]) == ("verified", "open")]
     for r in sorted(rows, key=lambda r: r["id"]):
         full = call(f"memory/{r['id']}")
         got = call("events", {"source": "improve", "event": f"{r['id']}.r{r['revision']}", "payload": {
             "objective": True, "title": full["title"], "body":
-            f"A confirmed improvement to this repository (memory record {r['id']}).\n\n{full['body']}\n\n"
+            f"{OPENING}{r['id']}).\n\n{full['body']}\n\n"
             "First show the problem with a test that fails now. If it no longer exists, add that test and change nothing else. "
             "Make the smallest change that resolves it, and do not change unrelated behaviour."}})
         status = call(f"tasks/{got['task']}")["status"]

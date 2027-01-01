@@ -457,8 +457,8 @@ class Runner:
             receipt["skills"] = used(r["session_id"], name, name + "p")
             self.drop(wt)
             verdict = r["final"]
-            offered = {k["id"] for k in receipt["context"]["records"]}     # a checker judges only what it was shown
-            receipt["known"] = [k for k in verdict.get("known", []) if k["id"] in offered][:20]
+            offered = {k["id"]: k["revision"] for k in receipt["context"]["records"]}     # a checker judges only what it was shown
+            receipt["known"] = [{**k, "revision": offered[k["id"]]} for k in verdict.get("known", []) if k["id"] in offered][:20]
             receipt.update(reviewer=r["provider"], session=r["session_id"], findings=verdict["findings"][:50], usage=r["usage"])
         # A contradiction counts as a rejection: "accept" beside a blocking finding, or "changes" without one.
         accept = verdict["verdict"] == "accept" and not problems and not any(f["blocking"] for f in verdict["findings"])

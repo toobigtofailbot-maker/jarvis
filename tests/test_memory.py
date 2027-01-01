@@ -67,13 +67,17 @@ class Scope(Base):
                 self.m.get(MK_B, s["id"])
 
     def test_private_and_unproven_records_are_not_released_as_they_are(self):
-        r = self.m.add(OWNER, "personal", "Prefers short reports, lives in Examplestadt", evidence=seen())
+        r = self.m.add(OWNER, "personal", "Prefers short reports, lives in Examplestadt", tags=["diagnosis"], evidence=seen())
         with self.assertRaisesRegex(Refused, "verified"):
             self.m.share(OWNER, r["id"], ["alpha"], "x")
         self.m.verify(OWNER, r["id"], "said so")
         with self.assertRaisesRegex(Refused, "wording"):
             self.m.share(OWNER, r["id"], ["alpha"], "x")
         self.m.share(OWNER, r["id"], ["alpha"], "x", title="Reports should be short")
+        got = self.m.search(MK, "reports")[0]
+        self.assertEqual((got["tags"], [k for k in ("source", "grants", "evidence", "reason") if k in got]), ([], []))
+        self.assertEqual(self.m.get(MK, got["id"]), got)
+        self.assertEqual(self.m.share(OWNER, r["id"], ["alpha"], "y", title="Reports should be short")["id"], got["id"])
         self.assertEqual(self.texts(MK, "how long should reports be, short or long"), ["Reports should be short"])
 
     def test_identifiers_cannot_leave_the_shelf(self):
@@ -107,7 +111,7 @@ class Life(Base):
         self.m.share(OWNER, r["id"], ["beta"], "x")
         self.assertEqual(len(self.m.delete(OP, r["id"], "asked to")), 3)
         self.assertNotIn("zanzibar", self.everything().casefold())
-        for text in ("Zanzibar is the code word", "The code word is Zanzibar today"):
+        for text in ("Zanzibar is the code word", "The code word is Zanzibar today", "Zanzibar was the code word"):
             with self.assertRaisesRegex(Refused, "deleted before"):
                 self.learn(text)
         self.assertEqual(self.m.delete(OP, r["id"], "again"), [])
@@ -121,9 +125,34 @@ class Life(Base):
 
     def test_a_repaired_fault_is_resolved_and_can_come_back(self):
         r = self.learn("Empty names print a blank row", tags=["improvement"])
-        self.assertEqual(self.m.judge(MK, r["id"], False, seen("t2"))["status"], "resolved")
+        self.assertEqual(self.m.judge(MK, r["id"], 1, False, seen("t2"))["status"], "resolved")
         self.assertEqual(self.texts(OP, "blank row"), [])
         self.assertEqual(self.learn("Empty names print a blank row", tags=["improvement"], evidence=seen("t3"))["status"], "candidate")
+        self.assertEqual(self.m.get(OP, r["id"])["revision"], 2)        # so that it is submitted again
+        self.m.judge(MK, r["id"], 2, False, seen("t4"))
+        self.assertEqual([x["id"] for x in self.m.resolved(OP)], [r["id"]])
+        self.assertEqual((self.m.resolved(MK), self.m.resolved(OP_B)), ([], []))
+        self.assertEqual(self.m.verify(OP, r["id"], "still there")["status"], "verified")
+
+    def test_a_judgement_counts_only_for_the_live_words_that_were_shown(self):
+        gone, folded, kept, moved = (self.learn(f"Port {w} is open") for w in ("one", "two", "three", "four"))
+        self.m.delete(OP, gone["id"], "x")
+        self.m.merge(OP, folded["id"], kept["id"], "same")
+        self.m.correct(OP, moved["id"], 1, "Port four is shut", "", "read it")
+        for r, right, want in ((gone, True, "deleted"), (folded, True, "merged"), (moved, False, "verified")):
+            self.m.judge(MK, r["id"], 1, right, seen("t_7"))
+            self.assertEqual(self.m.get(OP, r["id"])["status"], want)
+
+    def test_a_sign_makes_another_fact(self):
+        self.assertNotEqual(self.learn("valid when x >= 0")["id"], self.learn("valid when x <= 0")["id"])
+        self.assertNotEqual(self.learn("stop if x != 0")["id"], self.learn("stop if x = 0")["id"])
+
+    def test_saying_it_again_openly_is_how_a_person_opens_a_private_record(self):
+        r = self.learn("The harbour is deep", tier="private")
+        self.learn("The harbour is deep", who=MK)
+        self.assertEqual(self.texts(MK, "harbour"), [])
+        self.learn("The harbour is deep")
+        self.assertEqual(self.texts(MK, "harbour"), [r["title"]])
 
     def test_an_interrupted_erasure_is_finished_at_the_next_start(self):
         r = self.learn("Quokka one")
@@ -138,12 +167,12 @@ class Life(Base):
     def test_only_another_objective_confirms_and_a_doubt_withdraws(self):
         ck = Reader("ck-a", "alpha", "checker")
         r = self.learn("Tasks are sorted by their original id")
-        self.assertEqual(self.m.judge(ck, r["id"], True, seen("t_1", "t_9@a"))["status"], "candidate")
-        self.assertEqual(self.m.judge(ck, r["id"], True, seen("t_2"))["status"], "verified")
-        self.assertEqual(self.m.judge(ck, r["id"], False, seen("t_3"))["status"], "disputed")
+        self.assertEqual(self.m.judge(ck, r["id"], 1, True, seen("t_1", "t_9@a"))["status"], "candidate")
+        self.assertEqual(self.m.judge(ck, r["id"], 1, True, seen("t_2"))["status"], "verified")
+        self.assertEqual(self.m.judge(ck, r["id"], 1, False, seen("t_3"))["status"], "disputed")
         self.assertEqual((self.texts(MK, "sorted tasks"), self.texts(OP, "sorted tasks")), ([], [r["title"]]))
         with self.assertRaises(Missing):
-            self.m.judge(Reader("ck-b", "beta", "checker"), r["id"], False, seen("t_4"))
+            self.m.judge(Reader("ck-b", "beta", "checker"), r["id"], 1, False, seen("t_4"))
 
     def test_a_contradiction_is_proposed_not_merged(self):
         a, b = self.learn("Lessons are returned in ascending order of id"), self.learn("Lessons are returned in descending order of id")
@@ -156,6 +185,11 @@ class Content(Base):
         for bad in ("ghp_" + "a" * 30, "-----BEGIN RSA " + "PRIVATE KEY-----", "pass" + "word: hunter2hunter2", "sk-" + "b" * 24):
             with self.assertRaisesRegex(Refused, "credential"):
                 self.learn(f"Use {bad} here")
+        for field in ({"tags": ["ghp_" + "a" * 30]}, {"evidence": seen(ref="pass" + "word: hunter2hunter2")}):
+            with self.assertRaisesRegex(Refused, "credential"):
+                self.learn("Harmless", **field)
+        odd = self.learn("Odd source", evidence=seen(ref="a\u2028b"))
+        self.assertEqual(self.m.get(OP, odd["id"]), odd)
         r = self.learn("A\x1b[31m title\u202e", body="one\r\n---\nid: \"l-0\"\n\x1b]0;x\x07two")
         self.assertEqual((r["title"], r["body"]), ("A title", "one\n---\nid: \"l-0\"\ntwo"))
         self.assertEqual(self.m.get(OP, r["id"]), r)        # a body cannot break out into the header

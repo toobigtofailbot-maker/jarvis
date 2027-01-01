@@ -33,6 +33,8 @@ class Control:
                 receipt TEXT, checker TEXT, at REAL, PRIMARY KEY(project,task,run));
             CREATE TABLE IF NOT EXISTS knowledge(seq INTEGER PRIMARY KEY, project TEXT, task TEXT, head TEXT,
                 lesson TEXT, at REAL, UNIQUE(project,task,head));
+            CREATE TABLE IF NOT EXISTS unlearned(project TEXT, task TEXT, run INTEGER, head TEXT, checker TEXT, body TEXT,
+                PRIMARY KEY(project,task,run));
             CREATE TABLE IF NOT EXISTS manifests(project TEXT, id TEXT, revision TEXT, body TEXT,
                 PRIMARY KEY(project,id,revision));
             CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, project TEXT, actor TEXT, action TEXT,
@@ -151,10 +153,19 @@ class Control:
         with self.tx() as c:
             r=c.execute("SELECT run,head,evidence,maker FROM handoffs WHERE project=? AND task=? ORDER BY run DESC LIMIT 1",(scope.project,task)).fetchone()
             return r and {"run":r[0],"head":r[1],"evidence":json.loads(r[2]),"maker":r[3]}
-    def verdict(self,scope,task,run,head,verdict,receipt):
+    def verdict(self,scope,task,run,head,verdict,receipt,learned=None):
+        """`learned` is kept until memory has it, so that a crash in between loses nothing."""
         with self.tx() as c:
+            if learned:
+                c.execute("INSERT OR REPLACE INTO unlearned VALUES(?,?,?,?,?,?)",(scope.project,task,run,head,scope.actor,json.dumps(learned)))
             c.execute("INSERT OR IGNORE INTO verdicts VALUES(?,?,?,?,?,?,?,?)",
                       (scope.project,task,run,head,verdict,json.dumps(receipt,sort_keys=True),scope.actor,time.time()))
+    def unlearned(self):
+        with self.tx() as c:
+            return [(*r[:5],json.loads(r[5])) for r in c.execute("SELECT project,task,run,head,checker,body FROM unlearned ORDER BY rowid").fetchall()]
+    def learned(self,project,task,run):
+        with self.tx() as c:
+            c.execute("DELETE FROM unlearned WHERE project=? AND task=? AND run=?",(project,task,run))
     def verdict_for(self,scope,task,run):
         with self.tx() as c:
             r=c.execute("SELECT head,verdict,checker FROM verdicts WHERE project=? AND task=? AND run=?",(scope.project,task,run)).fetchone()

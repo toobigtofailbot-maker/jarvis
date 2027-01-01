@@ -23,7 +23,7 @@ def _text(value):
     return re.sub(r"([\\`*_{}\[\]()<>#+.!|~&-])", r"\\\1", clean(value))
 
 
-def render(tasks, knowledge, disputed=()) -> str:
+def render(tasks, knowledge, disputed=(), resolved=()) -> str:
     sections = {"Needs you": [], "In progress": [], "Accepted": [], "Lessons": []}
     for task in tasks:
         status = task["status"]
@@ -46,6 +46,8 @@ def render(tasks, knowledge, disputed=()) -> str:
 
     for record in disputed:
         sections["Needs you"].append(f"- {_text(record['title'])} (memory {record['id']} was found wrong: correct, verify or delete it)")
+    for record in resolved:
+        sections["Accepted"].append(f"- {_text(record['title'])} (memory {record['id']}: a checker no longer finds this fault; verify it to reopen)")
     for entry in knowledge[:5]:
         lesson = _text(entry["lesson"])
         if lesson:
@@ -73,8 +75,8 @@ def main(argv=None):
         tasks = [client.call(f"tasks/{task['id']}") for task in client.call("tasks")["tasks"]
                  if task["status"] in SECTIONS]
         knowledge = client.call("knowledge")["knowledge"]
-        disputed = [r for r in client.call("memory")["records"] if r["status"] == "disputed"]
-        report = render(tasks, knowledge, disputed)
+        memory = client.call("memory")
+        report = render(tasks, knowledge, [r for r in memory["records"] if r["status"] == "disputed"], memory.get("resolved", ()))
     except Exception:
         print("Could not load the project report from the gateway.", file=sys.stderr)
         return 1

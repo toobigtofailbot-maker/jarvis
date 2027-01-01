@@ -237,11 +237,19 @@ class Objective(unittest.TestCase):
 
     def test_3_a_confirmed_improvement_becomes_one_objective(self):
         call = self.api["operator"].call
-        r = call("memory", {"kind": "operational", "title": "slow arithmetic needs a note", "source": "a test", "tags": ["improvement"]})
+        record = {"kind": "operational", "title": "slow arithmetic needs a note", "source": "a test", "tags": ["improvement"]}
+        r = call("memory", record)
+        self.assertIsNone(improve.submit_next(call))            # private: its text must not reach a worker
+        call("memory", {**record, "tier": "open"})
         (self.marks / "slow").touch()
         now = improve.submit_next(call)
         self.assertEqual((now[0], now[2]), (r["id"], "triage"))
-        self.assertEqual(improve.submit_next(call), now)        # asking again submits nothing new
+        for n in range(3):      # some of these sort before the first
+            call("memory", {**record, "title": f"another gap, number {n}", "tier": "open"})
+        self.assertEqual(improve.submit_next(call), now)        # asking again submits nothing new, and one is open at a time
+        for other in call("memory")["records"]:
+            if other["title"].startswith("another gap"):
+                call(f"memory/{other['id']}/delete", {"reason": "only for this test"})
         self.assertEqual(self.r.run(), "idle")
         self.assertEqual(self.task(now[1])["status"], "done")
         self.assertIsNone(improve.submit_next(call))

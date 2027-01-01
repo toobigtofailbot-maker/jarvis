@@ -8,7 +8,7 @@ The files are the truth and carry their own provenance. Nothing is indexed ahead
 collects what the asking credential may see and only then ranks it, so an index can never hold another project's text.
 Task state does not belong here; Hermes owns it.
 """
-import hashlib, json, os, re, sqlite3, threading, time
+import hashlib, json, os, re, secrets, sqlite3, threading, time
 from pathlib import Path
 
 from .clean import clean
@@ -39,6 +39,12 @@ class Stale(RuntimeError):
     """The record changed since the caller read it."""
 
 
+def safe(*texts):
+    """Credentials are never stored, in no field."""
+    if any(SECRET.search(t) for t in texts):
+        raise Refused("this looks like a credential; memory never stores those")
+
+
 def words(text):
     return re.findall(r"[^\W_]+", text.casefold())
 
@@ -64,11 +70,18 @@ def dump(r):
 
 def parse(text):
     _, head, rest = text.split("---\n", 2)
-    r = {k: json.loads(v) for k, v in (line.split(": ", 1) for line in head.splitlines())}
+    r = {k: json.loads(v) for k, v in (line.split(": ", 1) for line in head.strip().split("\n"))}
     r["body"] = rest.partition("\n")[2].strip("\n")
     if any(type(r.get(k)) is not t for k, t in FIELDS.items()) or r["status"] not in STATES:
         raise ValueError("not a record")
     return r
+
+
+def _id(kind, project, title, body):
+    """Spacing, case and punctuation do not make a new fact; a sign does: x >= 0 is not x <= 0."""
+    said = " ".join(re.findall(r"[^\W_]+|!=|[^\w\s.,;:!?'\"`()\[\]…–—]+", f"{title} {body}".casefold()))
+    return {"project": "p", "operational": "o", "learning": "l", "personal": "m"}[kind] + "-" + hashlib.sha256(
+        f"{project}\0{kind}\0{said}".encode()).hexdigest()[:16]
 
 
 def digest(r):
@@ -115,6 +128,7 @@ class Memory:
         return self._shelf(r["kind"], r["project"]) / f"{r['id']}.md"
 
     def _write(self, path, r):
+        safe(r["title"], r["body"], r["reason"], *r["tags"], *(str(e["ref"]) for e in r["evidence"]))
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
@@ -168,7 +182,11 @@ class Memory:
             r = self._find(who, rid)
             if not who.edits(r) and (r["status"] not in LIVE or not self._fresh(r)):
                 raise Missing(rid)
-            return r
+            return self._shown(who, r)
+
+    def _shown(self, who, r):
+        """Who receives a shared copy learns nothing about the record behind it."""
+        return r if r["kind"] != "shared" or who.owner else {k: v for k, v in r.items() if k not in ("source", "grants", "evidence", "reason")}
 
     # --- writing ---
     def add(self, who, kind, title, body="", *, tags=(), tier="private", evidence, project=None, status="candidate"):
@@ -180,9 +198,8 @@ class Memory:
             raise Refused("kind, tier and the evidence it rests on are required")
         if kind == "personal" and tier != "private":
             raise Refused("a personal record is always private; release a copy with share")
-        said = " ".join(words(f"{title} {body}"))
-        rid = {"project": "p", "operational": "o", "learning": "l", "personal": "m"}[kind] + "-" + hashlib.sha256(
-            f"{project}\0{kind}\0{said}".encode()).hexdigest()[:16]
+        evidence = {**evidence, "ref": clean(evidence["ref"], 300)}
+        rid = _id(kind, project, title, body)
         r = {"id": rid, "kind": kind, "project": project, "title": title, "tags": tags, "tier": tier, "status": status, "revision": 1,
              "by": who.name, "at": int(time.time()), "reason": "first recorded", "evidence": [evidence], "body": body}
         with self.lock:
@@ -194,7 +211,9 @@ class Memory:
                 if not old or old["status"] == "deleted":
                     raise Refused("this was merged into a record that is gone")
             if old and old["status"] == "resolved":
-                return self._mark({**old, "evidence": [evidence]}, status, who.name, "found again")
+                return self._mark({**old, "evidence": [evidence], "revision": old["revision"] + 1}, status, who.name, "found again")
+            if old and who.role == "operator" and (tier, old["tier"]) == ("open", "private") and digest(old) == digest(r):
+                return self._mark({**old, "tier": tier}, old["status"], who.name, "opened to workers")
             if old:
                 return old
             self._write(self._path(r), r)
@@ -204,15 +223,15 @@ class Memory:
         title, body = clean(title), "\n".join(clean(x) for x in body.splitlines()).strip()
         if not title or len(title) > 200 or len(body) > MAX_BODY:
             raise Refused(f"a record needs a title of up to 200 characters and a body of up to {MAX_BODY}")
-        if SECRET.search(f"{title}\n{body}"):
-            raise Refused("this looks like a credential; memory never stores those")
+        safe(f"{title}\n{body}")
         return title, body
 
-    def judge(self, who, rid, right, evidence):
-        """A checker says, with an accepted commit in front of it, whether a record holds. It settles nothing it learned itself."""
+    def judge(self, who, rid, revision, right, evidence):
+        """A checker says, with an accepted commit in front of it, whether a record holds. It settles nothing it learned itself,
+        and nothing that changed since it was shown."""
         with self.lock:
             r = self._find(who, rid)
-            if r["kind"] not in KINDS or evidence["ref"] in {e["ref"] for e in r["evidence"]}:
+            if r["kind"] not in KINDS or r["status"] not in LIVE or r["revision"] != revision or evidence["ref"] in {e["ref"] for e in r["evidence"]}:
                 return r
             if not right:
                 # A fault that is no longer there was repaired; any other record that fails was wrong, and a person decides.
@@ -265,18 +284,29 @@ class Memory:
     def verify(self, who, rid, reason):
         with self.lock:
             r = self._find(who, rid, edit=True)
+            if r["status"] == "resolved":       # it was not repaired after all
+                return self._mark({**r, "revision": r["revision"] + 1}, "verified", who.name, reason)
             if r["status"] not in LIVE:
                 raise Refused(f"this record is {r['status']}")
             return r if r["status"] == "verified" else self._mark(r, "verified", who.name, reason)
 
+    def doomed(self, who, rid):
+        """What deleting this record will erase."""
+        with self.lock:
+            r = self._find(who, rid, edit=True)
+            return [x for x in (r, *self._derived(r)) if x["status"] != "deleted"]
+
+    def resolved(self, who):
+        """Improvements that a checker no longer found, for the person who may disagree."""
+        with self.lock:
+            return [r for r in self._all([self._shelf(k, who.project) for k in KINDS]) if r["status"] == "resolved" and who.edits(r)]
+
     def delete(self, who, rid, reason):
         """Erase the text everywhere in this store, and remember only that it must not come back."""
         with self.lock:
-            r = self._find(who, rid, edit=True)
-            gone = [] if r["status"] == "deleted" else [r]
+            gone, r = self.doomed(who, rid), self._find(who, rid, edit=True)
             self._erase(r, who.name, clean(reason, 300))
             for other in self._derived(r):
-                gone.append(other)
                 self._erase(other, who.name, "its source was deleted")
             return gone
 
@@ -290,12 +320,21 @@ class Memory:
     def _erase(self, r, by, reason):
         if r["status"] != "deleted":
             keep = {k: r[k] for k in ("id", "kind", "project", "tier", "grants", "source") if k in r}
-            self._write(self._path(r), {**keep, "title": "deleted", "tags": [], "status": "deleted", "revision": r["revision"] + 1,
-                                        "by": by, "at": int(time.time()), "reason": reason, "evidence": [], "body": ""})
+            mark = {**keep, "title": "deleted", "tags": [], "status": "deleted", "revision": r["revision"] + 1,
+                    "by": by, "at": int(time.time()), "reason": reason, "evidence": [], "body": ""}
+            if r["kind"] != "shared":       # no wording it ever had may come back; written first, so a crash cannot lose them
+                for old in (r, *filter(None, map(self._read, self._history(r)))):
+                    twin = {**mark, "id": _id(r["kind"], r["project"], old["title"], old["body"])}
+                    if not self._path(twin).exists():
+                        self._write(self._path(twin), twin)
+            self._write(self._path(r), mark)
         self._drop_history(r)
 
+    def _history(self, r):
+        return sorted((self._path(r).parent / "_history").glob(f"{r['id']}.r*.md"))
+
     def _drop_history(self, r):
-        for f in (self._path(r).parent / "_history").glob(f"{r['id']}.r*.md"):
+        for f in self._history(r):
             f.unlink()
 
     def share(self, who, rid, projects, reason, title=None, body=None):
@@ -310,11 +349,12 @@ class Memory:
                 raise Refused("name the projects that may read it")
             if title is None and r["tier"] != "open":
                 raise Refused("a private record needs its own wording for others")
+            tags = r["tags"] if title is None else []       # other words were chosen so that these stay here
             title, body = self._text(title, body or "") if title is not None else (r["title"], r["body"])
             path = self._path(r).relative_to(self.root).as_posix()
-            sid = "s-" + hashlib.sha256(path.encode()).hexdigest()[:16]
-            old = self._read(self.root / "shared" / f"{sid}.md")
-            s = {"id": sid, "kind": "shared", "project": OWNER, "title": title, "tags": r["tags"], "tier": "open", "status": "verified",
+            old = next((o for o in self._all([self.root / "shared"]) if o["source"]["path"] == path), None)
+            sid = old["id"] if old else "s-" + secrets.token_hex(8)      # not derived from the text, which would confirm a guess
+            s = {"id": sid, "kind": "shared", "project": OWNER, "title": title, "tags": tags, "tier": "open", "status": "verified",
                  "revision": old["revision"] + 1 if old else 1, "by": who.name, "at": int(time.time()), "reason": clean(reason, 300),
                  "evidence": [{"ref": rid}], "grants": sorted(set(projects)), "source": {"path": path, "digest": digest(r)}, "body": body}
             self._write(self._path(s), s)
@@ -324,7 +364,7 @@ class Memory:
     def search(self, who, query, *, kinds=None, limit=5, budget=1200):
         """The few records that bear on a question, best first, within a token budget. Nothing relevant gives nothing."""
         rows = [r for r in self.visible(who) if not kinds or r["kind"] in kinds]
-        return fit(rank(rows, query), limit, budget)
+        return [self._shown(who, r) for r in fit(rank(rows, query), limit, budget)]
 
 
 def rank(rows, query):

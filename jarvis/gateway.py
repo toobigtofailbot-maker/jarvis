@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
-from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line
+from .memory import KINDS, OWNER, Memory, Missing, Reader, Refused as Unfit, Stale, line, safe
 
 MAX_BODY = 256 * 1024
 JOBS_TO_PLAN, JOBS_PER_TASK = 3, 21    # six rounds of maker, checker and probe follow-up, and three failed attempts
@@ -106,6 +106,7 @@ class Gateway:
         self.memory = Memory(state / "memory")
         for project, task, head, lesson in self.control.old_lessons():      # from before JARVIS-003; repeating this adds nothing
             self._learn(Scope(project, "gateway"), task, head, lesson)
+        self._catch_up()
         self.recovered = self.reconcile_orphans()
 
     # --- authentication ---
@@ -267,8 +268,7 @@ class Gateway:
                 raise Refused("this run already has a different verdict")
             done = {"accept": "completed", "changes": "changes_requested"}[verdict]
             if self.hermes.outcome(who.project, task, run) == done:
-                if verdict == "accept":     # a crash may have come between the acceptance and what was learned
-                    self._remember(who, task, head, receipt, lesson)
+                self._catch_up()
                 return {"status": verdict, "replayed": True}
         self._own(who, task, body)
         offered = self.control.latest_handoff(who.scope, task)
@@ -282,10 +282,11 @@ class Gateway:
             parents = self.hermes.task(who.project, task)["parents"]
             if any(self.hermes.task(who.project, p)["status"] != "done" for p in parents):
                 raise Problem(409, "incomplete", "a step this task depends on was archived, not accepted")
-        self.control.verdict(who.scope, task, run, head, verdict, receipt)
+        self.control.verdict(who.scope, task, run, head, verdict, receipt, verdict == "accept" and {
+            "lesson": lesson, "known": receipt.get("known"), "findings": receipt.get("findings")})
         if verdict == "accept":
             self.hermes.accept(who.project, task, run, summary, {"head": head, "receipt": receipt})
-            self._remember(who, task, head, receipt, lesson)
+            self._catch_up()
         else:
             self.hermes.changes(who.project, task, run, summary)
         return {"status": verdict}
@@ -310,22 +311,31 @@ class Gateway:
                 return c
         return task
 
-    def _remember(self, who, task, head, receipt, lesson):
+    def _catch_up(self):
+        """Keep what accepted work taught. Also runs at start and after a repeated verdict, because a crash may have come before it."""
+        for project, task, run, head, checker, got in self.control.unlearned():
+            end = self.hermes.outcome(project, task, run)
+            if end == "completed":
+                self._remember(Scope(project, checker), task, head, got)
+            if end:
+                self.control.learned(project, task, run)
+
+    def _remember(self, scope, task, head, got):
         """After an acceptance: the lesson, what the checker saw of known records, and the findings that did not block."""
-        if lesson:
-            self._learn(who.scope, task, head, lesson)
-        evidence = {"ref": f"{task}@{head}", "objective": self._objective(who.project, task)}
-        for k in _rows(receipt.get("known")):
-            if type(k.get("holds")) is not bool:
+        if got["lesson"]:
+            self._learn(scope, task, head, got["lesson"])
+        evidence = {"ref": f"{task}@{head}", "objective": self._objective(scope.project, task)}
+        for k in _rows(got["known"]):
+            if type(k.get("holds")) is not bool or type(k.get("revision")) is not int:
                 continue
             try:
-                self.memory.judge(who.reader, str(k.get("id")), k["holds"], evidence)
+                self.memory.judge(Reader(scope.actor, scope.project, "checker"), str(k.get("id")), k["revision"], k["holds"], evidence)
             except Missing:
-                self.control.audit(who.scope, "unknown-record", {"task": task, "id": str(k.get("id"))[:40]})
-        for f in _rows(receipt.get("findings")):
+                self.control.audit(scope, "unknown-record", {"task": task, "id": str(k.get("id"))[:40]})
+        for f in _rows(got["findings"]):
             if f.get("blocking") is False and isinstance(f.get("problem"), str) and f["problem"].strip():
                 where = f"{f.get('path')}: {f.get('situation')}"
-                self._learn(who.scope, task, head, f["problem"], where, "operational", ["improvement"])
+                self._learn(scope, task, head, f["problem"], where, "operational", ["improvement"])
 
     def _memory(self, who, method, rest, body):
         if who.role == "ingress":
@@ -333,7 +343,8 @@ class Gateway:
         me = who.reader
         if method == "GET":
             if not rest:
-                return {"records": [line(r) for r in self.memory.visible(me)], "damaged": self.memory.damaged(me)}
+                return {"records": [line(r) for r in self.memory.visible(me)], "damaged": self.memory.damaged(me),
+                        "resolved": [line(r) for r in self.memory.resolved(me)]}
             if rest == ["similar"]:
                 return {"pairs": self.memory.similar(me)}
             if len(rest) == 1:
@@ -357,6 +368,7 @@ class Gateway:
                                     tier=body.get("tier", "private"), evidence={"ref": text(body, "source", 300), "objective": None}, status="verified")
             elif len(rest) == 2:
                 rid, reason = rest[0], text(body, "reason", 300)
+                safe(reason)
                 if done == "correct":
                     r = self.memory.correct(me, rid, number(body, "revision"), text(body, "title", 300), body.get("body") and text(body, "body") or "", reason)
                 elif done == "verify":
@@ -369,8 +381,9 @@ class Gateway:
                         raise Problem(400, "invalid", f"no such project: {', '.join(sorted(unknown))[:200]}")
                     r = self.memory.share(me, rid, body.get("projects"), reason, text(body, "title", 300, False), text(body, "body", required=False))
                 elif done == "delete":
-                    gone = self.memory.delete(me, rid, reason)
-                    self.control.forget([(g["project"], g["evidence"]) for g in gone])
+                    # The ledger first: after a crash the record is still there, so the same request finishes the work.
+                    self.control.forget([(g["project"], g["evidence"]) for g in self.memory.doomed(me, rid)])
+                    self.memory.delete(me, rid, reason)
                     r = {"id": rid, "status": "deleted"}
             if r:
                 self.control.audit(who.scope, f"memory-{done}", {"id": r["id"]})        # never the text

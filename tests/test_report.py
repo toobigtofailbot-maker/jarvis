@@ -112,7 +112,8 @@ class CLI(unittest.TestCase):
             {"status": "ready", "title": "Start " + self.token},
             {"status": "done", "title": "Finish", "accepted_head": "123456789"},
             {"knowledge": [{"lesson": self.token}]},
-            {"records": [{"id": "l-1", "title": "Wrong now", "status": "disputed"}, {"id": "l-2", "title": "Fine", "status": "verified"}]},
+            {"records": [{"id": "l-1", "title": "Wrong now", "status": "disputed"}, {"id": "l-2", "title": "Fine", "status": "verified"}],
+             "resolved": [{"id": "o-3", "title": "Repaired"}]},
         ]
         url = "http://localhost:9000"
         self.assertEqual(report.main(["--url", url, "--token-file", str(self.path)]), 0)
@@ -128,6 +129,7 @@ class CLI(unittest.TestCase):
 
 ## Accepted
 - Finish (1234567)
+- Repaired (memory o-3: a checker no longer finds this fault; verify it to reopen)
 
 ## Lessons
 - [redacted]

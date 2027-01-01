@@ -422,8 +422,8 @@ class Memory(Base):
         self.accept(1, "The parser rejects tabs")
         r = self.c("op-a").call("memory")["records"][0]
         self.assertEqual((r["kind"], r["status"], r["tier"]), ("learning", "candidate", "open"))
-        t, body = self.accept(2, "", H2, known=[{"id": r["id"], "holds": True}, {"id": "l-" + "0" * 16, "holds": True}, {"id": None}, "junk"])
-        self.accept(4, "", "4" * 40, known=[{"id": r["id"], "holds": "no"}])        # not a judgement
+        t, body = self.accept(2, "", H2, known=[{"id": r["id"], "revision": 1, "holds": True}, {"id": "l-" + "0" * 16, "revision": 1, "holds": True}, {"id": None}, "junk"])
+        self.accept(4, "", "4" * 40, known=[{"id": r["id"], "revision": 1, "holds": "no"}, {"id": r["id"], "holds": False}])      # not judgements
         self.kill()
         self.start()
         self.assertTrue(self.c("ck-a").call(f"tasks/{t}/verdict", body)["replayed"])
@@ -432,9 +432,19 @@ class Memory(Base):
         self.refused(400, self.c("owner").call, f"memory/{r['id']}/share", {"reason": "r", "projects": ["betta"]})
         self.refused(400, self.c("owner").call, f"memory/{r['id']}/share", {"reason": "r", "projects": ["owner"]})
         self.assertEqual(self.find("mk-a", "does the parser take tabs"), ["The parser rejects tabs"])
-        self.accept(3, "", "3" * 40, known=[{"id": r["id"], "holds": False}])
+        self.accept(3, "", "3" * 40, known=[{"id": r["id"], "revision": 1, "holds": False}])
         self.assertEqual(self.find("mk-a", "does the parser take tabs"), [])
         self.assertEqual(self.c("op-a").call("memory")["records"][0]["status"], "disputed")
+
+    def test_a_crash_between_acceptance_and_learning_loses_nothing(self):
+        t, body = self.accept(1, "")
+        self.kill()
+        db = sqlite3.connect(self.state / "control.sqlite")
+        db.execute("INSERT INTO unlearned VALUES('alpha',?,?,?,'ck-a',?)", (t, body["run_id"], H1, json.dumps({"lesson": "Tides matter", "known": None, "findings": None})))
+        db.execute("INSERT INTO unlearned VALUES('alpha',?,999,?,'ck-a',?)", (t, H1, json.dumps({"lesson": "Never accepted", "known": None, "findings": None})))
+        db.commit(), db.close()
+        self.start()        # nobody repeats the verdict
+        self.assertEqual([r["title"] for r in self.c("op-a").call("memory")["records"]], ["Tides matter"])
 
     def test_findings_that_did_not_block_are_kept_as_improvements(self):
         self.accept(1, "", findings=[{"path": "a.py", "line": 3, "severity": "low", "problem": "Empty names print a blank row",
