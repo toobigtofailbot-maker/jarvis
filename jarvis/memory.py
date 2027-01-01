@@ -20,8 +20,9 @@ STATES = (*LIVE, "resolved", "merged", "deleted")     # resolved: an improvement
 SAME, MAX_BODY = 0.6, 4000         # the repeated lesson of JARVIS-002 scores 0.7, the next pair 0.3
 FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "tier": str, "status": str, "revision": int,
           "by": str, "at": int, "reason": str, "evidence": list}
-SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|freellmapi-|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
-                    r"|(?i:password|passwd|secret|api[_ -]?key|token|encryption[_ -]?key)\s*[:=]\s*['\"]?[^\s'\"]{8,}"
+SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|freellmapi-|[sr]k_live_|[sr]k_test_|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
+                    r"|(?i:password|passwd|secret|api[_ -]?key|token|encryption[_ -]?key)(?:\\?['\"])?\s*[:=]\s*(?:\\?['\"])?[^\s'\"]{8,}"
+                    r"|://[^\s/:@'\"]*:[^\s/@'\"]{3,}@"        # a password inside a URL
                     r"|(?i:\bauthorization\s*:\s*bearer\s+\S+)")
 STOP = frozenset("a an and any are as at be been before but by can did do does for from had has have how i if in into is it its may more must no "
                  "not of on only or our should so than that the their them then there these they this to up us use used was we were what when "

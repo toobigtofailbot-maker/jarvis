@@ -32,7 +32,9 @@ def compose(state, *args, stack="jarvis", port=8787, **kw):
 BACKUP = """
 import io, pathlib, sqlite3, sys, tarfile, tempfile
 state = pathlib.Path('/state')
-files = [state / 'control.sqlite', *sorted((state / 'hermes').rglob('*.db')), *sorted((state / 'hermes').rglob('board.json')), *sorted((state / 'memory').rglob('*.md'))]
+files = [state / 'control.sqlite', *sorted((state / 'hermes').rglob('*.db')), *sorted((state / 'hermes').rglob('board.json')), 
+         # Everything memory holds, the markers of deleted words and a half-done erasure too, but no half-written file.
+         *sorted(f for f in (state / 'memory').rglob('*') if f.is_file() and f.suffix != '.tmp')]
 with tarfile.open(fileobj=sys.stdout.buffer, mode='w|gz') as tar, tempfile.TemporaryDirectory() as tmp:
     for f in files:
         copy = f

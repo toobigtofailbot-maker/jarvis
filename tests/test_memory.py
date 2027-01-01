@@ -1,10 +1,15 @@
 import pathlib
+import shutil
+import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 from jarvis import memory
 from jarvis.memory import Memory, Missing, Reader, Refused, Stale
+from scripts import stack
 
 OWNER = Reader("owner", "owner", "owner")
 OP, MK = Reader("op-a", "alpha", "operator"), Reader("mk-a", "alpha", "maker")
@@ -147,6 +152,30 @@ class Scope(Base):
         for rid in ("../x", "l-../../../../etc", "l-" + "0" * 15 + "/", "z-" + "0" * 16, ""):
             with self.assertRaises(Missing):
                 self.m.get(OWNER, rid)
+
+
+class Backup(Base):
+    def test_a_restore_still_refuses_deleted_words_and_finishes_a_half_done_erasure(self):
+        """Runs the two scripts that stack.py runs in the container, on a folder here."""
+        gone = self.learn("First wording")
+        self.m.correct(OP, gone["id"], 1, "Later wording", "", "x")
+        self.m.delete(OP, gone["id"], "x")
+        (self.root / "_erasing.json").write_text("{}", encoding="utf-8")     # only has to travel
+        (self.root / "half.tmp").write_text("x", encoding="utf-8")
+        state, other = (pathlib.Path(self.enterContext(tempfile.TemporaryDirectory())) for _ in range(2))
+        shutil.copytree(self.root, state / "memory")
+        sqlite3.connect(state / "control.sqlite").close()
+
+        def script(text, where, data=b""):
+            return subprocess.run([sys.executable, "-c", text.replace("'/state'", repr(str(where)))],
+                                  input=data, capture_output=True, check=True).stdout
+
+        script(stack.RESTORE, other, script(stack.BACKUP, state))
+        self.assertTrue((other / "memory/_erasing.json").exists())
+        self.assertFalse((other / "memory/half.tmp").exists())
+        (other / "memory/_erasing.json").unlink()
+        with self.assertRaisesRegex(Refused, "deleted before"):
+            Memory(other / "memory").add(OP, "learning", "Later wording", evidence=seen())
 
 
 class Life(Base):
@@ -375,6 +404,13 @@ class Content(Base):
         for bad in ("Authorization: Bearer " + "a" * 43, "FREELLMAPI_ENCRYPTION_KEY=" + "ab" * 32):
             with self.subTest(bad=bad), self.assertRaisesRegex(Refused, "credential"):
                 self.learn("Router", body=bad)
+
+    def test_quoted_keys_url_passwords_and_payment_keys_are_credentials(self):
+        for bad in ('{"password": "hunter2hunter2"}', '"api_key": "abcd1234efgh5678"', '{\\"client_secret\\": \\"9f8e7d6c5b4a\\"}',
+                    "postgres://admin:S3cretPassw0rd@db.internal/x", "redis://:S3cretPassw0rd@cache:6379", "sk_live_51HxQabcdefghijklmnop"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(memory.Refused, "credential"):
+                memory.safe(bad)
+        memory.safe("http://127.0.0.1:8787/tasks", "git@github.com:owner/repo.git", '"input_tokens": 212195000', "mail user@example.com")
 
     def test_credentials_are_refused_and_hostile_text_is_made_plain(self):
         for bad in ("ghp_" + "a" * 30, "-----BEGIN RSA " + "PRIVATE KEY-----", "pass" + "word: hunter2hunter2", "sk-" + "b" * 24):

@@ -166,7 +166,7 @@ class Runner:
     def recall(self, client, role, name, query, *, fresh=False):
         """The contract of this step and what memory holds for it. Kept beside the job, so it can be checked what a worker was told."""
         kept = self.jobs / name / "context.json"
-        if fresh or not worker.attempt_dir(self.jobs, name, 1).exists():
+        if fresh or not kept.exists() or not worker.attempt_dir(self.jobs, name, 1).exists():     # older jobs kept none
             kept.parent.mkdir(parents=True, exist_ok=True)
             worker._write_atomic(kept, context.load(client, self.project, role, query))
         text, used = json.loads(kept.read_text(encoding="utf-8"))
