@@ -16,6 +16,17 @@ def correction(cid, target, at, lesson="updated", kind="correct", project="P"):
 
 
 class ReconcileTests(unittest.TestCase):
+    def test_tied_corrections_are_order_independent(self):
+        records = [record("A", "original")]
+        corrections = [correction("C", "A", 2, kind="delete"), correction("C", "A", 2)]
+        result = reconcile("P", records, corrections)
+        self.assertEqual(result, reconcile("P", records, corrections[::-1]))
+        self.assertEqual(result["rejected"], [dict(id="C", reason="duplicate")])
+        self.assertIn((result["active"], result["removed"]), [
+            ([], [dict(id="A", why="deleted", by="C")]),
+            ([dict(id="A", lesson="updated", at=2, history=["C"])], []),
+        ])
+
     def test_shuffled_chain_preserves_history_and_inputs(self):
         records = [record("A", "original")]
         corrections = [

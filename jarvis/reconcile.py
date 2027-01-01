@@ -10,9 +10,18 @@ def _valid(row, fields):
             and all(_text(row[key]) for key in fields - {"at"}))
 
 
+def _valid_correction(row):
+    kind = row.get("kind")
+    fields = {"id", "project", "kind", "target", "at"}
+    if kind != "delete":
+        fields.add("lesson")
+    return kind in ("correct", "supersede", "delete") and _valid(row, fields)
+
+
 def _order(row):
     at = row.get("at")
-    return (at if type(at) is int else float("inf"), row["id"])
+    tie = (row["kind"], row["target"], row.get("lesson", "")) if _valid_correction(row) else ()
+    return (at if type(at) is int else float("inf"), row["id"], tie)
 
 
 def reconcile(project, records, corrections) -> dict:
@@ -43,10 +52,7 @@ def reconcile(project, records, corrections) -> dict:
         cid = row["id"]
         kind = row.get("kind")
         target = row.get("target")
-        fields = {"id", "project", "kind", "target", "at"}
-        if kind != "delete":
-            fields.add("lesson")
-        if kind not in ("correct", "supersede", "delete") or not _valid(row, fields):
+        if not _valid_correction(row):
             reason = "malformed"
         elif row["project"] != project:
             reason = "other-project"
