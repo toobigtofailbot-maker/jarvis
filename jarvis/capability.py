@@ -103,16 +103,19 @@ def fetch_json(url):
     return json.loads(fetch(url))
 
 
-def pypi(name, version=None):
-    """Release facts from the package index, for the wheel the sandbox can run."""
+def pypi(name, version=None, sha256=None):
+    """Release facts from the package index, for the wheel the sandbox can run: the one with this hash, when given."""
     d = fetch_json(f"https://pypi.org/pypi/{name}/{version + '/' if version else ''}json")
     info = d["info"]
     wheel = next((u for u in d["urls"] if u["packagetype"] == "bdist_wheel" and (
-        u["filename"].endswith("-any.whl") or "manylinux" in u["filename"] and "x86_64" in u["filename"])), None)
+        u["filename"].endswith("-any.whl") or "manylinux" in u["filename"] and "x86_64" in u["filename"])
+        and (sha256 is None or u["digests"]["sha256"] == sha256)), None)
+    urls = {k.lower(): v for k, v in (info.get("project_urls") or {}).items()}
+    declared = next((urls[k] for k in ("repository", "source", "source code", "github", "homepage") if k in urls), info.get("home_page"))
     license_ = info.get("license_expression") or next((c.rsplit(" :: ", 1)[1] for c in info.get("classifiers") or []
                                                        if c.startswith("License ::")), info.get("license") or "unknown")
     return {"id": name, "version": info["version"], "license": {"MIT License": "MIT"}.get(license_, license_),
-            "source": (info.get("project_urls") or {}).get("Repository") or f"https://pypi.org/project/{name}/",
+            "source": declared or f"https://pypi.org/project/{name}/", "declared_source": str(declared or "").startswith("https://"),
             "requires": [r for r in info.get("requires_dist") or [] if "extra ==" not in r],
             "yanked": bool(info.get("yanked")), "wheel": wheel and wheel["filename"], "url": wheel and wheel["url"],
             "sha256": wheel and wheel["digests"]["sha256"], "size": wheel and wheel["size"],
@@ -133,24 +136,78 @@ def outside_scope(c, project):
         (c["cost_units"] > p["max_cost_units"], "over the project's cost limit")) if bad]
 
 
-def screen(c, need, project):
-    """Hard deterministic checks. Returns every reason to refuse."""
-    if not c["wheel"]:
-        return ["no wheel for the sandbox platform"]
+def release(spec):
+    """Facts for one package as a need names it: by name, or locked by version and hash."""
+    r = pypi(spec["pypi"], spec.get("version"), spec.get("sha256"))
+    if "deps" in spec and not (spec.get("version") and spec.get("sha256")):
+        raise Denied(f"{spec['pypi']} is not locked by version and hash")
+    return r
+
+
+def dependency(spec):
+    if not (spec.get("version") and spec.get("sha256")):
+        raise Denied(f"dependency {spec['pypi']} is not locked by version and hash")
+    return release(spec)
+
+
+def screen_release(c, need):
+    if not c["wheel"]:      # also a changed hash, or a package that only ships source and would run its build script
+        return ["no wheel for the sandbox platform with the locked hash"]
     age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(c["published"])
     return [why for bad, why in (
         (c["license"] not in need["licenses"], f"license {c['license']} is not allowed"),
         (c["yanked"], "release was yanked"),
-        (c["requires"], f"unreviewed dependencies: {c['requires']}"),
         (c["size"] > need["max_mb"] * 1e6, "artifact too large"),
         (age.days < need["min_age_days"], f"released {age.days} days ago; cooling-off is {need['min_age_days']}"),
-        (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad] + outside_scope(c, project)
+        (urllib.parse.urlparse(c["url"]).hostname != "files.pythonhosted.org", "unexpected artifact host")) if bad]
+
+
+def screen(c, need, project):
+    """Hard deterministic checks. Returns every reason to refuse. "deps" is the locked set of everything it needs;
+    without it a package that needs anything is refused. Whether the set is exact is checked at install."""
+    reasons = screen_release(c, need)
+    if c.get("deps") is None:
+        if c["requires"]:
+            reasons.append(f"unreviewed dependencies: {c['requires']}")
+    else:
+        for d in [c, *c["deps"]]:
+            who = "" if d is c else d["id"] + ": "
+            if d is not c:
+                reasons += [who + r for r in screen_release(d, need)]
+            if not d["declared_source"]:
+                reasons.append(who + "no source repository is declared")
+    return reasons + outside_scope(c, project)
+
+
+# Runs in the container. Wheels only, so nothing of the packages' own runs while they are installed.
+INSTALL = """
+import json, pathlib, re, shutil, subprocess, sys
+root, locked = sys.argv[1], json.loads(sys.argv[2])
+shutil.copytree("/src", "/tmp/w", ignore=shutil.ignore_patterns("tree"))
+pip = [sys.executable, "-m", "pip", "install", "-q", "--no-index"]
+def run(args):
+    r = subprocess.run(args, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(r.stderr[-400:])
+if locked is not None:
+    run([*pip, "--dry-run", "--ignore-installed", "--only-binary", ":all:", "--find-links", "/tmp/w", "--report", "/tmp/r.json", "/tmp/w/" + root])
+    norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()
+    needed = {(norm(i["metadata"]["name"]), i["metadata"]["version"]) for i in json.load(open("/tmp/r.json"))["install"]}
+    have = {(norm(n), v) for n, v in locked}
+    if needed != have:
+        sys.exit(f"the locked set is not what is needed: extra {sorted(have - needed)}, missing {sorted(needed - have)}")
+run([*pip, "--no-deps", "--no-compile", "--target", "/tmp/t", *map(str, pathlib.Path("/tmp/w").glob("*.whl"))])
+run(["cp", "-r", "/tmp/t/.", "/out/"])
+"""
+
+
 
 
 # CLI-Hub's catalogues (HKUDS/CLI-Anything, Apache-2.0). Read as data only: the `cli-hub` client is not used, because it
 # runs the catalogue's own install command on this machine and reports usage to a third party unless told not to.
 HUB = "https://raw.githubusercontent.com/HKUDS/CLI-Anything/main/"
 HUB_FILES = ("registry.json", "public_registry.json")
+MAX_MATCHES = 100       # a catalogue decides how much it says; we decide how much is shown
 MCP_REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers?"     # the official one; the same rules apply
 
 
@@ -200,8 +257,8 @@ def hub(words):
                               "install": install_kind(e.get("install_cmd")), "catalogue": name})
     for word in words:      # its search takes one word and matches names
         revisions["mcp:" + word], more = mcp_servers(word)
-        found += [m for m in more if m not in found]
-    return {"digests": revisions, "matches": found}
+        found += [m for m in more[:MAX_MATCHES] if m not in found]
+    return {"digests": revisions, "matches": found[:MAX_MATCHES], "omitted": max(0, len(found) - MAX_MATCHES)}
 
 
 class Capabilities:
@@ -237,13 +294,16 @@ class Capabilities:
         d = self._dir(c)
         shutil.rmtree(d, ignore_errors=True)
         (d / "tree").mkdir(parents=True)
-        data = fetch(c["url"], c["size"] + 1)
-        if hashlib.sha256(data).hexdigest() != c["sha256"]:
-            raise Denied("artifact digest does not match the reviewed release")
-        (d / c["wheel"]).write_bytes(data)
-        # pip runs no package code for a wheel; copy out of tmpfs so file modes survive bind mounts.
-        r = sandbox(["sh", "-c", f"cp /src/{c['wheel']} /tmp/ && pip install -q --no-index --no-deps --no-compile "
-                     f"--target /tmp/t /tmp/{c['wheel']} && cp -r /tmp/t/. /out/"], src=d, out=self._writable(d / "tree"))
+        for w in [c, *(c.get("deps") or [])]:
+            if pathlib.PurePosixPath(w["wheel"]).name != w["wheel"] or "\\" in w["wheel"]:
+                raise Denied("unsafe artifact name")
+            data = fetch(w["url"], w["size"] + 1)
+            if hashlib.sha256(data).hexdigest() != w["sha256"]:
+                raise Denied(f"artifact digest of {w['id']} does not match the reviewed release")
+            (d / w["wheel"]).write_bytes(data)
+        locked = None if c.get("deps") is None else [[w["id"], w["version"]] for w in [c, *c["deps"]]]
+        # Copy out of tmpfs so file modes survive bind mounts.
+        r = sandbox(["python", "-c", INSTALL, c["wheel"], json.dumps(locked)], src=d, out=self._writable(d / "tree"))
         if r.returncode:
             raise Denied("isolated install failed: " + r.stderr[-400:])
         (d / "tree").chmod(0o755)
@@ -307,9 +367,17 @@ class Capabilities:
                   "baseline": self.score(need["baseline"], need), "candidates": []}
         best, best_score = None, report["baseline"]
         for spec in need["candidates"]:
-            c = {**pypi(spec["pypi"]), "argv": spec["argv"], "need": need["need"], "tags": need["tags"],
+            try:
+                found = release(spec)
+                deps = {"deps": [dependency(x) for x in spec["deps"]]} if "deps" in spec else {}
+            except Denied as e:
+                report["candidates"].append({"id": spec["pypi"], "result": f"refused: {e}"})
+                continue
+            c = {**found, **deps, "argv": spec["argv"], "need": need["need"], "tags": need["tags"],
                  **{k: need[k] for k in ("data_class", "egress", "credentials", "cost_units")}}
             entry = {k: c[k] for k in ("id", "version", "license", "source", "sha256")}
+            if deps:
+                entry["deps"] = [{k: x[k] for k in ("id", "version", "license", "source", "sha256")} for x in c["deps"]]
             report["candidates"].append(entry)
             known = self.status(c["id"], c["version"])
             if known in ("active", "disabled", "revoked"):
@@ -324,7 +392,14 @@ class Capabilities:
                 continue
             if known in (None, "cataloged"):
                 self._move(c, "screened", entry.copy())
-            c["tree"] = self.install(c)
+            try:
+                c["tree"] = self.install(c)
+            except Denied as e:
+                if not deps:
+                    raise
+                entry["result"] = f"refused: {e}"
+                self._move(c, "revoked", [str(e)])
+                continue
             entry["score"] = s = self.score(c["argv"], need, self._dir(c) / "tree")
             self.registry.save_manifest(self.scope, c["id"], c["version"], c)
             if known != "tested":
@@ -404,8 +479,11 @@ class Capabilities:
         known = self.status(c["id"], c["version"])
         if known in ("active", "disabled", "revoked"):
             return known
-        now = pypi(c["id"], c["version"])
+        now = pypi(c["id"], c["version"], c["sha256"])
         changed = [k for k in ("sha256", "license", "wheel") if now[k] != c[k]]
+        if c.get("deps") is not None:
+            now["deps"] = [pypi(x["id"], x["version"], x["sha256"]) for x in c["deps"]]
+            changed += [f"{x['id']} {k}" for x, y in zip(c["deps"], now["deps"]) for k in ("sha256", "license", "wheel") if y[k] != x[k]]
         reasons = [f"{k} differs from the lock" for k in changed] + screen({**c, **now}, need, self.scope.project)
         if reasons:
             raise Denied("; ".join(reasons))
