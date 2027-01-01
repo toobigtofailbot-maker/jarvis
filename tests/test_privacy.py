@@ -68,7 +68,8 @@ class Flags(unittest.TestCase):
     def test_the_review_entry_point_stops_before_paid_use(self):
         for left in ({"included": False, "percent": 1}, {"included": True, "percent": 95}):
             with self.env(), mock.patch.object(w.Codex, "pinned", return_value="codex"), \
-                    mock.patch.object(w.Codex, "check_isolation"), mock.patch.object(w.Codex, "quota", return_value=left), \
+                    mock.patch.object(w.Codex, "check_auth"), mock.patch.object(w.Codex, "check_isolation"), \
+                    mock.patch.object(w.Codex, "quota", return_value=left), \
                     mock.patch.object(w, "run") as run, mock.patch.object(sys, "stdin"), mock.patch.object(sys, "stdout"), \
                     mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
                 w.main(["."])
