@@ -183,11 +183,11 @@ class Objective(unittest.TestCase):
             if len(calls) == 1:
                 raise subprocess.TimeoutExpired(cmd, 1)
             return real(cmd, **k)
-        t = self.submit("slow change")
+        t = self.submit("slow parcel")
         with mock.patch.object(runner, "sandbox", sandbox):
             self.assertEqual(self.r.run(), "idle")
         self.assertEqual(self.outcomes(t), ["review_requested", "changes_requested", "review_requested", "completed"])
-        other = self.submit("slow change again")        # after any other rejection, changing nothing is no answer
+        other = self.submit("slow letter")        # after any other rejection, changing nothing is no answer
         with mock.patch.object(self.r, "verify", lambda *a: (["Tests fail on this commit"], {})):
             self.r.run()
         self.assertIn("changed nothing", self.task(other)["runs"][-1]["summary"])
