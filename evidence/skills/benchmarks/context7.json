@@ -1,0 +1,591 @@
+[
+ {
+  "suite": "context7",
+  "task": "mcp-tool",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 12.5,
+  "usage": {
+   "input_tokens": 9922,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 324,
+   "reasoning_output_tokens": 160
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 17,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-tool",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 16.3,
+  "usage": {
+   "input_tokens": 30109,
+   "cached_input_tokens": 26895,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 138,
+   "reasoning_output_tokens": 17
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 2,
+  "passed": false,
+  "code_lines": 0,
+  "error": "printed ''"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-resource",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 12.9,
+  "usage": {
+   "input_tokens": 9899,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 304,
+   "reasoning_output_tokens": 154
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 16,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-resource",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 36.7,
+  "usage": {
+   "input_tokens": 118449,
+   "cached_input_tokens": 108456,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 601,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 6,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 16
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-progress",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 15.6,
+  "usage": {
+   "input_tokens": 9916,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 505,
+   "reasoning_output_tokens": 299
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 21,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-progress",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 37.5,
+  "usage": {
+   "input_tokens": 97263,
+   "cached_input_tokens": 87220,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 602,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 5,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 20
+ },
+ {
+  "suite": "context7",
+  "task": "fastmcp-middleware",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 11.2,
+  "usage": {
+   "input_tokens": 9909,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 366,
+   "reasoning_output_tokens": 89
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 28
+ },
+ {
+  "suite": "context7",
+  "task": "fastmcp-middleware",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 32.5,
+  "usage": {
+   "input_tokens": 117250,
+   "cached_input_tokens": 108520,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 690,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 6,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 23
+ },
+ {
+  "suite": "context7",
+  "task": "pydantic-ai-tool",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 10.3,
+  "usage": {
+   "input_tokens": 9926,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 317,
+   "reasoning_output_tokens": 53
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 33
+ },
+ {
+  "suite": "context7",
+  "task": "pydantic-ai-tool",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 26.8,
+  "usage": {
+   "input_tokens": 72584,
+   "cached_input_tokens": 65161,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 572,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 3,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 32
+ },
+ {
+  "suite": "context7",
+  "task": "hub-client",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 8.9,
+  "usage": {
+   "input_tokens": 9917,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 214,
+   "reasoning_output_tokens": 106
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 9,
+  "error": "ModuleNotFoundError: No module named 'httpx'"
+ },
+ {
+  "suite": "context7",
+  "task": "hub-client",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 30.7,
+  "usage": {
+   "input_tokens": 123170,
+   "cached_input_tokens": 112145,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 525,
+   "reasoning_output_tokens": 7
+  },
+  "context7_calls": 5,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 9
+ },
+ {
+  "suite": "context7",
+  "task": "textual-click",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 12.7,
+  "usage": {
+   "input_tokens": 9889,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 281,
+   "reasoning_output_tokens": 45
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 23,
+  "error": "printed 'Pressed 1 times'"
+ },
+ {
+  "suite": "context7",
+  "task": "textual-click",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 24.0,
+  "usage": {
+   "input_tokens": 75295,
+   "cached_input_tokens": 66223,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 498,
+   "reasoning_output_tokens": 13
+  },
+  "context7_calls": 4,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 22
+ },
+ {
+  "suite": "context7",
+  "task": "pandas-strings",
+  "arm": "without",
+  "repeat": 0,
+  "seconds": 8.9,
+  "usage": {
+   "input_tokens": 9891,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 48,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 4
+ },
+ {
+  "suite": "context7",
+  "task": "pandas-strings",
+  "arm": "with",
+  "repeat": 0,
+  "seconds": 25.1,
+  "usage": {
+   "input_tokens": 71458,
+   "cached_input_tokens": 64762,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 359,
+   "reasoning_output_tokens": 7
+  },
+  "context7_calls": 3,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 4
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-tool",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 11.5,
+  "usage": {
+   "input_tokens": 9920,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 300,
+   "reasoning_output_tokens": 136
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 17,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-tool",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 27.5,
+  "usage": {
+   "input_tokens": 90528,
+   "cached_input_tokens": 81347,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 518,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 4,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 15
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-resource",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 17.9,
+  "usage": {
+   "input_tokens": 19970,
+   "cached_input_tokens": 16804,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 441,
+   "reasoning_output_tokens": 235
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 16,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-resource",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 32.5,
+  "usage": {
+   "input_tokens": 119478,
+   "cached_input_tokens": 109187,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 583,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 6,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 15
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-progress",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 11.2,
+  "usage": {
+   "input_tokens": 9916,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 306,
+   "reasoning_output_tokens": 66
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 30,
+  "error": "ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer) and other APIs changed; see the migratio"
+ },
+ {
+  "suite": "context7",
+  "task": "mcp-progress",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 14.0,
+  "usage": {
+   "input_tokens": 30093,
+   "cached_input_tokens": 26886,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 172,
+   "reasoning_output_tokens": 53
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 2,
+  "passed": false,
+  "code_lines": 0,
+  "error": "printed ''"
+ },
+ {
+  "suite": "context7",
+  "task": "fastmcp-middleware",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 11.7,
+  "usage": {
+   "input_tokens": 9907,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 309,
+   "reasoning_output_tokens": 75
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 26
+ },
+ {
+  "suite": "context7",
+  "task": "fastmcp-middleware",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 12.3,
+  "usage": {
+   "input_tokens": 30098,
+   "cached_input_tokens": 26884,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 159,
+   "reasoning_output_tokens": 32
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 2,
+  "passed": false,
+  "code_lines": 0,
+  "error": "printed ''"
+ },
+ {
+  "suite": "context7",
+  "task": "pydantic-ai-tool",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 12.2,
+  "usage": {
+   "input_tokens": 9924,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 360,
+   "reasoning_output_tokens": 91
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 34
+ },
+ {
+  "suite": "context7",
+  "task": "pydantic-ai-tool",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 33.1,
+  "usage": {
+   "input_tokens": 92342,
+   "cached_input_tokens": 82600,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 654,
+   "reasoning_output_tokens": 8
+  },
+  "context7_calls": 4,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 29
+ },
+ {
+  "suite": "context7",
+  "task": "hub-client",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 7.8,
+  "usage": {
+   "input_tokens": 9913,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 180,
+   "reasoning_output_tokens": 67
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 12,
+  "error": "ModuleNotFoundError: No module named 'httpx'"
+ },
+ {
+  "suite": "context7",
+  "task": "hub-client",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 29.6,
+  "usage": {
+   "input_tokens": 108339,
+   "cached_input_tokens": 98472,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 613,
+   "reasoning_output_tokens": 8
+  },
+  "context7_calls": 5,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 9
+ },
+ {
+  "suite": "context7",
+  "task": "textual-click",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 9.9,
+  "usage": {
+   "input_tokens": 9887,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 292,
+   "reasoning_output_tokens": 97
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": false,
+  "code_lines": 21,
+  "error": "printed 'Pressed 1 times'"
+ },
+ {
+  "suite": "context7",
+  "task": "textual-click",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 42.7,
+  "usage": {
+   "input_tokens": 90745,
+   "cached_input_tokens": 81447,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 567,
+   "reasoning_output_tokens": 16
+  },
+  "context7_calls": 5,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 22
+ },
+ {
+  "suite": "context7",
+  "task": "pandas-strings",
+  "arm": "without",
+  "repeat": 1,
+  "seconds": 5.2,
+  "usage": {
+   "input_tokens": 9895,
+   "cached_input_tokens": 6912,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 48,
+   "reasoning_output_tokens": 0
+  },
+  "context7_calls": 0,
+  "other_tool_calls": 0,
+  "passed": true,
+  "code_lines": 4
+ },
+ {
+  "suite": "context7",
+  "task": "pandas-strings",
+  "arm": "with",
+  "repeat": 1,
+  "seconds": 24.5,
+  "usage": {
+   "input_tokens": 88223,
+   "cached_input_tokens": 79905,
+   "cache_write_input_tokens": 0,
+   "output_tokens": 421,
+   "reasoning_output_tokens": 7
+  },
+  "context7_calls": 4,
+  "other_tool_calls": 2,
+  "passed": true,
+  "code_lines": 4
+ }
+]
