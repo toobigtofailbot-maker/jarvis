@@ -133,6 +133,11 @@
    ]
   }
  ],
+ "gates": [
+  "review-exact-head",
+  "post-patch-validation",
+  "security-review"
+ ],
  "built_in": {
   "claude": [
    "context7",

@@ -125,7 +125,7 @@ Only the required skills are gates; everything else is offered. A measured resul
              "without": {"runs": 12, "accepted": 11, "tokens": 580000, "seconds": 70,  "rework": 0}}]
 ```
 
-`size` is `small`, `medium` or `complex`; `accepted` counts runs accepted by a check the maker did not write; `tokens`, `seconds` and `rework` are means per run. A row counts only when it is not `small` and each arm has at least 10 runs. The one thing results change: a capability that every counted row shows as no better and dearer stops being offered. Required skills are never changed by results. Nothing is recorded there yet.
+`size` is `small`, `medium` or `complex`; `accepted` counts runs accepted by a check the maker did not write; `tokens`, `seconds` and `rework` are means per run. A row counts only when it is not `small` and each arm has at least 10 runs. The one thing results change: a capability that every counted row shows as no better and dearer stops being offered. Required skills and the `gates` list in `config/routing.json` are never changed by results. Nothing is recorded there yet.
 
 ## Cloud sessions and where to run a task
 A cloud thread of a Claude Project loads the repository's `CLAUDE.md` and skills, but runs none of its hooks and loads no `.mcp.json` server ([docs](https://code.claude.com/docs/en/claude-projects); seen 2027-01-01). So in the cloud:

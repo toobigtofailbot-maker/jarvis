@@ -66,9 +66,16 @@ class Adaptive(unittest.TestCase):
         row = lambda size, runs: {"size": size, "with": arm(runs, 2), "without": arm(runs, 1)}
         found = lambda *rows: route.no_gain({"capabilities": [{"name": "c", "results": list(rows)}]})
         self.assertEqual(found(row("medium", 10)), {"c"})
-        for rows in ([row("small", 100)], [row("complex", 9)], [{"size": "medium"}], [],
+        mixed = row("medium", 12) | {"without": arm(12, 1) | {"accepted": 11}}
+        for rows in (None, 1, [row("medium", 10), mixed], [row("small", 100)], [row("complex", 9)], [{"size": "medium"}], [],
                      [row("medium", 10), row("complex", 10) | {"without": arm(10, 1) | {"accepted": 5}}]):
-            self.assertEqual(found(*rows), set(), rows)
+            got = route.no_gain({"capabilities": [{"name": "c", "results": rows}]})
+            self.assertEqual(got, set(), rows)
+
+    def test_results_never_withdraw_a_review_or_testing_gate(self):
+        gates = {"review-exact-head", "post-patch-validation"}
+        r = route.route("review the bug fix", self.TABLE, gates, "claude", gates)
+        self.assertEqual((gates <= set(r["use"]), r["dropped"]), (True, []))
 
     def test_results_never_change_a_required_skill(self):
         r = route.route("use the sqlite API", self.TABLE, {"ponytail", "objective-delivery"}, "claude",

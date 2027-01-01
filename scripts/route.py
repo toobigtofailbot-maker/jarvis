@@ -81,7 +81,7 @@ MIN_RUNS = 10       # per arm; fewer is an anecdote, and small tasks say little 
 
 
 def _verdict(row):
-    """"helps", "no gain" or None for one matched measurement of a capability, with it and without it."""
+    """"helps", "no gain" or "unclear" for one matched measurement with and without a capability; None if it cannot count."""
     try:
         a, b = row["with"], row["without"]
         if row["size"] not in ("medium", "complex") or min(a["runs"], b["runs"]) < MIN_RUNS:
@@ -92,16 +92,17 @@ def _verdict(row):
             return "helps"
         if gain <= 0 and all(x >= y for x, y in costs) and any(x > y for x, y in costs):
             return "no gain"
-    except (KeyError, TypeError, ZeroDivisionError):      # a bad row must not cost the person their prompt
-        pass
-    return None
+        return "unclear"                                    # a real sample that disagrees is a reason to keep offering
+    except (KeyError, TypeError, ArithmeticError):      # a bad row must not cost the person their prompt
+        return None
 
 
 def no_gain(manifest):
     """Capabilities every counted measurement found no use for. One that disagrees, or none, changes nothing."""
     found = set()
     for c in manifest["capabilities"]:
-        verdicts = {v for v in map(_verdict, c.get("results", [])) if v}
+        rows = c.get("results")
+        verdicts = {v for v in map(_verdict, rows if isinstance(rows, list) else []) if v}
         if verdicts == {"no gain"}:
             found.add(c["name"])
     return found
@@ -122,7 +123,7 @@ def route(text, table, have, host="claude", unhelpful=()):
                 continue
             (use if name in have or name in built_in else missing).append(name)
         optional += [n for n, why in stage.get("also", {}).items() if n in have and re.search(why, text, re.I)]
-    dropped = [n for n in dict.fromkeys(use + optional) if n in unhelpful and n not in required]
+    dropped = [n for n in dict.fromkeys(use + optional) if n in unhelpful and n not in required and n not in table.get("gates", [])]
     use = [n for n in use if n not in dropped]
     return {"stages": [s["id"] for s in stages], "use": use, "dropped": dropped,
             "optional": [n for n in dict.fromkeys(optional) if n not in use and n not in dropped], "missing": missing,
