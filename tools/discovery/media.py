@@ -217,40 +217,48 @@ def screen_text(outdir, frames):
     return sorted(seen.values(), key=lambda r: r["t"])
 
 
-def find_llama(models):
-    """MODELSDIR/llama, then absolute PATH folders, then the winget package.
+def find_llama():
+    """The winget package, or an absolute PATH folder. Never MODELSDIR: a model folder must not bring a program.
 
     Not shutil.which: on Windows before Python 3.12 it searches the current directory first.
     """
     name = "llama-mtmd-cli.exe" if os.name == "nt" else "llama-mtmd-cli"
-    folders = [models.resolve() / "llama"]
-    folders += [pathlib.Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p)]
+    folders = [pathlib.Path(p) for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p)]
     if os.environ.get("LOCALAPPDATA"):
         packages = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "WinGet" / "Packages"
         folders += sorted(p.parent for p in packages.glob(f"ggml.llamacpp_*/**/{name}"))
     return next((str(f / name) for f in folders if (f / name).is_file() and os.access(f / name, os.X_OK)), None)
 
 
-def describe(outdir, frames, models):
+def describe(outdir, frames, models, seconds):
     """Optional local vision model through llama.cpp. Raises if it is not installed."""
-    exe = find_llama(models)
-    model, projector = models / "vlm" / "model.gguf", models / "vlm" / "mmproj.gguf"
+    exe = find_llama()
+    model, projector = (models / "vlm" / "model.gguf").resolve(), (models / "vlm" / "mmproj.gguf").resolve()
     if not (exe and model.is_file() and projector.is_file()):
         raise FileNotFoundError("no local vision model (llama-mtmd-cli, vlm/model.gguf, vlm/mmproj.gguf)")
     step = max(1, len(frames) / VISUAL_FRAMES)
     chosen = [frames[int(i * step)] for i in range(min(VISUAL_FRAMES, len(frames)))]
-    images = [x for f in chosen for x in ("--image", str(outdir / f["file"]))]     # our own file names only
-    r = subprocess.run([exe, "-m", str(model), "--mmproj", str(projector), *images, "-p", PROMPT,
+    images = [str((outdir / f["file"]).resolve()) for f in chosen]       # our own file names only
+    if any("," in x for x in images):        # --image splits its value at commas
+        raise ValueError("the output folder path has a comma, which llama.cpp cannot take")
+    # Run from the program's own folder: llama.cpp loads ggml libraries from the current directory.
+    r = subprocess.run([exe, "-m", str(model), "--mmproj", str(projector),
+                        *(x for image in images for x in ("--image", image)), "-p", PROMPT,
                         "-n", "500", "--temp", "0", "-c", "8192", "--image-max-tokens", "768"],
-                       stdin=subprocess.DEVNULL, capture_output=True, timeout=VISUAL_SECONDS)
+                       cwd=os.path.dirname(os.path.realpath(exe)), stdin=subprocess.DEVNULL, capture_output=True,
+                       timeout=max(1, min(VISUAL_SECONDS, seconds)))
     text = r.stdout.decode("utf-8", "replace").strip()
     if r.returncode or not text:
         raise RuntimeError(f"llama-mtmd-cli exit {r.returncode}: {r.stderr.decode('utf-8', 'replace')[-300:]}")
-    return {"model": model.resolve().name, "frame_times": [f["t"] for f in chosen], "description": text[:8000]}
+    return {"model": model.name, "frame_times": [f["t"] for f in chosen], "description": text[:8000]}
 
 
 def extract(source, outdir, models):
     source, outdir, models = pathlib.Path(source), pathlib.Path(outdir), pathlib.Path(models)
+    started = time.monotonic()
+    # Clearing the last run below would delete such a file before it was read.
+    if source.resolve().is_relative_to((outdir / "frames").resolve()) or source.resolve() == (outdir / "evidence.json").resolve():
+        raise SystemExit("the input is inside the output this run replaces")
     outdir.mkdir(parents=True, exist_ok=True)
     # A retry into the same folder must not mix with an earlier run.
     for old in (outdir / "evidence.json", *(outdir / "frames").glob("frame_*.jpg")):
@@ -315,7 +323,8 @@ def extract(source, outdir, models):
         return evidence
     if evidence["frames"]:
         evidence["screen_text"] = step("screen_text", lambda notes: screen_text(outdir, evidence["frames"]))
-        evidence["visual"] = step("visual", lambda notes: describe(outdir, evidence["frames"], models))
+        evidence["visual"] = step("visual", lambda notes: describe(
+            outdir, evidence["frames"], models, RUN_SECONDS - (time.monotonic() - started) - 30))
     elif "frames" not in evidence["failures"]:
         evidence["screen_text"] = []       # nothing to look at, which is not the same as unknown
         evidence["failures"]["visual"] = "no picture in this file"

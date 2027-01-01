@@ -4,13 +4,14 @@
 ## Call
     python -I tools/discovery/media.py FILE OUTDIR MODELSDIR
 
-Python 3.11, in its own environment: `pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock`. Set a timeout in the caller too. Exit 0: evidence written, possibly partial. 2: the input was refused. 3: the 30 minute limit ended it, and what was finished is on disk. 64: wrong arguments.
+Python 3.11, in its own environment: `pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock`. Set a timeout in the caller too. Exit 0: evidence written, possibly partial. 2: the input was refused. 1: the input lies inside the output this run replaces, or an unexpected error. 3: the 30 minute limit ended it, and what was finished is on disk. 64: wrong arguments.
 
 | MODELSDIR | Holds | Without it |
 |---|---|---|
 | `whisper/` | a faster-whisper (CTranslate2) model folder; measured with `Systran/faster-whisper-small` | no `speech` |
 | `vlm/model.gguf`, `vlm/mmproj.gguf` | a vision model for llama.cpp | no `visual` |
-| `llama/` | `llama-mtmd-cli`; else it is looked for on PATH, then in the winget package | no `visual` |
+
+`llama-mtmd-cli` is looked for in absolute PATH folders, then in the winget package, never in MODELSDIR. It runs from its own folder, because llama.cpp loads libraries from the current one. An output path with a comma gets no description.
 
 The OCR models come inside the `rapidocr` package.
 
