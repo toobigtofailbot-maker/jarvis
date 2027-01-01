@@ -4,7 +4,7 @@ python experiments/retrieval.py ask       one Codex job writes each set of quest
 python experiments/retrieval.py           scores every method on them; with `embed` it also compares model2vec embeddings, in a container (the
                                          workstation's application control refuses that library, and the gateway runs in a container anyway)
 """
-import json, pathlib, re, subprocess, sys
+import json, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
