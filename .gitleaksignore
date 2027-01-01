@@ -5,3 +5,5 @@ d504cadb5fb34b2fc703ede1ed7dd9853cf7b916:tests/test_delegate.py:generic-api-key:
 # Reviewed false positives, same kind: invented values in tests/test_delegate.py.
 5103e13c6cb5edf6aad5035f16ed712ab6dcc137:tests/test_delegate.py:generic-api-key:89
 6d69f4a19a6ddee6113474825e1ea8219becc992:tests/test_delegate.py:generic-api-key:123
+# Reviewed false positive: the public commit id of microsoft/TokenEconomizer that was tried (git ids are not keys).
+fd17f4f637fdb83f688b891c6d2ffcb13032531f:evidence/jarvis-003/optimisers.json:generic-api-key:4
