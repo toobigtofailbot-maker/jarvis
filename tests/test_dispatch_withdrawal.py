@@ -211,6 +211,14 @@ class FinishedBeforeHandOver(Base):
                     w.job(task)
                 self.assertEqual(w.said, [])
 
+    def test_memory_that_keeps_changing_ends_with_an_error_and_sends_nothing(self):
+        w = self.world()
+        task = w.claim()
+        w.run.holds = lambda *a: False
+        with self.assertRaisesRegex(RuntimeError, "did not finish"):
+            w.job(task)
+        self.assertEqual(w.said, [])
+
     def test_while_the_gateway_resolves_the_reference(self):
         w = self.world(improvement=True)
         real = w.g.memory.get

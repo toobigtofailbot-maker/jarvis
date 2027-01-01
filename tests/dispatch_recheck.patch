@@ -1,5 +1,5 @@
 diff --git a/jarvis/runner.py b/jarvis/runner.py
-index 9b78099..d859c67 100644
+index 9b78099..d378f05 100644
 --- a/jarvis/runner.py
 +++ b/jarvis/runner.py
 @@ -185,7 +185,11 @@ class Runner:
@@ -15,7 +15,7 @@ index 9b78099..d859c67 100644
              try:
                  now = client.call(f"memory/{r['id']}")
              except GatewayError as e:
-@@ -241,7 +245,12 @@ class Runner:
+@@ -241,7 +245,13 @@ class Runner:
                      self.seal(pathlib.Path(cwd))
                  r = worker.run(provider, worker.Job(job_id, prompt(told), str(cwd), mode, attempt, self.config["timeout_s"],
                                                      self.effort, self.model, schema, session),
@@ -24,7 +24,8 @@ index 9b78099..d859c67 100644
 +                               ready=lambda: self.holds(client, used["records"]) and not (
 +                                   OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived"))
 +                if r is None:       # withdrawn while dispatching: nothing was sent, so build it again
-+                    failures, attempt, session = failures + 1, attempt - 1, None
++                    r, session = {"state": "cancelled", "error": "memory kept changing while it was dispatched"}, None
++                    failures, attempt = failures + 1, attempt - 1
 +                    continue
                  self.log("job", id=job_id, attempt=attempt, state=r["state"], seconds=r["duration_s"], usage=r["usage"])
              if r["state"] == "succeeded":
