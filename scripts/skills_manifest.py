@@ -101,7 +101,7 @@ def skill(name, group, folders, scope):
 def assessment():
     lines = (ROOT / "config/skill_assessment.tsv").read_text(encoding="utf-8").splitlines()
     keys = ("family", "applies_to", "disposition", "essence", "use_when", "skip_when")
-    return {f[0]: dict(zip(keys, f[1:])) for f in (x.split("\t") for x in lines if x and not x.startswith("#"))}
+    return {f[0]: dict(zip(keys, f[1:], strict=True)) for f in (x.split("\t") for x in lines if x and not x.startswith("#"))}
 
 
 def records(rows):
