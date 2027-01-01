@@ -75,6 +75,10 @@ def digest(folder):
     return h.hexdigest()
 
 
+# A plugin's provenance file names the marketplace that listed it; these commits belong to the repository that wrote them.
+AUTHORS = {"caa3d670bf2814171dba4f7346ece5080964021e": "https://github.com/MicrosoftDocs/mcp"}
+
+
 def skill(name, group, folders, scope):
     here = {host: p for host, p in folders.items() if (p / "SKILL.md").is_file()}
     if not here:
@@ -86,7 +90,7 @@ def skill(name, group, folders, scope):
     digests = {host: digest(p) for host, p in here.items()}
     return {
         "name": name, "group": group, "status": "installed", "scope": scope,
-        "source": prov.get("source_repo", "unrecorded"), "revision": prov.get("pinned_commit", "unrecorded"),
+        "source": AUTHORS.get(prov.get("pinned_commit"), prov.get("source_repo", "unrecorded")), "revision": prov.get("pinned_commit", "unrecorded"),
         "license": prov.get("license", "unrecorded"), "digests": digests,
         "hosts_match": len(set(digests.values())) == 1, "supported_runtimes": sorted(here),
         "activation": "Loaded by the host only when its description matches the task",
