@@ -72,7 +72,7 @@
    "output_tokens": 601,
    "reasoning_output_tokens": 0
   },
-  "context7_calls": 6,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -113,7 +113,7 @@
    "output_tokens": 602,
    "reasoning_output_tokens": 0
   },
-  "context7_calls": 5,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -153,7 +153,7 @@
    "output_tokens": 690,
    "reasoning_output_tokens": 0
   },
-  "context7_calls": 6,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -230,7 +230,7 @@
    "output_tokens": 525,
    "reasoning_output_tokens": 7
   },
-  "context7_calls": 5,
+  "context7_calls": 3,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -271,7 +271,7 @@
    "output_tokens": 498,
    "reasoning_output_tokens": 13
   },
-  "context7_calls": 4,
+  "context7_calls": 3,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -385,7 +385,7 @@
    "output_tokens": 583,
    "reasoning_output_tokens": 0
   },
-  "context7_calls": 6,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -506,7 +506,7 @@
    "output_tokens": 654,
    "reasoning_output_tokens": 8
   },
-  "context7_calls": 4,
+  "context7_calls": 3,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -547,7 +547,7 @@
    "output_tokens": 613,
    "reasoning_output_tokens": 8
   },
-  "context7_calls": 5,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -588,7 +588,7 @@
    "output_tokens": 567,
    "reasoning_output_tokens": 16
   },
-  "context7_calls": 5,
+  "context7_calls": 4,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,
@@ -628,7 +628,7 @@
    "output_tokens": 421,
    "reasoning_output_tokens": 7
   },
-  "context7_calls": 4,
+  "context7_calls": 3,
   "other_tool_calls": {
    "codex.list_mcp_resources": 1,
    "codex.list_mcp_resource_templates": 1,

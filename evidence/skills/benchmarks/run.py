@@ -67,7 +67,7 @@ def one(suite, task, arm, n, logs):
     usage = [e["usage"] for e in events if e.get("type") == "turn.completed"]
     said = [i["text"] for i in items if i["type"] == "agent_message"]
     row |= {"usage": usage[-1] if usage else None,
-            "context7_calls": sum(i["type"] == "mcp_tool_call" and i.get("server") == "context7" and i.get("status") == "completed"
+            "context7_calls": sum(i.get("server") == "context7" and i.get("tool") in LOOKUPS and i.get("status") == "completed"
                                   for i in items),
             # every tool call that is not a Context7 lookup, by name
             "other_tool_calls": collections.Counter(
