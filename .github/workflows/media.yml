@@ -2,8 +2,6 @@ name: media
 on:
   pull_request:
     paths: [tools/discovery/**, .github/workflows/media.yml]
-  push:
-    branches: [claude/project-thread-mh1b7t]
 permissions:
   contents: read
 concurrency:
@@ -26,15 +24,3 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core fonts-wqy-zenhei
       - run: "pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock"
       - run: python tools/discovery/test_media.py
-  # Temporary: which commits and files the secret scan flags (values redacted).
-  leaks:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, fetch-depth: 0}
-      - run: >-
-          docker run --rm --network none -v "$PWD:/repo:ro"
-          ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
-          git /repo --redact --no-banner --ignore-gitleaks-allow -v --exit-code 0
