@@ -1,5 +1,6 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
 import json, os, pathlib, shutil, subprocess, tempfile, unittest
+from unittest import mock
 
 from scripts import route
 
@@ -131,6 +132,20 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.watch(108), [])
         self.heads["r0"] = "c" * 40
         self.assertEqual(len(self.watch(116)), 1)
+        self.heads["r0"] = self.NEW                     # upstream went back to a commit already reported
+        self.assertEqual(self.watch(124), [])
+
+    def test_a_check_already_running_is_left_to_finish(self):
+        self.path.parent.mkdir()
+        self.path.with_suffix(".lock").touch()
+        self.assertEqual((self.watch(100), self.asked), ([], []))
+
+    def test_git_is_asked_without_the_persons_settings_or_tokens(self):
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_PARAMETERS": "x", "GIT_DIR": "y"}):
+            env = route.bare_git(str(self.path.parent))
+        self.assertEqual([k for k in env if k.startswith("GIT_CONFIG_")], ["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"])
+        self.assertNotIn("GIT_DIR", env)
+        self.assertEqual(env["HOME"], str(self.path.parent))
 
     def test_an_unreachable_source_is_retried_after_a_day_and_a_broken_record_is_replaced(self):
         self.manifest["capabilities"] = self.manifest["capabilities"][:1]

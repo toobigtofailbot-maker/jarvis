@@ -217,14 +217,22 @@ def pins(manifest):
     return found
 
 
+def bare_git(home):
+    """An environment with none of the person's or the checkout's git settings, tokens or netrc in it."""
+    keep = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    return keep | {"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CEILING_DIRECTORIES": str(pathlib.Path(home).parent),
+                   "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+
+
 def head_of(source, timeout=30):
     """The commit a public repository's default branch is on, or None. Asks for no credential and sends none."""
-    quiet = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
-    with tempfile.TemporaryFile() as out:       # a pipe would stay open in git's helper process after a timeout
-        try:
-            subprocess.run(["git", "-c", "credential.helper=", "-c", "http.lowSpeedLimit=1000", "-c",
-                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"],
-                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=quiet, timeout=timeout)
+    tls = ["-c", "http.sslBackend=schannel"] if os.name == "nt" else []     # the system file that says so is not read
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home, tempfile.TemporaryFile() as out:
+        try:                            # a pipe would stay open in git's helper process after a timeout
+            subprocess.run(["git", "-c", "credential.helper=", *tls, "-c", "http.lowSpeedLimit=1000", "-c",
+                            f"http.lowSpeedTime={timeout}", "ls-remote", source, "HEAD"], cwd=home,
+                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=bare_git(home), timeout=timeout)
         except (OSError, subprocess.TimeoutExpired):
             return None
         out.seek(0)
@@ -248,8 +256,23 @@ def watch(manifest, path=CHECKS, now=None, look=head_of):
     """The part of the upstream check that routing runs: the few sources longest unchecked, in a few seconds.
 
     Returns a line for each source found on a commit not reported before. It installs and updates nothing.
+    One prompt checks at a time; another arriving meanwhile goes without.
     """
-    now = time.time() if now is None else now
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = path.with_suffix(".lock")
+    if lock.exists() and time.time() - lock.stat().st_mtime > 60:      # left by a hook that was cut off
+        lock.unlink(missing_ok=True)
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError:
+        return []
+    try:
+        return _check_due(manifest, path, time.time() if now is None else now, look)
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def _check_due(manifest, path, now, look):
     try:
         seen = load(path)
         seen = {k: v for k, v in seen.items() if isinstance(v, dict)}
@@ -262,7 +285,6 @@ def watch(manifest, path=CHECKS, now=None, look=head_of):
         return []
     for source in due:      # claimed before asking, so a hook that is cut off does not ask again at every prompt
         seen[source] = seen.get(source, {}) | {"at": now}
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(seen), encoding="utf-8")
     with concurrent.futures.ThreadPoolExecutor(len(due)) as pool:
         heads = list(pool.map(lambda s: look(s, CHECK_SECONDS), due))
@@ -270,11 +292,11 @@ def watch(manifest, path=CHECKS, now=None, look=head_of):
     for source, head in zip(due, heads, strict=True):
         if not head:
             seen[source]["at"] = now - CHECK_AGE + RETRY_AGE
-        elif compare(pinned[source].values(), head) != "same" and head != seen[source].get("head"):
+        elif compare(pinned[source].values(), head) != "same" and head not in seen[source].get("heads", []):
             lines.append(f"Upstream moved: {source.removeprefix('https://github.com/')} ({len(pinned[source])} skills pinned "
                          "here). Nothing was changed. Triage it with docs/ADOPT_LOOP_2_1_R.md when it matters.")
         if head:
-            seen[source]["head"] = head
+            seen[source]["heads"] = [*[h for h in seen[source].get("heads", []) if h != head], head][-20:]
     path.write_text(json.dumps(seen), encoding="utf-8")
     return lines
 
