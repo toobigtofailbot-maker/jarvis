@@ -25,12 +25,12 @@ The owner approved an accelerated JARVIS-003 XL roadmap on 2026-12-31: autonomou
 
 ## When a dedicated server is justified
 The owner's long-term choice is a dedicated AlphaVPS server, separate from the trading server. Do not recommend buying it before all of these hold:
-1. At least two real objectives in a row are accepted without repairing the harness meanwhile. In JARVIS-002, Runs C and D were, one after the other at the unchanged harness `f09c222`, but each needed three continuations by the operator. Run A and Run B were not accepted.
+1. At least two real objectives in a row are accepted without repairing the harness meanwhile. In JARVIS-002, Runs C and D were accepted on the same harness version `f09c222`. But Run C exposed a fault in the harness that was repaired on the branch meanwhile (`b95b52f`), and each run needed three continuations by the operator. Run A and Run B were not accepted.
 2. The remaining gates that matter next need a server: a 24-hour soak (B10), recovery on another host (B09), a real network boundary and one operating-system user per project (B05), an independent monitor (B12).
 3. The official unattended Codex login has been checked against the provider's current terms for a server, and a worker boundary for Linux exists (a cgroup per job, see [OPERATIONS](OPERATIONS.md)).
 4. Memory, disk and processor use of a full day on the workstation is measured, so the size is chosen from numbers.
 
-Then tell the owner: the recommended configuration, the monthly cost at that date, the purpose, and what is ready to deploy. Status 2026-12-31: the first is met in the letter, the second holds, the third and fourth are not met, so nothing should be bought.
+Then tell the owner: the recommended configuration, the monthly cost at that date, the purpose, and what is ready to deploy. Status 2026-12-31: the second holds, the first, third and fourth are not met, so nothing should be bought.
 
 ## B01–B26 acceptance mapping
 | ID | Milestone | Acceptance / evidence |

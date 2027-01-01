@@ -14,9 +14,10 @@ JARVIS planned and completed two real objectives of two dependent steps each, wi
 The hidden tests were written by the lead before the runs and never shown to workers. They passed on versions that the checker rightly rejected, so they are supporting evidence only.
 
 ## Limits that matter
-- **Continuations.** After three rejected reviews a task stops. The operator may continue it, which gives three more reviews by the same checker under the same rules. Runs A, C and D had three continuations each, B none. During the work the lead first called Run C's second continuation its last, then allowed the same number as in Run A.
+- **Continuations.** After three rejected reviews a task stops. The operator may continue it, which gives three more reviews by the same checker under the same rules. Runs A, C and D had three continuations each, B none. Run A's last one ran only the one review that was still waiting, after its job budget was raised by one. During the work the lead first called Run C's second continuation its last, then allowed the same number as in Run A.
 - **A against B is inconclusive.** Neither was accepted, it is one pair, B ran second, and the brief asks for a step order that one worker cannot show.
-- **Two harness versions.** The first 13 jobs of Run A used `491ce1a`. The rest of A and all of B, C and D used `f09c222`, which an independent reviewer had approved. Prompts, skills, model and effort were the same. What changed is the job budget, the reading of the allowance and the handling of interrupted work, so job counts of Run A's first part do not compare with the others.
+- **The merged harness is a third version.** `jarvis/worker.py` and `config/runner.json` changed after `f09c222`: cleaner handling of ended processes, a pause when the isolation check runs out of time, and protected licence files. No real worker job has run on it. It has tests only.
+- **Two harness versions in the runs.** The first 13 jobs of Run A used `491ce1a`. The rest of A and all of B, C and D used `f09c222`, which an independent reviewer had approved. Prompts, skills, model and effort were the same. What changed is the job budget, the reading of the allowance and the handling of interrupted work, so job counts of Run A's first part do not compare with the others.
 - **Same provider.** Maker and checker are separate sessions with separate credentials of one provider and may share blind spots.
 - **No savings claim.** Nothing here shows that several steps, skills or free models save anything.
 

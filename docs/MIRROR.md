@@ -29,14 +29,15 @@ Get hosted checks running on day one with a trivial change, and do the hostile r
 | The isolation check is quick | It once took longer than its limit after a crash, and the runner stopped with an error | A timeout there now pauses the runner; tested against the old code |
 | Hidden tests and the reviewer agree | The lead's hidden tests passed on the last heads of all four runs while the reviewer still found real, rare defects. In Run D one was serious: a correction from another project could block a valid local one | A hidden test pass is never reported as acceptance |
 | The comparison of several steps with one worker gives an answer | Neither run was accepted, and the brief wants the first part accepted before the second is built, which one worker cannot show | Before a comparison, check the brief for criteria that one side cannot meet |
-| The harness tests are reliable | Killing a process group is not immediate, so a test failed at random, and a worker then loosened that test | The runner waits until the processes are gone. Running the original tests against the change exposed the loosening |
+| The harness tests are reliable | Killing a process group is not immediate, so a test failed at random, and a worker then loosened that test | On Linux the runner waits until the processes are gone. On Windows a test of the heartbeat still failed once in five runs, because a file was not yet released. Running the original tests against the change exposed the loosening |
 | A daily job cap paces the work | The subscription window filled first | The runner reads the real quota before every job and pauses at 95% |
 | A clean local secret scan predicts the hosted one | The hosted scan reads every branch and failed on invented test values of another one | Scan all remote branches before pushing; exceptions are the same on every open branch |
 | The runtime stays up | A person restarted the computer. Every task and record was there afterwards, but the runtime did not start by itself | Start it again by hand; a server or a restart policy fixes this later |
 
 ## Proposed for the next objective, not done here
-1. One trusted function that cleans text for display, used by all modules. The two accepted filters stay as they are until then.
+1. One trusted function that cleans text for display, used by all modules. The two accepted filters stay as they are until then. Known in them: `diagnostics.py` is slow on one escape character followed by many line breaks (19 s for 50,000 characters; the runner cuts summaries at 3,900), and the preview keeps the character that reverses text direction (U+202E), which `diagnostics.py` removes.
 2. A "must fix" names a situation from the described use. Anything rarer is recorded, not blocking. This changes the acceptance policy, so it needs its own review and a matched trial.
 3. A blocked step keeps its last head, as an objective already does.
 4. `jarvis/diagnose.py` calls an objective in `triage` "waiting", because the brief did not name that state. Run A looks healthier than it is there.
 5. Restart policy for the runtime containers.
+6. On Windows, wait until an ended job's processes have released their files.

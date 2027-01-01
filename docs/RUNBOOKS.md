@@ -1,5 +1,5 @@
 # Runbooks for work that waits on something external
-Nothing here has been executed. Each closes a named row of the [ledger](VERIFICATION_LEDGER.md) only when its proof is recorded.
+Nothing here has been executed, except branch protection. Each closes a named row of the [ledger](VERIFICATION_LEDGER.md) only when its proof is recorded.
 
 ## Dedicated Linux host (B05, B10)
 Needs: a server that is not the trading server, Docker Engine, Python 3.14, Node 22.

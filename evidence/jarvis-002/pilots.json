@@ -20,14 +20,14 @@
    "hidden_tests_on_last_head": "11 of 11",
    "last_finding": "JSON numbers a hair above a limit are rounded to the limit, so an alert is missed",
    "jobs": 22,
-   "worker_seconds": 3434,
+   "worker_seconds": 3443,
    "input_tokens": 10257154,
    "cached_input_tokens": 9632861,
    "output_tokens": 47095,
    "interventions": {
     "operator_unblocks": 3,
     "budget_raised": "8, then 9 to run one pending review",
-    "harness": "one flaky harness test cost three failed test checks and one unrelated repair"
+    "harness": "one unreliable harness test caused three rejections (native runs 21, 24 and 31) and one unrelated repair"
    },
    "runner_restarts": 3,
    "skill_receipts": 22
@@ -43,7 +43,7 @@
     "a restart can repeat an alert already printed"
    ],
    "jobs": 5,
-   "worker_seconds": 1094,
+   "worker_seconds": 1095,
    "input_tokens": 2567330,
    "cached_input_tokens": 2438787,
    "output_tokens": 15609,
@@ -123,7 +123,7 @@
   "decision": "use the per-objective budget code for the rest of Run A and for Runs B, C and D, at exactly f09c222390a10e929689859ea3a209b841dea648",
   "evidence": [
    "independent review of 491ce1a..f09c222 (budget, quota and recovery code): changes required at 0ab718b, approved at f09c222",
-   "live signed-in quota reading before every real job since then, never above the 95% pause limit, included use only"
+   "live signed-in quota reading before every real job since then (84 of 97, allowance-readings.json), highest 85%, included use only"
   ],
   "effect_on_comparability": [
    "worker prompts, skills, model, effort and worker-visible base are the same in both harness revisions",
@@ -150,11 +150,11 @@
   "terminal_sequences": 14,
   "own_tests_or_lint": 4,
   "other": 17,
-  "note": "total from the native records; 35 have a kept log and were counted by the lead by their first finding, 5 early ones of Run A have none. One rejection of Run A came from an unreliable harness test"
+  "note": "total from the native records; 35 have a kept log and were counted by the lead by their first finding, 5 early ones of Run A have none. Three rejections of Run A (native runs 21, 24 and 31) came from an unreliable harness test"
  },
  "totals": {
   "jobs": 97,
-  "worker_seconds": 17537,
+  "worker_seconds": 17547,
   "input_tokens": 41182358,
   "cached_input_tokens": 39039416,
   "output_tokens": 198083,

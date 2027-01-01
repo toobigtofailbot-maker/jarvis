@@ -16,7 +16,7 @@ Some skill files in this repository are copies of other people's work. Each stay
 
 ## Changes made to the copies
 - `codex/` copies of code-simplifier, prompt-optimizer, post-patch-validation, systematic-debugging and verification-before-completion: `SKILL.md` was modified by adding a "Codex installation compatibility boundary" section. The modified post-patch-validation is an adaptation and is itself offered under CC BY-SA 4.0.
-- spec-kit: both hosts' `SKILL.md` files were rendered from the upstream command templates; the `codex/` ones also add a "Codex compatibility" section.
+- spec-kit: both hosts' `SKILL.md` files, and the `UPSTREAM_SKILL.md` files in `codex/`, were rendered from the upstream command templates; the `codex/` ones also add a "Codex compatibility" section.
 - `PROVENANCE.json` and `UPSTREAM-LICENSE` files were added next to some copies.
 - The remaining files match their upstream revision, apart from line endings.
 
