@@ -17,7 +17,7 @@ class ReconcilePreviewTests(unittest.TestCase):
 
     def preview(self, as_json):
         command = [
-            sys.executable, "-m", "jarvis.reconcile_preview", "--project", "P",
+            sys.executable, "-X", "utf8", "-m", "jarvis.reconcile_preview", "--project", "P",
             "--records", self.records, "--corrections", self.corrections,
         ]
         if as_json:
@@ -55,6 +55,16 @@ class ReconcilePreviewTests(unittest.TestCase):
             ["Will be true", "A B: one  two three red!"], 0,
         )
 
+    def test_control_inside_color_sequence(self):
+        self.check_preview(
+            [record("A", "a\x1b[3\x001mb")], [], ["Will be true", "A: ab"], 0,
+        )
+
+    def test_lone_surrogate(self):
+        self.check_preview(
+            [record("A", "\ud800")], [], ["Will be true", "A: ?"], 0,
+        )
+
     def test_chain_removals_and_rejections(self):
         records = [
             record("Z", "deleted-secret"), record("A", "corrected-secret"),
@@ -81,7 +91,7 @@ class ReconcilePreviewTests(unittest.TestCase):
             self.records.write_bytes(b"[]")
             self.corrections.write_bytes(b"[]")
             path.unlink()
-            for data in (None, b"[", b"{}"):
+            for data in (None, b"[", b"{}", b"[NaN]", b"[Infinity]", b"[-Infinity]"):
                 if data is not None:
                     path.write_bytes(data)
                 self.check_error(path, data)

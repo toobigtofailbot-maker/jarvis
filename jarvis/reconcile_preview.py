@@ -9,8 +9,12 @@ from pathlib import Path
 from jarvis.reconcile import reconcile
 
 
+def reject_constant(value):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
 def read_export(path):
-    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
     if not isinstance(rows, list):
         raise ValueError("expected a list")
     return rows
@@ -21,7 +25,8 @@ def display(value):
     text = re.sub(
         r"(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"
         r"|(?:\x1b[PX^_]|\x90|\x98|\x9e|\x9f)[^\x1b\x9c]*(?:\x1b\\|\x9c|$)"
-        r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
+        # CSI allows embedded controls except CAN, SUB and ESC.
+        r"|(?:\x1b\[|\x9b)[\x00-\x17\x19\x1c-\x3f\x7f]*[@-~]"
         r"|\x1b[ -/]*[0-~]",
         "", value)
     return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", text)
@@ -61,6 +66,7 @@ def main():
     if args.json:
         print(json.dumps(result))
     else:
+        sys.stdout.reconfigure(errors="replace")
         print_preview(result)
     return int(bool(result["rejected"]))
 
