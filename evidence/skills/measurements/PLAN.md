@@ -16,3 +16,12 @@
   hidden_debug.py  8af095d4afbc8ac4dd2b8cba7333bde788384cf650ae1f6807733e7f36d1a588
   hidden_review.py a0857ba8514d274115d3f9af8d48a61a4fb3326c0e7a4e4be3725d2cebc41db5
 - Not measured: Caveman and test-driven-development are not installed here; Spec-Kit needs multi-day tasks.
+
+## Second comparison, fixed before its first run: routed skills together against a plain session
+- 3 tasks on a copy of main (route.py Context7 bug, a new data-screen rule, a new --since option) x plain / bundle x 2 = 12 runs.
+- plain: AGENTS.md, CLAUDE.md and project skills removed from the copy. bundle: AGENTS.md plus the skill files
+  `route.py` picked for the task, and Context7 where the route named it.
+- Both arms still receive this session's CLAUDE.md, which every subagent loads.
+- Pass: black-box hidden checks and the module's existing tests. Reported: total tokens, time, tool calls.
+- FreeLLMAPI (router only on the owner's machine) and TokenEconomizer (not installed) are not in it: not measured.
+- hidden_bundle.py SHA-256: 4f4978a5162697d2f2e210ccee6fb533419d037f71259005cdbd1c6097f64d5b
