@@ -18,7 +18,7 @@ Words used here: **installed** means the files are on the host; **opened** means
 
 **Cost and limits** ([plans page](https://context7.com/docs/plans-pricing), read 2027-01-01). A free account has 1,000 calls a month, then stops, with 20 a day after that. Without a key it works at a lower, unpublished rate. JARVIS uses it without a key: no account was created and nothing is charged. Pro is $10 a seat a month and was not bought.
 
-**Recurring use.** The router requires `context7` when the session edits files and the task says API, SDK, library, framework, upgrade, integration or dependency, or names SQLite, FTS5, Hermes, Docker, React or Next.js (the `library` stage in `config/routing.json`). Other library names are not recognised until added there. Mentions of flags, configuration or Codex only suggest it.
+**Recurring use.** Adaptive, by the owner's decision of 2027-01-01. The router requires `context7` when the session edits files and the task is an upgrade or migration, depends on a version or a changed or deprecated API, quotes a failure that looks like one, involves unfamiliar or uncertain functionality, or conflicting documentation (the `library` stage in `config/routing.json`). Other mentions of a library, SDK, framework or tool only offer it. The word patterns cannot know what a session finds unfamiliar: use it then without being told.
 
 **If it fails.** Use the official documentation and write down that Context7 was not used and why.
 
@@ -72,7 +72,7 @@ Earlier sessions (old account, claude.ai connector) made their own queries; they
 ## How routing is enforced
 - A `UserPromptSubmit` hook routes each prompt and records what the route requires (`runs/routing/<session>/state.json`).
 - A `Stop` hook checks the session log. If the session edited files and a required skill was not opened, the session is sent back with the list. A `skipped <name>: <why>` line no longer replaces the skill; the reason is kept in the record. This happens twice; the third time it may stop and the record says `unmet`. Your own instruction does set skills aside, and the record says `waived`. It has to stand alone as the whole prompt, or as its first or last paragraph, such as "Open no skills." or "Skip ponytail."; the same words inside other text do not count. It covers the changes made in answer to that prompt, not earlier or later ones. A live test showed why: a session excused all three required skills with one line each and finished.
-- Required: `objective-delivery` and `ponytail` always; `context7` for the words listed under Context7 above; `systematic-debugging` for failures; `security-review` for authority and secrets; `ponytail-review` for reviews; `verification-before-completion` when finishing.
+- Required: `objective-delivery` and `ponytail` always; `context7` for the cases listed under Context7 above; `systematic-debugging` for failures; `security-review` for authority and secrets; `ponytail-review` for reviews; `verification-before-completion` when finishing.
 - Claude Code reads the hooks from `.claude/settings.json`, Codex from `.codex/hooks.json`. Codex runs project hooks only after you trust them with `/hooks`. Until then Codex has only the line in `AGENTS.md`. In a linked Git worktree Codex takes hooks from the main checkout's `.codex` folder, not the worktree's (seen with 0.180.0, whose source says the same), so every worktree is routed once the main checkout's branch has this file and you have trusted it, and none before. A worktree on a branch without `scripts/route.py` gets no route and no error.
 
 **What has been verified.** Unit tests, and a replay of the hook commands on one real Claude Code log and one real Codex log (`evidence/skills/hook-replay.json`). Claude Code in the desktop app has since fired both hooks and called Context7 for the route; no file changed in that session, so nothing was blocked (`evidence/skills/context7/claude-desktop-hooks.json`). Codex has not been seen firing them.
@@ -115,6 +115,17 @@ Not recommended now: Composio, Apify, the full Superpowers pack, Compound Engine
 
 ## Not known
 Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. The Claude Code command line could not sign in headless here; the Claude Code receipt for Context7 comes from the desktop app.
+
+## How routing learns from results
+Only the required skills are gates; everything else is offered. A measured result goes in the capability's row in `config/engineering_capabilities.json`, the existing registry:
+
+```json
+"results": [{"size": "medium", "evidence": "evidence/...", "date": "2027-01-01",
+             "with":    {"runs": 12, "accepted": 11, "tokens": 610000, "seconds": 130, "rework": 0},
+             "without": {"runs": 12, "accepted": 11, "tokens": 580000, "seconds": 70,  "rework": 0}}]
+```
+
+`size` is `small`, `medium` or `complex`; `accepted` counts runs accepted by a check the maker did not write; `tokens`, `seconds` and `rework` are means per run. A row counts only when it is not `small` and each arm has at least 10 runs. The one thing results change: a capability that every counted row shows as no better and dearer stops being offered. Required skills and the `gates` list in `config/routing.json` are never changed by results. Nothing is recorded there yet.
 
 ## Cloud sessions and where to run a task
 A cloud thread of a Claude Project loads the repository's `CLAUDE.md` and skills, but runs none of its hooks and loads no `.mcp.json` server ([docs](https://code.claude.com/docs/en/claude-projects); seen 2027-01-01). So in the cloud:
