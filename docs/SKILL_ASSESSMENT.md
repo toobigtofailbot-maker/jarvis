@@ -75,11 +75,11 @@ Earlier sessions (old account, claude.ai connector) made their own queries; they
 - Required: `objective-delivery` and `ponytail` always; `context7` for the words listed under Context7 above; `systematic-debugging` for failures; `security-review` for authority and secrets; `ponytail-review` for reviews; `verification-before-completion` when finishing.
 - Claude Code reads the hooks from `.claude/settings.json`, Codex from `.codex/hooks.json`. Codex runs project hooks only after you trust them with `/hooks`. Until then Codex has only the line in `AGENTS.md`. In a linked Git worktree Codex takes hooks from the main checkout's `.codex` folder, not the worktree's (seen with 0.180.0, whose source says the same), so every worktree is routed once the main checkout's branch has this file and you have trusted it, and none before. A worktree on a branch without `scripts/route.py` gets no route and no error.
 
-**What has been verified.** Unit tests, and a replay of the hook commands on one real Claude Code log and one real Codex log (`evidence/skills/hook-replay.json`). Claude Code in the desktop app has since fired both hooks and called Context7 for the route; no file changed in that session, so nothing was blocked. Codex has not been seen firing them.
+**What has been verified.** Unit tests, and a replay of the hook commands on one real Claude Code log and one real Codex log (`evidence/skills/hook-replay.json`). Claude Code in the desktop app has since fired both hooks and called Context7 for the route; no file changed in that session, so nothing was blocked (`evidence/skills/context7/claude-desktop-hooks.json`). Codex has not been seen firing them.
 
 **What this does not enforce.** JARVIS workers run with hooks off, so worker runs are not covered: their skills are chosen by `jarvis/skills.py`, which records whether each was loaded and blocks nothing. A session that changes files only through shell commands is not detected as having changed them. Opened is not applied. A person can turn hooks off.
 
-**Merge order.** The pull request that turns hooks off in workers (branch `claude/worker-privacy`) merges first. Without it a Claude worker would run a hook script from its own checkout.
+**Workers and these hooks.** Workers start with hooks and project settings off (`jarvis/worker.py`), so a worker does not run a hook script from its own checkout.
 
 ## How discovery works
 - `--usage` reads this project's local Claude Code and Codex logs and lists what was opened or called. A read that failed still counts. Of other projects it reads only the first lines of each log, at most 20, to learn the folder.
@@ -114,4 +114,4 @@ Upstream on 2027-01-01: ICM, Addy Osmani, TokenEconomizer and OpenAI's skills ar
 Not recommended now: Composio, Apify, the full Superpowers pack, Compound Engineering, any paid plan.
 
 ## Not known
-Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. Claude Code was not run headless here. Your user settings point the command line at a local proxy (127.0.0.1), and without those settings it is not signed in, so no Claude Code receipt for Context7 exists from this work.
+Use by Claude Code cloud sessions and in the old account's threads. Whether any skill changed the quality of an accepted result. Context7's refresh schedule. The per-skill behaviour of Hermes's 185 bundled skill files. The Claude Code command line could not sign in headless here; the Claude Code receipt for Context7 comes from the desktop app.
