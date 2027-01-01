@@ -1,6 +1,5 @@
 """Development routing: what a task is offered, what is reported missing, and what counts as use."""
-import sys
-import json, os, pathlib, shutil, subprocess, tempfile, unittest
+import json, os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 from scripts import route
@@ -238,6 +237,25 @@ class Watch(unittest.TestCase):
         self.watch(100.5)
         self.watch(101)
         self.assertEqual(self.asked, ["r0", "r0"])
+
+    def test_a_record_of_the_wrong_type_does_not_stop_the_checks(self):
+        self.path.parent.mkdir()
+        self.path.write_text('{"r0": {"at": null}}', encoding="utf-8")
+        self.watch(100)
+        self.assertIn("r0", self.asked)
+
+    def test_a_timeout_ends_the_helper_git_started_too(self):
+        self.path.parent.mkdir()
+        beat, stub = self.path.parent / "beat", self.path.parent / "git.py"
+        helper = f"import time\nwhile True: open({str(beat)!r}, 'a').write('.'); time.sleep(0.1)"
+        stub.write_text(f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {helper!r}])\ntime.sleep(60)\n",
+                        encoding="utf-8")
+        self.addCleanup(setattr, route, "GIT", route.GIT)
+        route.GIT = [sys.executable, str(stub)]
+        self.assertIsNone(route.head_of("anything", 5))
+        size = beat.stat().st_size
+        time.sleep(1)
+        self.assertEqual(beat.stat().st_size, size)
 
     def test_a_source_that_cannot_be_asked_gives_nothing(self):
         self.assertIsNone(route.head_of(str(self.path / "no-such-repository"), 5))
