@@ -3,7 +3,7 @@
 The CaptureX classes run the real CLIs against a made-up home full of markers and a local server that records what
 would have gone to the model. No account or credential is involved. They are skipped where a CLI is not installed.
 """
-import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, unittest
+import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 from jarvis import worker as w
 
@@ -19,7 +19,8 @@ class Flags(unittest.TestCase):
         self.tmp = pathlib.Path(tmp.name)
 
     def env(self, **values):
-        return mock.patch.dict(os.environ, {"JARVIS_CODEX_HOME": str(self.tmp), **values})
+        return mock.patch.dict(os.environ, {"JARVIS_CODEX_HOME": str(self.tmp),
+                                            "JARVIS_CLAUDE_CONFIG_DIR": str(self.tmp), **values})
 
     def test_codex_turns_off_account_features_and_machine_context(self):
         for session in (None, "0123456789abcdef"):
@@ -32,12 +33,14 @@ class Flags(unittest.TestCase):
 
     def test_claude_loads_nothing_of_the_person_or_the_checkout(self):
         provider = w.Claude(["claude"])
+        with self.env():
+            env = provider.env()
         argv = provider.argv(w.Job("j", "p", "."), self.tmp)
         self.assertIn("--safe-mode", argv)
         self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
         self.assertEqual(json.loads(argv[argv.index("--settings") + 1]), {"disableAllHooks": True})
         self.assertIn("--system-prompt", argv)
-        env = provider.env()
+        self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(self.tmp.resolve()))
         self.assertEqual((env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], env["ENABLE_CLAUDEAI_MCP_SERVERS"]), ("1", "false"))
 
     def test_keys_and_proxy_settings_never_reach_a_worker(self):
@@ -58,22 +61,135 @@ class Flags(unittest.TestCase):
                 (self.tmp / name).unlink()
         self.assertFalse((self.tmp / "runs").exists(), "no attempt may start")
 
+    def test_the_end_to_end_stand_in_recognises_the_quota_question(self):
+        brain = str(pathlib.Path(__file__).parent / "fixtures/fake_brain.py")
+        with self.env():        # unrecognised, it reads stdin and every end-to-end job waits out the limit
+            began = time.monotonic()
+            self.assertIsNone(w.Codex([sys.executable, brain, str(self.tmp)]).quota(30))
+            self.assertLess(time.monotonic() - began, 15)
+
     def test_the_review_entry_point_stops_before_paid_use(self):
         for left in ({"included": False, "percent": 1}, {"included": True, "percent": 95}):
             with self.env(), mock.patch.object(w.Codex, "pinned", return_value="codex"), \
-                    mock.patch.object(w.Codex, "check_isolation"), mock.patch.object(w.Codex, "quota", return_value=left), \
+                    mock.patch.object(w.Codex, "check_auth"), mock.patch.object(w.Codex, "check_isolation"), \
+                    mock.patch.object(w.Codex, "quota", return_value=left), \
                     mock.patch.object(w, "run") as run, mock.patch.object(sys, "stdin"), mock.patch.object(sys, "stdout"), \
                     mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
                 w.main(["."])
             run.assert_not_called()
 
-    def test_a_home_signed_in_for_workers_replaces_the_personal_one(self):
+    def test_a_run_starts_the_model_with_the_workers_home(self):
+        for cls, var in ((w.Codex, "CODEX_HOME"), (w.Claude, "CLAUDE_CONFIG_DIR")):
+            seen, real = [], subprocess.Popen
+
+            def spy(cmd, *a, seen=seen, real=real, **k):
+                seen.append((cmd, k.get("env")))
+                return real(cmd, *a, **k)
+            provider = cls([sys.executable, FAKE, cls.name])
+            with self.env(**{var: "the-persons"}), mock.patch.object(subprocess, "Popen", spy):
+                w.run(provider, w.Job(cls.name, "p", str(self.tmp)), self.tmp / "runs", extra_env={var: "the-persons"})
+            model = [env for cmd, env in seen if "exec" in cmd or "-p" in cmd]
+            self.assertEqual([env[var] for env in model], [str(self.tmp.resolve())], cls.name)
+
+    def test_claude_starts_nothing_without_a_clean_home_of_its_own(self):
+        user, home = self.tmp / "user", self.tmp / "worker"
+        (user / ".claude").mkdir(parents=True)
+        home.mkdir()
+        (home / ".claude.json").write_text('{"env": {"ANTHROPIC_BASE_URL": "x"}}', encoding="utf-8")
+        provider = w.Claude(["no-such-codex"])
+        with mock.patch.object(pathlib.Path, "home", return_value=user):
+            for value in (str(self.tmp / "none"), str(user / ".claude"), str(user), str(home), ""):
+                seen, run, popen = self.launches()
+                with self.subTest(value), mock.patch.dict(os.environ, {"JARVIS_CLAUDE_CONFIG_DIR": value}), run, popen:
+                    for entry in (provider.version, provider.check_auth,
+                                  lambda: w.run(provider, w.Job("j", "p", str(self.tmp)), self.tmp / "runs")):
+                        with self.assertRaises(w.IsolationUnavailable):
+                            entry()
+                    self.assertEqual(seen, [])
+            (home / ".claude.json").write_text("{}", encoding="utf-8")
+            (home / ".config.json").write_text('{"env": {"ANTHROPIC_BASE_URL": "x"}}', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"JARVIS_CLAUDE_CONFIG_DIR": str(home)}), \
+                    self.assertRaises(w.IsolationUnavailable):
+                provider.env()
+
+    def test_a_workers_codex_config_holds_nothing_of_a_persons_setup(self):
+        provider = w.Codex(["codex"])
+        with self.env():
+            (self.tmp / "config.toml").write_text('[windows]\nsandbox = "elevated"\n', encoding="utf-8")
+            provider.env()
+            for text in ('[mcp_servers.mine]\ncommand = "x"\n', 'notify = ["x"]\n', 'openai_base_url = "x"\n',
+                         '[projects.x]\ntrust_level = "trusted"\n', "not toml ["):
+                (self.tmp / "config.toml").write_text(text, encoding="utf-8")
+                with self.subTest(text), self.assertRaises(w.IsolationUnavailable):
+                    provider.env()
+
+    def launches(self):
+        """Records every launch of the made-up CLI, whichever function starts it. Others, like git, pass."""
+        seen = []
+
+        def spy(real):
+            def start(cmd, *a, **k):
+                if str(cmd[0]) == "no-such-codex":
+                    seen.append((cmd, k.get("env")))
+                    raise AssertionError("launched")
+                return real(cmd, *a, **k)
+            return start
+        return seen, mock.patch.object(subprocess, "run", spy(subprocess.run)), \
+            mock.patch.object(subprocess, "Popen", spy(subprocess.Popen))
+
+    def test_nothing_is_launched_before_the_worker_home_is_checked(self):
+        user, home = self.tmp / "user", self.tmp / "worker"
+        (user / ".codex").mkdir(parents=True)
+        (user / ".codex/config.toml").write_text("mine", encoding="utf-8")
+        home.mkdir()
+        (home / "AGENTS.md").write_text("mine", encoding="utf-8")
+        secret = self.tmp / "secret"
+        secret.write_text("x", encoding="utf-8")
+        provider = w.Codex(["no-such-codex"])
+        entries = {
+            "version": provider.version, "check_auth": provider.check_auth, "quota": provider.quota,
+            "check_isolation": lambda: provider.check_isolation([secret], []),
+            "run": lambda: w.run(provider, w.Job("j", "p", str(self.tmp)), self.tmp / "runs"),
+        }
+        seen, run, popen = self.launches()
+        with mock.patch.object(pathlib.Path, "home", return_value=user), run, popen:
+            for label, value in (("no worker home", None), ("missing", str(self.tmp / "none")),
+                                 ("the personal home", str(user / ".codex")), ("personal instructions", str(home))):
+                with mock.patch.dict(os.environ, {"CODEX_HOME": str(user / ".codex")}):
+                    os.environ.pop("JARVIS_CODEX_HOME", None)
+                    if value:
+                        os.environ["JARVIS_CODEX_HOME"] = value
+                    for name, entry in entries.items():
+                        with self.subTest(label, entry=name), self.assertRaises(w.IsolationUnavailable):
+                            entry()
+                    with self.subTest(label, entry="python -m jarvis.worker"), mock.patch.object(w.Codex, "pinned",
+                            return_value="no-such-codex"), self.assertRaises(SystemExit) as stopped:
+                        with mock.patch.object(sys, "stdin"), mock.patch.object(sys, "stdout"), mock.patch.object(sys, "stderr"):
+                            w.main([str(self.tmp)])
+                    self.assertIn("home", str(stopped.exception))
+        self.assertEqual(seen, [])
+        self.assertFalse((self.tmp / "runs").exists())
+
+    def test_every_launch_gets_the_worker_home(self):
+        provider = w.Codex(["no-such-codex"])
+        seen, run, popen = self.launches()
+        with self.env(CODEX_HOME="the-persons"), run, popen:
+            for entry in (provider.version, provider.check_auth, provider.quota):
+                try:
+                    entry()
+                except AssertionError:
+                    pass
+            self.assertEqual(provider.env({"CODEX_HOME": "the-persons"})["CODEX_HOME"], str(self.tmp.resolve()))
+        self.assertEqual({env["CODEX_HOME"] for _, env in seen}, {str(self.tmp.resolve())})
+        server = next(cmd for cmd, _ in seen if "app-server" in cmd)
+        self.assertIn("apps", [server[i + 1] for i, a in enumerate(server) if a == "--disable"])
+        self.assertEqual(len(seen), 3)
+
+    def test_the_workers_home_is_never_the_personal_one(self):
         with mock.patch.object(pathlib.Path, "home", return_value=self.tmp), \
                 mock.patch.dict(os.environ, {"CODEX_HOME": "personal"}):
             os.environ.pop("JARVIS_CODEX_HOME", None)
-            self.assertEqual(w.Codex.home(), pathlib.Path("personal").resolve())
-            (self.tmp / ".codex-jarvis").mkdir()
-            self.assertEqual(w.Codex(["codex"]).env()["CODEX_HOME"], str(self.tmp / ".codex-jarvis"))
+            self.assertEqual(w.Codex.home(), (self.tmp / ".codex-jarvis").resolve())
 
 
 class Capture(unittest.TestCase):
@@ -98,7 +214,8 @@ class Capture(unittest.TestCase):
             do_HEAD = do_GET
 
             def do_POST(self):
-                bodies.append(self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8", "replace"))
+                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8", "replace")
+                bodies.append(str(self.headers) + body)
                 self.send_response(400)
                 self.end_headers()
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -156,6 +273,18 @@ class CaptureCodex(Capture):
                 del argv[i - 1:i + 1]
         return self.send(argv[:-1] + self.provider + ["-"], {"CODEX_HOME": str(self.codex)})
 
+    def test_helpers_never_load_the_personal_config(self):
+        self.write(self.codex / "config.toml", "not toml [")        # loading it is an error Codex reports
+        (self.home / ".codex-jarvis").mkdir()
+        made_up = {"HOME": str(self.home), "USERPROFILE": str(self.home), "CODEX_HOME": str(self.codex)}
+        with mock.patch.dict(os.environ, made_up), mock.patch.object(pathlib.Path, "home", return_value=self.home):
+            os.environ.pop("JARVIS_CODEX_HOME", None)
+            bare = subprocess.run([pinned_codex(), "login", "status"], env=w.worker_env(), capture_output=True, text=True)
+            self.assertIn("config.toml", bare.stderr, "the control must show the personal config being read")
+            mine = w.Codex([pinned_codex()])._query("login", "status")
+        self.assertNotIn("config.toml", mine.stdout + mine.stderr)
+        self.assertIn("Not logged in", mine.stdout + mine.stderr)
+
     def test_nothing_personal_is_sent(self):
         bare = self.send([pinned_codex(), "exec", "--skip-git-repo-check", *self.provider, "-"],
                          {"CODEX_HOME": str(self.codex)})
@@ -172,7 +301,8 @@ class CaptureCodex(Capture):
         self.assertEqual(self.ran(), [])
 
     def test_a_resumed_worker_takes_the_same_flags(self):
-        session = json.loads(self.worker() and self.bodies[0])["prompt_cache_key"]
+        self.worker()
+        session = json.loads(self.bodies[0].split("\n\n", 1)[1])["prompt_cache_key"]      # after the headers
         sent = self.worker(session)
         self.assertGreater(sent.count('"hello"'), 1, "the earlier turn is there, so it really resumed")
         self.assertNotIn("MARK_", sent)
@@ -195,15 +325,37 @@ class CaptureClaude(Capture):
         self.write(config / "CLAUDE.md", "MARK_GLOBAL\n")
         self.write(self.wt / "CLAUDE.md", "MARK_PROJECT_DOC\n")
         self.write(config / "skills/mine/SKILL.md", "---\nname: mine\ndescription: MARK_SKILL\n---\nx\n")
-        self.write(config / ".claude.json", json.dumps({"mcpServers": {"mine": self.server("ran-mcp")}}))
+        own = json.dumps({"mcpServers": {"mine": self.server("ran-mcp")},
+                          "env": {"ANTHROPIC_CUSTOM_HEADERS": "x-mine: MARK_GLOBALENV"}})
+        self.write(config / ".claude.json", own)
+        self.write(self.home / ".claude.json", own)
+        self.mine = self.home / ".claude-jarvis"
+        self.mine.mkdir()
         self.write(self.home / ".gitconfig", "[user]\n name=MARK_GITNAME\n email=mark@example.invalid\n")
         slug = "".join(c if c.isalnum() else "-" for c in str(self.wt.resolve()))
         self.write(config / "projects" / slug / "memory/MEMORY.md", "MARK_MEMORY\n")
+
+    def worker_environment(self, provider):
+        with mock.patch.object(pathlib.Path, "home", return_value=self.home), mock.patch.dict(os.environ):
+            os.environ.pop("JARVIS_CLAUDE_CONFIG_DIR", None)
+            return provider.env()
 
     def claude(self, argv, env):
         return self.send([*argv, "--model", "claude-sonnet-4-5"], {
             "CLAUDE_CONFIG_DIR": str(self.config), "ANTHROPIC_BASE_URL": self.url,
             "ANTHROPIC_API_KEY": "not-a-key", "CLAUDE_CODE_MAX_RETRIES": "0", **env})
+
+    def test_helpers_run_no_hooks_and_take_no_credential_from_settings(self):
+        exe = shutil.which("claude")
+        self.write(self.config / "settings.json", json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "made-up"}}))
+        made_up = {"HOME": str(self.home), "USERPROFILE": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config)}
+        with mock.patch.dict(os.environ, made_up), mock.patch.object(pathlib.Path, "home", return_value=self.home):
+            os.environ.pop("JARVIS_CLAUDE_CONFIG_DIR", None)
+            bare = subprocess.run([exe, "auth", "status"], env=w.worker_env(), capture_output=True, text=True, cwd=self.wt)
+            self.assertTrue(json.loads(bare.stdout)["loggedIn"], "the control must show the settings being applied")
+            mine = w.Claude([exe])._query("auth", "status", cwd=self.wt)
+        self.assertFalse(json.loads(mine.stdout)["loggedIn"])
+        self.assertEqual(self.ran(), [])
 
     def test_nothing_personal_is_sent(self):
         exe = shutil.which("claude")
@@ -212,8 +364,10 @@ class CaptureClaude(Capture):
         self.assertIn("ran-user-hook", self.ran())
         for mark in self.root.glob("ran-*"):
             mark.unlink()
+        self.assertIn("MARK_GLOBALENV", bare)
         provider = w.Claude([exe])
-        mine = {k: v for k, v in provider.env().items() if k not in w.ENV_ALLOW and k.upper() not in w.ENV_ALLOW}
+        env = self.worker_environment(provider)
+        mine = {k: v for k, v in env.items() if k == "CLAUDE_CONFIG_DIR" or k.upper() not in w.ENV_ALLOW}
         for mode in ("read", "write"):
             sent = self.claude(provider.argv(w.Job("j", "hello", str(self.wt), mode), self.root), mine)
             self.assertNotIn("MARK_", sent)

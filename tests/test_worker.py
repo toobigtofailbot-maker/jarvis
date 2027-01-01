@@ -4,7 +4,8 @@ from jarvis import capability, runner, worker as w
 
 FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
 SCHEMA = {"type": "object"}
-os.environ.setdefault("JARVIS_CODEX_HOME", "no-codex-home")     # never this computer's own
+os.environ.setdefault("JARVIS_CODEX_HOME", tempfile.mkdtemp())     # never this computer's own
+os.environ.setdefault("JARVIS_CLAUDE_CONFIG_DIR", tempfile.mkdtemp())
 
 
 def alive(pid):
