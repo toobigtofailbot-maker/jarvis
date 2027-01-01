@@ -28,6 +28,8 @@ python -m jarvis.discovery digest
 ```
 
 ## Install the media tools once
+`media.py` and `requirements.lock` arrive with the video-analysis pull request. Until then `analyze` reports a failure.
+
 A separate environment beside the checkout (`../discovery-env`, or `JARVIS_DISCOVERY_ENV`). The JARVIS runtime stays standard library only.
 ```
 py -3.11 -m venv ../discovery-env

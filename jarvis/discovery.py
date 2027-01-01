@@ -318,17 +318,21 @@ def media_tool(path, out):
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not python.is_file():
         raise ValueError("the media tools are not installed: see tools/discovery/README.md")
+    (out / "evidence.json").unlink(missing_ok=True)      # never read an earlier run's answer
     keep = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA") if k in os.environ}
     r = subprocess.run([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / "models")],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2000,
                        env={**keep, "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    written = out / "evidence.json"
+    result = json.loads(written.read_text(encoding="utf-8")) if written.is_file() else {}
     if r.returncode:
-        raise ValueError("analysis failed: " + (r.stderr.strip().splitlines() or ["no message"])[-1][:300])
-    return json.loads((out / "evidence.json").read_text(encoding="utf-8"))
+        why = result.get("failures", {}).get("input") or (r.stderr.strip().splitlines() or ["no message"])[-1]
+        raise ValueError("analysis failed: " + why[:300])
+    return result
 
 
 def analyze(item_id=None, tool=media_tool):
-    done, failed = [], {}
+    done, failed, partial = [], {}, {}
     chosen = [load(item_id)] if item_id else [i for i in items() if i.get("media") and not i["evidence"]]
     for item in chosen:
         if not item.get("media"):
@@ -341,9 +345,11 @@ def analyze(item_id=None, tool=media_tool):
             item["evidence"] = scrub(tool(path, home() / "evidence" / record_path(item["id"]).stem))
             save(item)
             done.append(item["id"])
+            if lost := item["evidence"].get("failures"):
+                partial[item["id"]] = lost       # analyze ID again once the cause is fixed
         except (ValueError, OSError, subprocess.TimeoutExpired) as e:
             failed[item["id"]] = str(e)[:300]
-    return {"analyzed": done, "failed": failed}
+    return {"analyzed": done, "partial": partial, "failed": failed}
 
 
 def assess(item_id, body):
