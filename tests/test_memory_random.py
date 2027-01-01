@@ -11,7 +11,8 @@ A provider session is modelled as its transcript: resuming it sends everything s
 import collections, json, pathlib, random, sys, tempfile, threading, unittest
 from unittest import mock
 
-from jarvis import context, improve, runner, worker
+from jarvis import context, improve, memory, runner, worker
+from jarvis.client import GatewayError
 from jarvis.control import Control
 from jarvis.memory import KINDS, Memory, Missing, Reader, Refused, Stale, line, safe
 
@@ -121,6 +122,11 @@ class World:
             def call(self, path, body=None):
                 if path == "memory/search":
                     return {"records": world.m.search(who, body["query"], kinds=body["kinds"], limit=body["limit"], budget=body["budget"])}
+                if path.startswith("memory/"):
+                    try:
+                        return world.m.get(who, path.removeprefix("memory/"))
+                    except Missing:
+                        raise GatewayError(404, "not-found", "no such record") from None
                 return {"reserved": True, "owned": True}
         return C()
 
@@ -333,6 +339,31 @@ class Faults(unittest.TestCase):
         with mock.patch.object(runner.Runner, "recall", lambda s, client, role, name, query, *, fresh=False: (
                 context.load(client, s.project, role, query))):
             self.steps(("work", "maker", True, ("delete", 0)))
+
+    def test_a_kill_before_the_fresh_attempt_does_not_resume_the_old_session(self):
+        """The runner stored the new context, then died before the new attempt began."""
+        self.w.apply(("add", "alpha", "learning", 0))
+        send, died = self.w.send, []
+
+        def killed_once(job, state):
+            if job.attempt == 2 and not died:
+                died.append(1)
+                raise KeyboardInterrupt
+            return send(job, state)
+        self.w.send = killed_once
+        with self.assertRaises(KeyboardInterrupt):
+            self.w.job("maker", "m1", None, "unknown", lambda: self.w.apply(("delete", 0)))
+        self.w.restart()
+        self.w.job("maker", "m1", None, "succeeded", None)
+        self.assertIsNone(self.w.leak)
+
+    def test_wording_too_unsafe_to_keep_goes_from_other_shelves_too(self):
+        r = self.add("fact qzq")
+        self.add("fact qzq", "operational")
+        with mock.patch.object(memory, "SECRET", memory.re.compile("first recorded")):
+            self.m.correct(OP_A, r["id"], 1, "fact clean", "", "x")
+        self.m.delete(OP_A, r["id"], "x")
+        self.assertEqual(self.titles(), [])
 
     def test_deleting_a_record_takes_it_out_of_the_improvement_task_made_from_it(self):
         g = gateway.Gateway.__new__(gateway.Gateway)
