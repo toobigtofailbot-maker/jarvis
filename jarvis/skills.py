@@ -12,7 +12,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "config/skills.json"
 FOLDER = ".agents/skills"           # protected, so a worker cannot rewrite its own instructions
 LIMIT = 3
-SEEN = 0.8                          # share of a skill's lines that a tool must have returned
 FIELDS = ("id", "version", "digest", "source", "license", "project", "status", "roles", "when", "purpose")
 
 
@@ -80,7 +79,7 @@ def receipt(role, provider, job, chosen, skipped, outputs):
     for r in chosen:
         want = _lines(r["text"])
         share = len(want & seen) / len(want)
-        rows.append({k: r[k] for k in ("id", "version", "digest")} | {"loaded": share >= SEEN, "lines_seen": round(share, 2)})
+        rows.append({k: r[k] for k in ("id", "version", "digest")} | {"loaded": want <= seen, "lines_seen": round(share, 2)})
     return {"role": role, "provider": provider, "job": job, "selected": rows, "skipped": skipped}
 
 

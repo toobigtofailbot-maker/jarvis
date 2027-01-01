@@ -94,6 +94,10 @@ class Receipts(Base):
             text = "\n".join(form.format(i, x) for i, x in enumerate(BODY.format("lean").splitlines(), 1))
             self.assertTrue(self.receipt(text)["selected"][0]["loaded"], form)
 
+    def test_all_but_the_last_line_is_not_a_load(self):
+        body = BODY.format("lean").splitlines(True)
+        self.assertFalse(self.receipt("".join(body[:-1]))["selected"][0]["loaded"])
+
     def test_text_may_arrive_in_pieces(self):
         body = BODY.format("lean").splitlines(True)
         self.assertTrue(self.receipt("".join(body[:5]), "".join(body[5:]))["selected"][0]["loaded"])
@@ -232,6 +236,38 @@ class GateEvidence(Base):
         with self.assertRaisesRegex(RuntimeError, "without a recorded skill offer"):
             self.runner().equip("maker", "x", self.wt, job="t-r1")
 
+    def test_a_job_does_not_run_without_an_always_skill(self):
+        (self.wt / skills.FOLDER / "lean" / "SKILL.md").unlink()
+        with self.assertRaisesRegex(RuntimeError, "cannot be offered: lean .absent"):
+            self.runner().equip("maker", "x", self.wt, job="t-r1")
+        self.rows[0]["status"] = "disabled"         # switched off on purpose: the job runs without it
+        self.runner().equip("maker", "x", self.wt, job="t-r2")
+
+    def test_the_planner_and_the_maker_go_through_the_gate(self):
+        """Without these calls their results would count with no skill read."""
+        class Gated(Exception):
+            pass
+
+        def gate(*a, **k):
+            seen.append(a[2])
+            raise Gated(a[2])
+        seen, decomposed = [], []
+        r = self.runner()
+        r.jobs.mkdir()
+        task = {"id": "t", "title": "x", "body": "y", "status": "triage", "runs": [], "parents": [], "objective": False}
+        replies = {"tasks": {"tasks": [task]}, "tasks/t": task, "knowledge": {"knowledge": []}}
+        r.mk = type("Client", (), {"call": lambda _, path, body=None: replies.get(path) or decomposed.append(path)})()
+        r.worktree, r.drop, r.job = lambda *a: self.wt, lambda *a: None, lambda *a, **k: {"session_id": "s", "final": {}}
+        r.tip = r.start_of = r.objective_of = lambda *a: "base"
+        r.equip = lambda *a, **k: ("", None)
+        r.require_skills, r._planned, r.worker = gate, set(), "w"
+        r.config = {"max_rounds": 3, "test": [], "protected": [], "protected_names": []}
+        r.commit = lambda *a: self.fail("ungated work was committed")
+        r.plan()
+        with self.assertRaises(Gated):
+            r._make(task, {"run_id": 1}, None)
+        self.assertEqual((seen, decomposed), (["planner", "maker"], []))
+
     def test_the_receipt_keeps_that_the_first_answer_did_not_count(self):
         r, sent = self.runner(), []
         _, receipt = r.equip("maker", "x", self.wt, job="t-r1")
@@ -242,10 +278,11 @@ class GateEvidence(Base):
             self.attempt(job_id, "one", BODY.format("lean"))
             return {"session_id": "one"}
         r.job = job
-        first = {"session_id": "one", "request": {"prompt": "AS FIRST SENT"}}
+        first = {"session_id": "one", "request": {"prompt": "AS FIRST SENT"}, "usage": {"input_tokens": 7}}
         _, used = r.require_skills(receipt, first, "maker", None, None, "goal", "t-r1", "as rebuilt", self.wt, "write", None)
         self.assertTrue(sent[0].startswith("AS FIRST SENT"))
         self.assertEqual((skills.unread(used), used["reminded"]), ([], ["lean"]))
+        self.assertEqual(used["usage_before_reminder"], {"input_tokens": 7})
         self.assertEqual(json.loads((r.jobs / "t-r1" / "skills.json").read_text())["reminded"], ["lean"])
 
 

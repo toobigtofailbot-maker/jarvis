@@ -170,6 +170,11 @@ class Runner:
             if kept and any(kept.parent.glob("a*")):   # an attempt from before offers were kept: what it was told is unknown
                 raise RuntimeError(f"job {job} ran without a recorded skill offer")
             chosen, skipped = skills.select(self.skills, project, role, text, feedback, wt)
+            always = {s["id"] for s in self.skills if s["when"].get("always")}     # a job must not run without these
+            lost = [f"{s['id']} ({s['reason']})" for s in skipped
+                    if s["id"] in always and s["reason"] in ("absent from this commit", "digest differs from the registry")]
+            if lost:
+                raise RuntimeError(f"required skills cannot be offered: {', '.join(lost)}")
             if kept:
                 kept.parent.mkdir(parents=True, exist_ok=True)
                 worker._write_atomic(kept, [chosen, skipped])
@@ -211,9 +216,11 @@ class Runner:
         receipt.intact()
         files = "\n".join(f"- {skills.FOLDER}/{s['id']}/SKILL.md: required" for s in used["selected"])
         prompt = result.get("request", {}).get("prompt", prompt)      # as first sent, not as a restarted runner would write it
+        first = result.get("usage")
         result = self.job(client, provider, objective, job_id + "s", prompt + REMIND.format(files=files), wt, mode, schema,
                           claim, result["session_id"])
         used = receipt(result["session_id"], *jobs, job_id + "s", missed=missing)
+        used["usage_before_reminder"] = first        # the result carries only the follow-up's own figures
         if skills.unread(used):
             raise RuntimeError(f"the {role} did not load the required skills: {', '.join(skills.unread(used))}")
         return result, used
