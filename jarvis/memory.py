@@ -319,7 +319,9 @@ class Memory:
             if r["revision"] != revision:
                 raise Stale(f"{rid} is at revision {r['revision']}")
             self._check_words(r, title, body)
-            if not _quarantined(r):
+            if _quarantined(r):     # its text is not copied; the hash of its words lets a later deletion still refuse them
+                r = {**r, "unsaved": [*r.get("unsaved", ()), _wording(r["kind"], r["project"], r["title"], r["body"])]}
+            else:
                 self._write(self._path(r).parent / "_history" / f"{rid}.r{revision}.md", r)
             # Earlier confirmations were of the earlier words. The person who corrects it vouches for the new ones.
             return self._mark({**r, "title": title, "body": body, "revision": revision + 1}, "verified", who.name, reason)
@@ -358,7 +360,8 @@ class Memory:
         """Check the whole plan before a bad file could leave every project retrying it."""
         for file in (path, *self._history(record)):
             old = self._read(file)
-            if not old or self._path(old) != path:
+            # A file cut short can still parse; it is not what was written, and marking its words would miss the real ones.
+            if not old or self._path(old) != path or file.read_text(encoding="utf-8") != dump(old):
                 raise Refused(f"damaged record: {file.relative_to(self.root).as_posix()}")
             if file != path and file.name != f"{record['id']}.r{old['revision']}.md":
                 raise Refused(f"wrong revision: {file.relative_to(self.root).as_posix()}")
@@ -420,8 +423,9 @@ class Memory:
             mark = {**keep, "title": "deleted", "tags": [], "status": "deleted", "revision": r["revision"] + 1,
                     "by": by, "at": int(time.time()), "reason": reason, "evidence": [], "body": ""}
             if r["kind"] != "shared":       # no wording it ever had may come back; written first, so a crash cannot lose them
-                for old in self._wordings(r):
-                    marker = self._marker(r, old["title"], old["body"])
+                said = [_wording(r["kind"], r["project"], x["title"], x["body"]) for x in self._wordings(r)]
+                for words_hash in (*said, *r.get("unsaved", ())):
+                    marker = self._path(r).parent / "_deleted" / words_hash
                     marker.parent.mkdir(exist_ok=True)
                     marker.touch()
             self._write(self._path(r), mark)

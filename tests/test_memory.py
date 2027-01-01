@@ -93,6 +93,22 @@ class Scope(Base):
         with self.assertRaises(Refused):
             self.m.correct(OP, r["id"], 2, "The dock is red", "", "x")
 
+    def test_a_history_file_cut_short_stops_the_deletion(self):
+        r = self.learn("Quay one", body="the long account of it")
+        self.m.correct(OP, r["id"], 1, "Quay two", "", "x")
+        old = next(self.root.rglob("_history/*.md"))
+        old.write_text(old.read_text(encoding="utf-8")[:-8], encoding="utf-8", newline="\n")
+        with self.assertRaisesRegex(Refused, "damaged"):
+            self.m.delete(OP, r["id"], "x")
+
+    def test_words_too_unsafe_to_keep_still_cannot_come_back_after_deletion(self):
+        r = self.learn("Quay three")
+        with mock.patch.object(memory, "SECRET", memory.re.compile("first recorded")):
+            self.m.correct(OP, r["id"], 1, "Quay four", "", "cleaned")
+        self.m.delete(OP, r["id"], "x")
+        with self.assertRaises(Refused):
+            self.learn("Quay three")
+
     def test_what_a_reader_gets_of_a_shared_copy_can_be_listed(self):
         r = self.learn("Deploys wait for nobody", status="verified")
         self.m.share(OWNER, r["id"], ["beta"], "x")
