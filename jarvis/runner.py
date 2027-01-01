@@ -155,8 +155,17 @@ class Runner:
         """The prompt section for the skills that fit this job, and a function that writes the receipt afterwards."""
         project = self.capabilities.scope.project if self.capabilities else "jarvis"
         kept = job and self.jobs / job / "offer.json"
-        if kept and kept.exists():  # a restarted runner holds the worker to what it was first offered, whatever the tree says now
+
+        def intact():
+            """The digest check again, before another worker is pointed at these files."""
+            now = {(s["id"], s["digest"]) for s in skills.select(self.skills, project, role, text, feedback, wt)[0]}
+            gone = [s["id"] for s in chosen if (s["id"], s["digest"]) not in now]
+            if gone:
+                raise RuntimeError(f"offered skills have since changed or been revoked: {', '.join(gone)}")
+
+        if kept and kept.exists():  # a restarted runner holds the worker to what it was first offered
             chosen, skipped = json.loads(kept.read_text(encoding="utf-8"))
+            intact()
         else:
             chosen, skipped = skills.select(self.skills, project, role, text, feedback, wt)
             if kept:
@@ -182,6 +191,7 @@ class Runner:
             self.log("skills", job=job_id, loaded=[s["id"] for s in r["selected"] if s["loaded"]],
                      ignored=[s["id"] for s in r["selected"] if not s["loaded"]], refused=[s["id"] for s in skipped])
             return r
+        receipt.intact = intact
         return skills.prompt(chosen), receipt
 
     def require_skills(self, receipt, result, role, client, provider, objective, job_id, prompt, wt, mode, schema,
@@ -196,6 +206,7 @@ class Runner:
             return result, used
         missing = skills.unread(used)
         self.log("skills_missing", job=job_id, missing=missing)
+        receipt.intact()
         files = "\n".join(f"- {skills.FOLDER}/{s['id']}/SKILL.md: required" for s in used["selected"])
         prompt = result.get("request", {}).get("prompt", prompt)      # as first sent, not as a restarted runner would write it
         result = self.job(client, provider, objective, job_id + "s", prompt + REMIND.format(files=files), wt, mode, schema,
