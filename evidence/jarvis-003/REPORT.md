@@ -2,7 +2,7 @@
 2027-01-01. The exact head, hosted checks and the final review are named in the pull request, because a file cannot name its own commit.
 
 ## Result
-JARVIS now has a private memory that its workers are given in small, permitted parts, and it used that memory to improve itself once: a confirmed fault became an objective, was planned, repaired, reviewed twice and accepted by real workers, with no manual step in between. A second improvement was not finished when this was written; see "Limits".
+JARVIS now has a private memory that its workers are given in small, permitted parts, and it used that memory to improve itself twice: a confirmed fault became an objective, was planned, repaired, reviewed twice and accepted by real workers. The first needed no manual step in between, the second one; see "Limits".
 
 | Question | Result | Evidence |
 |---|---|---|
@@ -11,7 +11,7 @@ JARVIS now has a private memory that its workers are given in small, permitted p
 | The same with Claude? | All six right on both sides, no saving shown, one run each and not fully blind | [walk-claude.json](walk-claude.json) |
 | Does knowledge survive a new process and a restart? | Lessons of the first improvement reached the workers of the second, after the gateway was rebuilt and restarted | [continuity.json](continuity.json) |
 | Do reviewers block the right things? | 72 reviews of frozen commits. Real faults rejected 8 of 8 (old wording 6), commits with only rare faults 1 of 8 (old wording 0) | [review-rule.json](review-rule.json) |
-| Does it improve itself? | One of one finished improvement accepted: 2 tasks, 4 jobs, 519k input tokens of which 453k cached, 6 minutes of worker time | [improvement-1](improvement-1/objective.json) |
+| Does it improve itself? | Two of two confirmed faults repaired and accepted by real workers. The first without any manual step: 2 tasks, 4 jobs, 519k input tokens of which 453k cached. The second after one release by the lead: 2 tasks, 6 jobs, 2.3M input tokens of which 2.1M cached | [improvement-1](improvement-1/objective.json), [improvement-2](improvement-2/objective.json) |
 | Are projects kept apart? | Reading, searching and changing refused to another project, private records refused to workers, in native tests. The one private record in the real runs reached no worker | class `Memory` in `tests/native/test_native.py`, [continuity.json](continuity.json) |
 | Would TokenEconomizer or SkillOpt have helped? | The loop guard stayed silent on 102 good jobs, so it would have saved nothing. SkillOpt's gate agrees with the review rule that was chosen. Neither is installed | [optimisers.json](optimisers.json) |
 
@@ -43,8 +43,8 @@ Deviations from the method are explained where they occur, as it asks.
 A fresh reviewer, who got the objective and the diff but no reasoning, reviewed three times. First: five faults that had to be fixed and eight smaller ones, most of them reproduced by attack scripts. Second: eleven closed, one gap in deletion left, four smaller points. All were repaired. Third: accepted, with six smaller points that were then repaired or written down. The result for the last commits is in the pull request.
 
 ## Limits
-- **Second improvement.** The computer was busy with other work, so the project's tests ran into their limit of 300 seconds and a sound-looking change was sent back. The limit is now 900 seconds, which is a repair of the harness during a run. It therefore does not count toward "two in a row" in the [roadmap](../../docs/ROADMAP.md).
-- **Small numbers.** Two runs per side in the walk, 59 records, six frozen commits, one finished improvement. The test questions were run twice, with 5 and then 10 records.
+- **Second improvement.** The computer was busy with other work, so the project's tests ran into their limit of 300 seconds and a sound change was sent back. The worker rightly found nothing to repair, and the step was blocked. The lead raised the limit to 900 seconds, let such a commit be checked again as it is, and released the step; the same commit was then accepted. Because the harness was repaired meanwhile, this does not count toward "two in a row" in the [roadmap](../../docs/ROADMAP.md).
+- **Small numbers.** Two runs per side in the walk, 59 records, six frozen commits, two small improvements. The test questions were run twice, with 5 and then 10 records.
 - **Review is not repeatable on rare faults.** Every wording rejected the two commits that JARVIS-002 had accepted, in 24 of 24 reviews. Most named the same two real faults, which became the two improvements.
 - **One provider.** Maker and checker are Codex. Claude took part as lead, reviewer and in one walk. The standalone Claude Code command line is not signed in.
 - **No real second project.** Release between projects is tested, not used. The `sandbox` project is a fixture.

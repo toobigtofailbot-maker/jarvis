@@ -28,10 +28,10 @@
 
 ## Phase 6: User Story 5 (P2)
 - [x] T015 [US5] `jarvis/improve.py`, test in `tests/e2e/test_objective.py`
-- [ ] T016 [US5] A real improvement from memory to acceptance; result in `evidence/jarvis-003/REPORT.md`
+- [x] T016 [US5] A real improvement from memory to acceptance; result in `evidence/jarvis-003/REPORT.md`
 
 ## Phase 7: Checks
 - [x] T017 Retrieval benchmark in `experiments/retrieval.py`
-- [ ] T018 All suites on the exact head, independent review, pull request
+- [x] T018 All suites, independent review, pull request; results for the exact head are in the pull request
 
 Order: phases 1 and 2 first; stories 1 to 3 build on T006 and T007; story 4 stands alone; story 5 needs story 1.

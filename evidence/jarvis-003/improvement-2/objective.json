@@ -1,0 +1,341 @@
+{
+ "objective": "t_4225b57b",
+ "tasks": [
+  {
+   "id": "t_4225b57b",
+   "title": "jarvis/diagnostics.py can show a 40-character token it should redact",
+   "status": "done",
+   "objective": true,
+   "parents": [
+    "t_72bcacd4"
+   ],
+   "children": [],
+   "accepted_head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+   "runs": [
+    {
+     "id": 10,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798805269,
+     "ended_at": 1798805273
+    },
+    {
+     "id": 11,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798805275,
+     "ended_at": 1798805805
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 10,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "maker": "maker-a",
+     "at": 1798805273.8637636,
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "changed": [
+      "jarvis/diagnostics.py",
+      "tests/test_diagnostics.py"
+     ],
+     "changed_count": 2,
+     "job": "t_4225b57b-r10"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 11,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798805805.9685762,
+     "tested_head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "tests_passed": true,
+     "lint_passed": true,
+     "original_tests_pass": true,
+     "altered_existing_tests": [
+      "tests/test_diagnostics.py"
+     ],
+     "reviewer": "codex",
+     "session": "01a2d12d-b0e6-7e50-a60d-06aae55dbcda",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  },
+  {
+   "id": "t_72bcacd4",
+   "title": "Restrict the diagnostics commit-ID exemption to exact original strings",
+   "status": "done",
+   "objective": false,
+   "parents": [],
+   "children": [
+    "t_4225b57b"
+   ],
+   "accepted_head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+   "runs": [
+    {
+     "id": 5,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798789561,
+     "ended_at": 1798790001
+    },
+    {
+     "id": 6,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798790003,
+     "ended_at": 1798790317
+    },
+    {
+     "id": 7,
+     "profile": "maker",
+     "outcome": "blocked",
+     "started_at": 1798790317,
+     "ended_at": 1798790624
+    },
+    {
+     "id": 8,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798804334,
+     "ended_at": 1798804593
+    },
+    {
+     "id": 9,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798804593,
+     "ended_at": 1798805268
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 5,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "maker": "maker-a",
+     "at": 1798790001.8868022,
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "changed": [
+      "jarvis/diagnostics.py",
+      "tests/test_diagnostics.py"
+     ],
+     "changed_count": 2,
+     "job": "t_72bcacd4-r5"
+    },
+    {
+     "run": 8,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "maker": "maker-a",
+     "at": 1798804592.9852896,
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "changed": [
+      "jarvis/diagnostics.py",
+      "tests/test_diagnostics.py"
+     ],
+     "changed_count": 2,
+     "job": "t_72bcacd4-r8"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 6,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798790317.1475768,
+     "tested_head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "tests_passed": false,
+     "lint_passed": true,
+     "findings": 0,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 9,
+     "head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798805267.686134,
+     "tested_head": "913f8349b260a4dd022311d63380c8cd0f999c32",
+     "base": "75b466e2f0f074af9cd0a0bd7a152f66f2b7691c",
+     "tests_passed": true,
+     "lint_passed": true,
+     "original_tests_pass": true,
+     "altered_existing_tests": [
+      "tests/test_diagnostics.py"
+     ],
+     "reviewer": "codex",
+     "session": "01a2d125-5ae6-7070-ac76-95906b7275dc",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  }
+ ],
+ "order_violations": [],
+ "jobs": [
+  {
+   "job_id": "t_4225b57b-c11",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 43.67,
+   "session_id": "01a2d12d-b0e6-7e50-a60d-06aae55dbcda",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 38110,
+    "input_tokens": 56421,
+    "output_tokens": 452,
+    "reasoning_output_tokens": 7
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_4225b57b-plan0",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 30.97,
+   "session_id": "01a2d036-01ec-72a2-84dc-1eecf17e1243",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 21963,
+    "input_tokens": 37212,
+    "output_tokens": 473,
+    "reasoning_output_tokens": 0
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_72bcacd4-c9",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 51.52,
+   "session_id": "01a2d125-5ae6-7070-ac76-95906b7275dc",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 38249,
+    "input_tokens": 56448,
+    "output_tokens": 466,
+    "reasoning_output_tokens": 0
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_72bcacd4-r5",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 427.76,
+   "session_id": "01a2d036-a53f-7791-8fc9-b46c784809b4",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 850637,
+    "input_tokens": 887308,
+    "output_tokens": 2459,
+    "reasoning_output_tokens": 37
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_72bcacd4-r7",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 296.64,
+   "session_id": "01a2d042-2b88-75f2-a981-0ae5b964a417",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 536477,
+    "input_tokens": 571557,
+    "output_tokens": 1690,
+    "reasoning_output_tokens": 25
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_72bcacd4-r8",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 249.2,
+   "session_id": "01a2d118-09a2-7d53-9389-a93e99499763",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 645342,
+    "input_tokens": 681327,
+    "output_tokens": 1985,
+    "reasoning_output_tokens": 31
+   },
+   "effort": "medium",
+   "model": null
+  }
+ ],
+ "usage": {
+  "checker": {
+   "attempts": 2,
+   "succeeded": 2,
+   "seconds": 96,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 76359,
+   "input_tokens": 112869,
+   "output_tokens": 918,
+   "reasoning_output_tokens": 7,
+   "uncached_input_tokens": 36510
+  },
+  "maker": {
+   "attempts": 3,
+   "succeeded": 3,
+   "seconds": 974,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2032456,
+   "input_tokens": 2140192,
+   "output_tokens": 6134,
+   "reasoning_output_tokens": 93,
+   "uncached_input_tokens": 107736
+  },
+  "planner": {
+   "attempts": 1,
+   "succeeded": 1,
+   "seconds": 31,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 21963,
+   "input_tokens": 37212,
+   "output_tokens": 473,
+   "reasoning_output_tokens": 0,
+   "uncached_input_tokens": 15249
+  }
+ },
+ "usage_total": {
+  "all": {
+   "attempts": 6,
+   "succeeded": 6,
+   "seconds": 1101,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 2130778,
+   "input_tokens": 2290273,
+   "output_tokens": 7525,
+   "reasoning_output_tokens": 100,
+   "uncached_input_tokens": 159495
+  }
+ }
+}
