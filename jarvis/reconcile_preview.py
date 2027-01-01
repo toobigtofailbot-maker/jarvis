@@ -22,13 +22,14 @@ def read_export(path):
 
 def display(value):
     # ESC and CSI allow embedded controls except CAN, SUB and ESC.
-    escape = r"\x1b[\x00-\x17\x19\x1c-\x1f\x7f]*"
+    controls = r"[\x00-\x17\x19\x1c-\x1f\x7f]*"
+    escape = rf"\x1b{controls}"
     # Match terminal strings and CSI sequences before individual escape codes.
     text = re.sub(
         rf"(?:{escape}\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|{escape}\\|\x9c|$)"
         rf"|(?:{escape}[PX^_]|\x90|\x98|\x9e|\x9f)[^\x1b\x9c]*(?:{escape}\\|\x9c|$)"
         rf"|(?:{escape}\[|\x9b)[\x00-\x17\x19\x1c-\x3f\x7f]*[@-~]"
-        rf"|{escape}[ -/]*[0-~]",
+        rf"|{escape}(?:[ -/]{controls})*[0-~]",
         "", value)
     return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", text)
 
