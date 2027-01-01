@@ -507,7 +507,7 @@ def attempt_dir(root, job_id, attempt):
 
 
 def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, heartbeat_s=20,
-        cancelled: Callable[[], bool] = lambda: False, extra_env=None):
+        cancelled: Callable[[], bool] = lambda: False, extra_env=None, ready: Callable[[], bool] = lambda: True):
     """Run one attempt to a terminal state. Repeating a finished attempt returns its stored result."""
     d = attempt_dir(root, job.job_id, job.attempt)
     if d.exists():
@@ -522,6 +522,9 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
                                    "version": provider.version()})
     (fresh / "prompt.txt").write_text(provider.plain(job.prompt), encoding="utf-8")
+    if not ready():             # asked last, after the slow steps, so that as little as possible can change after it
+        shutil.rmtree(fresh)
+        return None
     fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:

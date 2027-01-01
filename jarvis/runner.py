@@ -185,7 +185,11 @@ class Runner:
             return False
         used = [json.loads(f.read_text(encoding="utf-8")) for f in heard]
         used.append(json.loads((self.jobs / name / "context.json").read_text(encoding="utf-8"))[1])
-        for r in (r for u in used for r in u["records"]):
+        return self.holds(client, [r for u in used for r in u["records"]])
+
+    def holds(self, client, records):
+        """Whether every one of these records may still be told, unchanged."""
+        for r in records:
             try:
                 now = client.call(f"memory/{r['id']}")
             except GatewayError as e:
@@ -241,7 +245,13 @@ class Runner:
                     self.seal(pathlib.Path(cwd))
                 r = worker.run(provider, worker.Job(job_id, prompt(told), str(cwd), mode, attempt, self.config["timeout_s"],
                                                     self.effort, self.model, schema, session),
-                               self.jobs, heartbeat=beat, heartbeat_s=self.heartbeat_s)
+                               self.jobs, heartbeat=beat, heartbeat_s=self.heartbeat_s,
+                               ready=lambda told=used["records"]: self.holds(client, told) and not (   # bound now: this is a loop
+                                   OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived"))
+                if r is None:       # withdrawn while dispatching: nothing was sent, so build it again
+                    r, session = {"state": "cancelled", "error": "memory kept changing while it was dispatched"}, None
+                    failures, attempt = failures + 1, attempt - 1
+                    continue
                 self.log("job", id=job_id, attempt=attempt, state=r["state"], seconds=r["duration_s"], usage=r["usage"])
             if r["state"] == "succeeded":
                 if stored:
