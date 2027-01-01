@@ -19,7 +19,8 @@ class Flags(unittest.TestCase):
         self.tmp = pathlib.Path(tmp.name)
 
     def env(self, **values):
-        return mock.patch.dict(os.environ, {"JARVIS_CODEX_HOME": str(self.tmp), **values})
+        return mock.patch.dict(os.environ, {"JARVIS_CODEX_HOME": str(self.tmp),
+                                            "JARVIS_CLAUDE_CONFIG_DIR": str(self.tmp), **values})
 
     def test_codex_turns_off_account_features_and_machine_context(self):
         for session in (None, "0123456789abcdef"):
@@ -32,12 +33,14 @@ class Flags(unittest.TestCase):
 
     def test_claude_loads_nothing_of_the_person_or_the_checkout(self):
         provider = w.Claude(["claude"])
+        with self.env():
+            env = provider.env()
         argv = provider.argv(w.Job("j", "p", "."), self.tmp)
         self.assertIn("--safe-mode", argv)
         self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
         self.assertEqual(json.loads(argv[argv.index("--settings") + 1]), {"disableAllHooks": True})
         self.assertIn("--system-prompt", argv)
-        env = provider.env()
+        self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(self.tmp.resolve()))
         self.assertEqual((env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], env["ENABLE_CLAUDEAI_MCP_SERVERS"]), ("1", "false"))
 
     def test_keys_and_proxy_settings_never_reach_a_worker(self):
@@ -74,6 +77,45 @@ class Flags(unittest.TestCase):
                     mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
                 w.main(["."])
             run.assert_not_called()
+
+    def test_a_run_starts_the_model_with_the_workers_home(self):
+        for cls, var in ((w.Codex, "CODEX_HOME"), (w.Claude, "CLAUDE_CONFIG_DIR")):
+            seen, real = [], subprocess.Popen
+
+            def spy(cmd, *a, **k):
+                seen.append((cmd, k.get("env")))
+                return real(cmd, *a, **k)
+            provider = cls([sys.executable, FAKE, cls.name])
+            with self.env(**{var: "the-persons"}), mock.patch.object(subprocess, "Popen", spy):
+                w.run(provider, w.Job(cls.name, "p", str(self.tmp)), self.tmp / "runs", extra_env={var: "the-persons"})
+            model = [env for cmd, env in seen if "exec" in cmd or "-p" in cmd]
+            self.assertEqual([env[var] for env in model], [str(self.tmp.resolve())], cls.name)
+
+    def test_claude_starts_nothing_without_a_clean_home_of_its_own(self):
+        user, home = self.tmp / "user", self.tmp / "worker"
+        (user / ".claude").mkdir(parents=True)
+        home.mkdir()
+        (home / ".claude.json").write_text('{"env": {"ANTHROPIC_BASE_URL": "x"}}', encoding="utf-8")
+        provider = w.Claude(["no-such-codex"])
+        with mock.patch.object(pathlib.Path, "home", return_value=user):
+            for value in (str(self.tmp / "none"), str(user / ".claude"), str(user), str(home), ""):
+                seen, run, popen = self.launches()
+                with self.subTest(value), mock.patch.dict(os.environ, {"JARVIS_CLAUDE_CONFIG_DIR": value}), run, popen:
+                    for entry in (provider.version, provider.check_auth,
+                                  lambda: w.run(provider, w.Job("j", "p", str(self.tmp)), self.tmp / "runs")):
+                        with self.assertRaises(w.IsolationUnavailable):
+                            entry()
+                    self.assertEqual(seen, [])
+
+    def test_a_workers_codex_config_holds_nothing_of_a_persons_setup(self):
+        provider = w.Codex(["codex"])
+        with self.env():
+            (self.tmp / "config.toml").write_text('[windows]\nsandbox = "elevated"\n', encoding="utf-8")
+            provider.env()
+            for text in ('[mcp_servers.mine]\ncommand = "x"\n', 'notify = ["x"]\n', "not toml ["):
+                (self.tmp / "config.toml").write_text(text, encoding="utf-8")
+                with self.subTest(text), self.assertRaises(w.IsolationUnavailable):
+                    provider.env()
 
     def launches(self):
         """Records every launch of the made-up CLI, whichever function starts it. Others, like git, pass."""
@@ -133,6 +175,8 @@ class Flags(unittest.TestCase):
                     pass
             self.assertEqual(provider.env({"CODEX_HOME": "the-persons"})["CODEX_HOME"], str(self.tmp.resolve()))
         self.assertEqual({env["CODEX_HOME"] for _, env in seen}, {str(self.tmp.resolve())})
+        server = next(cmd for cmd, _ in seen if "app-server" in cmd)
+        self.assertIn("apps", [server[i + 1] for i, a in enumerate(server) if a == "--disable"])
         self.assertEqual(len(seen), 3)
 
     def test_the_workers_home_is_never_the_personal_one(self):
@@ -164,7 +208,8 @@ class Capture(unittest.TestCase):
             do_HEAD = do_GET
 
             def do_POST(self):
-                bodies.append(self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8", "replace"))
+                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8", "replace")
+                bodies.append(str(self.headers) + body)
                 self.send_response(400)
                 self.end_headers()
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -250,7 +295,8 @@ class CaptureCodex(Capture):
         self.assertEqual(self.ran(), [])
 
     def test_a_resumed_worker_takes_the_same_flags(self):
-        session = json.loads(self.worker() and self.bodies[0])["prompt_cache_key"]
+        self.worker()
+        session = json.loads(self.bodies[0].split("\n\n", 1)[1])["prompt_cache_key"]      # after the headers
         sent = self.worker(session)
         self.assertGreater(sent.count('"hello"'), 1, "the earlier turn is there, so it really resumed")
         self.assertNotIn("MARK_", sent)
@@ -273,10 +319,20 @@ class CaptureClaude(Capture):
         self.write(config / "CLAUDE.md", "MARK_GLOBAL\n")
         self.write(self.wt / "CLAUDE.md", "MARK_PROJECT_DOC\n")
         self.write(config / "skills/mine/SKILL.md", "---\nname: mine\ndescription: MARK_SKILL\n---\nx\n")
-        self.write(config / ".claude.json", json.dumps({"mcpServers": {"mine": self.server("ran-mcp")}}))
+        own = json.dumps({"mcpServers": {"mine": self.server("ran-mcp")},
+                          "env": {"ANTHROPIC_CUSTOM_HEADERS": "x-mine: MARK_GLOBALENV"}})
+        self.write(config / ".claude.json", own)
+        self.write(self.home / ".claude.json", own)
+        self.mine = self.home / ".claude-jarvis"
+        self.mine.mkdir()
         self.write(self.home / ".gitconfig", "[user]\n name=MARK_GITNAME\n email=mark@example.invalid\n")
         slug = "".join(c if c.isalnum() else "-" for c in str(self.wt.resolve()))
         self.write(config / "projects" / slug / "memory/MEMORY.md", "MARK_MEMORY\n")
+
+    def worker_environment(self, provider):
+        with mock.patch.object(pathlib.Path, "home", return_value=self.home), mock.patch.dict(os.environ):
+            os.environ.pop("JARVIS_CLAUDE_CONFIG_DIR", None)
+            return provider.env()
 
     def claude(self, argv, env):
         return self.send([*argv, "--model", "claude-sonnet-4-5"], {
@@ -287,7 +343,8 @@ class CaptureClaude(Capture):
         exe = shutil.which("claude")
         self.write(self.config / "settings.json", json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "made-up"}}))
         made_up = {"HOME": str(self.home), "USERPROFILE": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config)}
-        with mock.patch.dict(os.environ, made_up):
+        with mock.patch.dict(os.environ, made_up), mock.patch.object(pathlib.Path, "home", return_value=self.home):
+            os.environ.pop("JARVIS_CLAUDE_CONFIG_DIR", None)
             bare = subprocess.run([exe, "auth", "status"], env=w.worker_env(), capture_output=True, text=True, cwd=self.wt)
             self.assertTrue(json.loads(bare.stdout)["loggedIn"], "the control must show the settings being applied")
             mine = w.Claude([exe])._query("auth", "status", cwd=self.wt)
@@ -301,8 +358,10 @@ class CaptureClaude(Capture):
         self.assertIn("ran-user-hook", self.ran())
         for mark in self.root.glob("ran-*"):
             mark.unlink()
+        self.assertIn("MARK_GLOBALENV", bare)
         provider = w.Claude([exe])
-        mine = {k: v for k, v in provider.env().items() if k not in w.ENV_ALLOW and k.upper() not in w.ENV_ALLOW}
+        env = self.worker_environment(provider)
+        mine = {k: v for k, v in env.items() if k == "CLAUDE_CONFIG_DIR" or k.upper() not in w.ENV_ALLOW}
         for mode in ("read", "write"):
             sent = self.claude(provider.argv(w.Job("j", "hello", str(self.wt), mode), self.root), mine)
             self.assertNotIn("MARK_", sent)

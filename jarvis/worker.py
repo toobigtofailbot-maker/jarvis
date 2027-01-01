@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import json, os, re, shutil, signal, subprocess, sys, tempfile, time, tomllib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -29,6 +29,9 @@ CODEX_OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", 
              "browser_use_full_cdp_access", "in_app_browser", "in_app_local_automation", "image_generation",
              "hooks", "memories", "shell_snapshot", "tool_suggest", "skill_mcp_dependency_install",
              "workspace_dependencies")
+# Settings in a config.toml that only a person's own setup would have.
+CODEX_PERSONAL = ("mcp_servers", "plugins", "marketplaces", "apps", "hooks", "notify", "model_providers",
+                  "developer_instructions", "model_instructions_file", "shell_environment_policy", "profiles")
 # Replaces Claude Code's own system prompt, which names the folder, the platform and the OS version.
 CLAUDE_SYSTEM = ("You are a JARVIS worker: a software engineer working unattended in the current directory. "
                  "Follow the role in the message. Use the tools to read before you answer.")
@@ -70,6 +73,15 @@ class Job:
             raise ValueError("prompt, attempt and timeout are required")
         if self.session_id is not None and not re.fullmatch(r"[A-Za-z0-9-]{8,64}", self.session_id):
             raise ValueError("invalid session id")
+
+
+def _unfit(home, personal):
+    """Why `home` cannot be a CLI's home for workers, or None."""
+    if not home.is_dir():
+        return f"there is no home for workers at {home}"
+    for own in (personal, Path.home()):
+        if own.exists() and os.path.samefile(home, own):
+            return f"{home} is your own, not one for workers"
 
 
 class Provider:
@@ -128,12 +140,17 @@ class Codex(Provider):
 
         Only `exec` can be told to ignore config.toml, so the helpers are safe only in a home that holds nothing personal.
         """
-        home, personal, why = self.home(), Path.home() / ".codex", None
-        if not home.is_dir():
-            why = f"there is no Codex home for workers at {home}"
-        elif personal.exists() and os.path.samefile(home, personal):
-            why = f"{home} is your own Codex home"
-        else:   # Codex sends these instructions whatever the flags say, and loads .env into itself and its commands
+        home = self.home()
+        why = _unfit(home, Path.home() / ".codex")
+        if not why:     # Codex sends these instructions whatever the flags say, and loads .env into itself and its commands
+            config = home / "config.toml"       # the helpers do read it, so it may hold nothing of a person's setup
+            if config.is_file():
+                try:
+                    found = set(tomllib.loads(config.read_text(encoding="utf-8"))) & set(CODEX_PERSONAL)
+                except ValueError:
+                    found = {"text that is not TOML"}
+                if found:
+                    why = f"{config} holds {', '.join(sorted(found))}"
             for name in ("AGENTS.override.md", "AGENTS.md", ".env"):
                 path = home / name
                 if path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip():
@@ -267,9 +284,27 @@ class Claude(Provider):
         # Helpers load as little as a run does: without these, `auth status` would apply the person's settings.
         return super()._query("--safe-mode", "--setting-sources", "", *args, cwd=cwd)
 
+    @staticmethod
+    def home():
+        """The workers' own CLAUDE_CONFIG_DIR. Never the person's."""
+        return Path(os.environ.get("JARVIS_CLAUDE_CONFIG_DIR") or Path.home() / ".claude-jarvis").resolve()
+
     def env(self, extra=None):
-        return worker_env({"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
-                           "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1", **(extra or {})})
+        """As for Codex, every launch passes here. No flag stops Claude Code applying the `env` block of the
+        .claude.json in its config folder, which can name another server or token, so the folder is the workers' own."""
+        home = self.home()
+        why = _unfit(home, Path.home() / ".claude")
+        if not why and (home / ".claude.json").is_file():
+            try:
+                if json.loads((home / ".claude.json").read_text(encoding="utf-8")).get("env"):
+                    why = f"{home / '.claude.json'} sets environment variables"
+            except (ValueError, AttributeError):
+                why = f"{home / '.claude.json'} cannot be read"
+        if why:
+            raise IsolationUnavailable(f"{why}. Sign in a home for workers once: make the folder .claude-jarvis in your "
+                                       "user folder, set CLAUDE_CONFIG_DIR to it and run: claude auth login")
+        return worker_env({**(extra or {}), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                           "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1", "CLAUDE_CONFIG_DIR": str(home)})
 
     def check_auth(self):
         out = self._query("auth", "status")      # under the same settings as the run, so the sign-in it will really have
@@ -278,7 +313,7 @@ class Claude(Provider):
         except ValueError:
             status = {}
         if not status.get("loggedIn") or status.get("authMethod") != "claude.ai":
-            raise AuthUnavailable("claude is not signed in with a subscription account; run: claude auth login")
+            raise AuthUnavailable("claude is not signed in with a subscription account; run claude auth login with CLAUDE_CONFIG_DIR set to the workers' folder")
         return "claude-subscription"
 
     def argv(self, job, run_dir):
