@@ -176,10 +176,13 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.asked, ["r0", "r0"])
 
     def test_a_record_of_the_wrong_type_does_not_stop_the_checks(self):
+        self.manifest["capabilities"] = self.manifest["capabilities"][:1]
+        (source,) = route.pins(self.manifest)
+        self.heads["r0"] = self.NEW
         self.path.parent.mkdir()
-        self.path.write_text('{"r0": {"at": null}}', encoding="utf-8")
-        self.watch(100)
-        self.assertIn("r0", self.asked)
+        for day, bad in ((100, {"at": None}), (110, {"heads": None})):
+            self.path.write_text(json.dumps({source: bad}), encoding="utf-8")
+            self.assertEqual(len(self.watch(day)), 1, bad)
 
     def test_a_timeout_ends_the_helper_git_started_too(self):
         self.path.parent.mkdir()
