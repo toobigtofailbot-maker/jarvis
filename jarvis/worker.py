@@ -29,9 +29,8 @@ CODEX_OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", 
              "browser_use_full_cdp_access", "in_app_browser", "in_app_local_automation", "image_generation",
              "hooks", "memories", "shell_snapshot", "tool_suggest", "skill_mcp_dependency_install",
              "workspace_dependencies")
-# Settings in a config.toml that only a person's own setup would have.
-CODEX_PERSONAL = ("mcp_servers", "plugins", "marketplaces", "apps", "hooks", "notify", "model_providers",
-                  "developer_instructions", "model_instructions_file", "shell_environment_policy", "profiles")
+# All a workers' config.toml may hold. The helpers read it, and a key we do not know could send them elsewhere.
+CODEX_WORKER_KEYS = {"windows", "cli_auth_credentials_store", "forced_login_method", "notice"}
 # Replaces Claude Code's own system prompt, which names the folder, the platform and the OS version.
 CLAUDE_SYSTEM = ("You are a JARVIS worker: a software engineer working unattended in the current directory. "
                  "Follow the role in the message. Use the tools to read before you answer.")
@@ -146,7 +145,7 @@ class Codex(Provider):
             config = home / "config.toml"       # the helpers do read it, so it may hold nothing of a person's setup
             if config.is_file():
                 try:
-                    found = set(tomllib.loads(config.read_text(encoding="utf-8"))) & set(CODEX_PERSONAL)
+                    found = set(tomllib.loads(config.read_text(encoding="utf-8"))) - CODEX_WORKER_KEYS
                 except ValueError:
                     found = {"text that is not TOML"}
                 if found:
@@ -294,12 +293,14 @@ class Claude(Provider):
         .claude.json in its config folder, which can name another server or token, so the folder is the workers' own."""
         home = self.home()
         why = _unfit(home, Path.home() / ".claude")
-        if not why and (home / ".claude.json").is_file():
-            try:
-                if json.loads((home / ".claude.json").read_text(encoding="utf-8")).get("env"):
-                    why = f"{home / '.claude.json'} sets environment variables"
-            except (ValueError, AttributeError):
-                why = f"{home / '.claude.json'} cannot be read"
+        for name in (".config.json", ".claude.json"):       # Claude Code prefers the first when it exists
+            path = home / name
+            if not why and path.is_file():
+                try:
+                    if json.loads(path.read_text(encoding="utf-8")).get("env"):
+                        why = f"{path} sets environment variables"
+                except (ValueError, AttributeError):
+                    why = f"{path} cannot be read"
         if why:
             raise IsolationUnavailable(f"{why}. Sign in a home for workers once: make the folder .claude-jarvis in your "
                                        "user folder, set CLAUDE_CONFIG_DIR to it and run: claude auth login")

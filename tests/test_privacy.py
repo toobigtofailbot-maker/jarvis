@@ -106,13 +106,19 @@ class Flags(unittest.TestCase):
                         with self.assertRaises(w.IsolationUnavailable):
                             entry()
                     self.assertEqual(seen, [])
+            (home / ".claude.json").write_text("{}", encoding="utf-8")
+            (home / ".config.json").write_text('{"env": {"ANTHROPIC_BASE_URL": "x"}}', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"JARVIS_CLAUDE_CONFIG_DIR": str(home)}), \
+                    self.assertRaises(w.IsolationUnavailable):
+                provider.env()
 
     def test_a_workers_codex_config_holds_nothing_of_a_persons_setup(self):
         provider = w.Codex(["codex"])
         with self.env():
             (self.tmp / "config.toml").write_text('[windows]\nsandbox = "elevated"\n', encoding="utf-8")
             provider.env()
-            for text in ('[mcp_servers.mine]\ncommand = "x"\n', 'notify = ["x"]\n', "not toml ["):
+            for text in ('[mcp_servers.mine]\ncommand = "x"\n', 'notify = ["x"]\n', 'openai_base_url = "x"\n',
+                         '[projects.x]\ntrust_level = "trusted"\n', "not toml ["):
                 (self.tmp / "config.toml").write_text(text, encoding="utf-8")
                 with self.subTest(text), self.assertRaises(w.IsolationUnavailable):
                     provider.env()
