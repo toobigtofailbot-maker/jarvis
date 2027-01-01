@@ -17,7 +17,7 @@ else:
     from jarvis import gateway
 
 OP, CK = Reader("op", "alpha", "operator"), Reader("ck", "alpha", "checker")
-SECRET_WORD = "qzsecret"
+MARKER = "qzmarker"
 
 
 class Hermes:
@@ -77,7 +77,7 @@ class World:
         g.memory, g.hermes = Memory(self.root / "memory"), Hermes()
         g.control = mock.Mock()
         tags = ["improvement"] if improvement else []
-        self.r = g.memory.add(OP, "operational", f"fact {SECRET_WORD}", tags=tags, tier="open", status="verified",
+        self.r = g.memory.add(OP, "operational", f"fact {MARKER}", tags=tags, tier="open", status="verified",
                               evidence={"ref": "x"})
         body = f"{improve.OPENING}{self.r['id']}) revision 1.\n\nDo it." if improvement else "Do the fact work."
         g.hermes.t["t_1"] = {"id": "t_1", "title": "fact task", "body": body, "status": "running", "parents": []}
@@ -158,7 +158,7 @@ class Base(unittest.TestCase):
         except runner.ClaimLost:
             pass
         self.assertEqual(w.hooks, {}, "the hook did not fire")
-        self.assertNotIn(SECRET_WORD, "".join(s for s, in w.said))
+        self.assertNotIn(MARKER, "".join(s for s, in w.said))
 
 
 class FinishedBeforeHandOver(Base):
@@ -190,7 +190,7 @@ class FinishedBeforeHandOver(Base):
                 w.hooks["handed over"] = lambda w=w, last=last: w.hooks.update({"resume check": last})
                 w.cut_off_then_retry(task)
                 self.assertEqual((w.hooks, len(w.said)), ({}, 2))
-                self.assertNotIn(SECRET_WORD, w.said[-1][0])
+                self.assertNotIn(MARKER, w.said[-1][0])
 
     def test_the_task_text_after_the_archived_check(self):
         for how in ("delete", "correct"):
@@ -230,7 +230,7 @@ class FinishedBeforeHandOver(Base):
             return got
         w.g.memory.get = get
         task = w.claim()        # read just before the deletion, so the reply still carries the words
-        self.assertIn(SECRET_WORD, task["body"])
+        self.assertIn(MARKER, task["body"])
         with self.assertRaises(runner.ClaimLost):
             w.job(task)
         self.assertEqual(w.said, [])
@@ -245,8 +245,8 @@ class FinishedAfterHandOver(Base):
                 task = w.claim()
                 w.hooks["handed over"] = w.withdraw(how)
                 w.cut_off_then_retry(task)
-                self.assertIn(SECRET_WORD, w.said[0][0])            # it had left
-                self.assertNotIn(SECRET_WORD, w.said[-1][0])        # a new session, not the old one
+                self.assertIn(MARKER, w.said[0][0])            # it had left
+                self.assertNotIn(MARKER, w.said[-1][0])        # a new session, not the old one
 
     def test_a_session_that_still_holds_is_resumed(self):
         w = self.world()
@@ -260,7 +260,7 @@ class FinishedAfterHandOver(Base):
         r = w.job(task)
         w.withdraw("delete")()
         w.job(task, "c1p", r["session_id"])
-        self.assertNotIn(SECRET_WORD, w.said[-1][0])
+        self.assertNotIn(MARKER, w.said[-1][0])
 
     def test_a_follow_up_of_withdrawn_work_does_not_start(self):
         w = self.world(improvement=True)
