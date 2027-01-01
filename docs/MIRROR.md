@@ -48,6 +48,7 @@ Get hosted checks running on day one with a trivial change, and do the hostile r
 | Defining a "must fix" would end the hunt for rare faults | The definition made reviewers stricter | A rule for reviewers is tested on frozen commits before it ships (`experiments/review_rule.py`) |
 | One run per case would show the effect | The first 8 reviews hid that the old wording misses a real fault half the time | At least four runs per case |
 | Merged code of JARVIS-002 was settled | Each of 24 fresh reviews asked for changes to it, mostly for the same two real faults | They became the first improvements that JARVIS gave itself |
+| My own review and passing tests were enough for the memory | A fresh reviewer found five faults that had to be fixed, among them a private record that reached workers through `improve`, and a test that had locked this in | Every route out of memory is now tested with a private record; an independent review stays mandatory |
 | Requiring two shared words keeps search precise | It lost records that one rare word identifies ("503") | Choices are made on one set of questions and reported on another |
 | Deleting a row deletes the text | SQLite kept it in the file | The test looks for the text in every file of the state |
 | Embeddings would be easy to compare | The workstation's application control refuses the library | It ran in a container; the gateway lives in one anyway |

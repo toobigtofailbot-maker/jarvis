@@ -1,9 +1,10 @@
 # State
-Updated 2026-12-31. Git and Hermes win over this file when they disagree.
+Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 
 ## Now
-- JARVIS-001 is merged. JARVIS-002 is pull request 2, built on the workstation and waiting for the authorised reviewer, who squash merges it.
-- Three objectives ran with real workers at the reviewed harness `f09c222`, the first part of one at `491ce1a`. Two are accepted and their code is in this branch. One is not. Results, limits and open points: [report](../evidence/jarvis-002/REPORT.md).
+- JARVIS-001 and JARVIS-002 are merged (`7447c63`). JARVIS-003 is built and waits for the authorised reviewer in its pull request: private memory, ICM context, a steadier harness, and improvements that JARVIS gives itself. Results, limits and open points: [report](../evidence/jarvis-003/REPORT.md).
+- It ran on a separate runtime. The workstation's own runtime still uses the version of JARVIS-002 and has no memory store yet.
+- Objectives of JARVIS-002 ([report](../evidence/jarvis-002/REPORT.md)):
 
 | Objective | Task | Result |
 |---|---|---|
@@ -15,12 +16,14 @@ Updated 2026-12-31. Git and Hermes win over this file when they disagree.
 - Nothing is deployed. No server was bought.
 
 ## Next
-1. Independent reviewer: assess and squash merge pull request 2, then pull request 4 after its rebuild.
-2. JARVIS-003 is direction only ([ROADMAP](ROADMAP.md)). It should first take the proposals at the end of [MIRROR](MIRROR.md).
+1. Independent reviewer: assess and squash merge the pull request of JARVIS-003.
+2. Then rebuild the workstation's runtime from `main`: back up, `stack.py build`, `stack.py up`. Old lessons move into memory by themselves, and `.state/tokens/owner` appears.
+3. Run `python -m jarvis.improve --rounds N` on confirmed improvements. Two in a row without repairing the harness is the first condition for a server ([ROADMAP](ROADMAP.md)).
+4. Connect a first real second project, after the owner has named it ([OPERATIONS](OPERATIONS.md)).
 
 ## To continue on the workstation
-1. After a computer restart: `docker start jarvis-gateway-1 jarvis-worker-a-1 jarvis-worker-b-1 jarvis-verifier-a-1`.
-2. A new objective: submit it, then run `python -m jarvis.runner` as in [OPERATIONS](OPERATIONS.md). The running gateway is the image from before this branch: until it is rebuilt, the operator sets a budget row whose period is the objective's id.
+1. After a computer restart the containers come back with Docker once the runtime is rebuilt. Until then: `docker start jarvis-gateway-1 jarvis-worker-a-1 jarvis-worker-b-1 jarvis-verifier-a-1`.
+2. A new objective: submit it, then run `python -m jarvis.runner` as in [OPERATIONS](OPERATIONS.md). Its job budget follows from its steps.
 3. Only one runner per state folder. It refuses a second one.
 
 ## Waiting for the owner
@@ -37,4 +40,5 @@ Updated 2026-12-31. Git and Hermes win over this file when they disagree.
 | JARVIS-001 as merged | `7bbc5c7` |
 | `main` before JARVIS-002 | `ab8e364` |
 | Harness used by the objectives | `491ce1a`, then `f09c222` |
+| `main` before JARVIS-003 | `7447c63` |
 | Runtime state | `.state/backups/`, made with `stack.py backup` |

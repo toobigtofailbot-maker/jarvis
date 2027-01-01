@@ -24,11 +24,12 @@ Start with a question, open only what matters: `python -m jarvis.recall search "
 - `similar` lists pairs that may say the same; decide and `merge <id> --into <id> --reason ...`. `correct`, `verify` and `delete` also want a reason. `--as owner share <id> --project sandbox --reason ...` releases a copy.
 - `--as owner export FOLDER` writes a readable ICM workspace. It refuses a folder inside a Git repository.
 - `python -m jarvis.report` lists records that a checker found wrong.
-- Deleting does not reach old backups, the worker logs in `.state/jobs`, or a review summary that Hermes keeps with its task. Remove those by hand when the text itself must go.
+- To let workers see a private record, `add` the same text again with `--open`.
+- Deleting does not reach old backups, the worker logs in `.state/jobs`, the review receipts in `control.sqlite` (findings), or the text of a task that Hermes keeps. Remove those by hand when the text itself must go.
 - A computer with access to Docker can read the volume. It is protected from workers and other projects, not from its administrator.
 
 ## Improve itself
-`python -m jarvis.improve` submits the next confirmed record tagged `improvement`. With `--rounds N` it also runs the runner, for at most N improvements; further options go to the runner. It stops at a blocked objective. Confirm one with `recall verify <id> --reason ...`.
+`python -m jarvis.improve` submits the next confirmed record tagged `improvement`. With `--rounds N` it also runs the runner, for at most N improvements; further options go to the runner. It stops at a blocked objective. Confirm one with `recall verify <id> --reason ...`. A private record is never submitted, because a task's text reaches workers. When a checker later reports that the fault is gone, the record is `resolved`; the report lists it under "Accepted", and `verify` opens it again.
 
 ## A second project
 Copy `context/_templates/project` to `context/<name>`, add the name with a new `key` to `config/projects.json`, and run `stack.py up`. Give it its own copy of `config/runner.json` with its tests and protected paths, then run `python -m jarvis.runner --project <name> --repo <its checkout> --config <that file>`. Whether another project of the owner may be connected is the owner's decision each time.

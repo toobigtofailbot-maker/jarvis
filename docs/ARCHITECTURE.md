@@ -13,7 +13,7 @@ The gateway owns it, as it owns Hermes' state: one Markdown file per record in t
 | Step | Who | Rule |
 |---|---|---|
 | learn | the gateway, after an acceptance | the checker's lesson, and findings that did not block, tagged `improvement`; both start as `candidate` |
-| confirm or dispute | a checker of another objective, with an accepted commit in front of it, or a person | a disputed record is hidden from workers until a person decides; an improvement that no longer applies is `resolved` |
+| confirm or dispute | a checker, for exactly the words it was shown; another objective is needed to confirm, with an accepted commit in front of it, or a person | a disputed record is hidden from workers until a person decides; an improvement that no longer applies is `resolved` |
 | find | any role but `ingress` | the credential's scope first, then BM25 over what is left; nothing is indexed ahead of a question |
 | load | the runner | only the shelves, number of records and tokens that the step's contract names |
 | correct, merge, verify, delete | the project's operator | by revision, so a late change is refused; deletion erases text, history, shared copies and merged records |

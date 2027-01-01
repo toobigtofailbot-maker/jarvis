@@ -21,7 +21,7 @@ Start now; estimates are sequencing, not hours promised. Owner's B01–26 verifi
 | M6 production projects | not started | Follows M5 |
 
 ## Next strategic direction
-The owner approved an accelerated JARVIS-003 XL roadmap on 2026-12-31: autonomous self-development, and early integration of the owner's other projects. It is recorded here as direction only. It is not planned in detail, not started and not part of JARVIS-002. Until it is scoped, the other projects stay isolated as before.
+The owner authorised JARVIS-003 XL on 2027-01-01: memory after the ICM method, autonomous self-development and preparation for the owner's other projects. What was shown is in its [report](../evidence/jarvis-003/REPORT.md). No other project is connected: each stays isolated until the owner names it.
 
 ## When a dedicated server is justified
 The owner's long-term choice is a dedicated AlphaVPS server, separate from the trading server. Do not recommend buying it before all of these hold:
