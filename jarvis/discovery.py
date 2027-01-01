@@ -1,0 +1,452 @@
+"""Private discovery intake: links, ideas, media and Instagram exports become records with evidence and decisions.
+
+Everything lives in one private folder outside Git. Nothing here fetches a URL, sends data anywhere,
+follows what captured content says, or creates tasks: Hermes stays the only task system.
+
+python -m jarvis.discovery add URL|--idea TEXT [--collection NAME] [--note TEXT]
+python -m jarvis.discovery sync                      inbox, media and export folders
+python -m jarvis.discovery analyze [ID]              local speech, on-screen text and visual reading
+python -m jarvis.discovery assess ID FILE            record a researched decision
+python -m jarvis.discovery show [ID] | digest
+"""
+import argparse, collections, csv, datetime, hashlib, io, json, os, pathlib, re, subprocess, sys, urllib.parse, zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MAX_FILE, MAX_EXPORT, MAX_ROWS, MAX_TEXT = 8 << 20, 64 << 20, 10000, 16000
+MEDIA = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".mp3", ".wav", ".jpg", ".jpeg", ".png"}
+INSTAGRAM = {"instagram.com", "www.instagram.com", "m.instagram.com"}
+POST = re.compile(r"/(?:[A-Za-z0-9_.]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{3,80})/?")
+DISPOSITIONS = ("KEEP", "ADAPT", "ADOPT", "REPLACE", "BENCHMARK", "REFERENCE", "REJECT", "DEFER")
+CLAIMS = ("verified", "unverified", "contradicted")
+PROJECT = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+
+
+def home():
+    path = pathlib.Path(os.environ.get("JARVIS_DISCOVERY_HOME")
+                        or pathlib.Path.home() / "iCloudDrive/Business/AI_Projects/jarvis-private/discovery").resolve()
+    if any((p / ".git").exists() for p in (path, *path.parents)):
+        raise ValueError("the private discovery folder must be outside a Git checkout")
+    return path
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def clean(value, limit=MAX_TEXT):
+    """Captured text is data. Control characters, including terminal escapes, never survive."""
+    if value is None:
+        return ""
+    if not isinstance(value, str) or len(value) > limit:
+        raise ValueError("expected text within the size limit")
+    return "".join(c for c in value if c in "\n\t" or c.isprintable()).strip()
+
+
+def scrub(value):
+    """The same rule for everything read out of a media file."""
+    if isinstance(value, dict):
+        return {scrub(k): scrub(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return clean(value, 10 ** 6) if isinstance(value, str) else value
+
+
+def canonical_url(raw):
+    raw = clean(raw, 4096)
+    p = urllib.parse.urlsplit(raw)
+    if any(c.isspace() for c in raw) or p.scheme != "https" or not p.hostname or "@" in p.netloc or p.port not in (None, 443):
+        raise ValueError("expected a plain HTTPS address without credentials")
+    if p.hostname in INSTAGRAM:
+        m = POST.fullmatch(p.path)
+        if not m:
+            raise ValueError("expected a direct Instagram post or reel address")
+        kind, code = ("p" if m[1] == "p" else "reel"), m[2]
+        return f"instagram:{code}", f"https://www.instagram.com/{kind}/{code}/"
+    query = urllib.parse.parse_qsl(p.query, keep_blank_values=True)
+    # Only parameters that name the thing are kept. Anything else may carry a token.
+    keep = [(k, v) for k, v in query if p.hostname in ("youtube.com", "www.youtube.com") and k == "v"]
+    if p.hostname not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
+        raise ValueError("remove the part after '?' first: it may carry a private token")
+    url = urllib.parse.urlunsplit(("https", p.hostname, p.path or "/", urllib.parse.urlencode(keep), ""))
+    return "url:" + digest(url)[:24], url
+
+
+# ---------- the store: one JSON file per item ----------
+
+def record_path(item_id):
+    return home() / "records" / (re.sub(r"[^A-Za-z0-9_-]", "-", item_id) + ".json")
+
+
+def load(item_id):
+    path = record_path(item_id)
+    if not path.is_file():
+        raise ValueError("no such item")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def items():
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((home() / "records").glob("*.json"))]
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(text, encoding="utf-8")
+    os.replace(temp, path)
+
+
+def save(item):
+    write(record_path(item["id"]), json.dumps(item, ensure_ascii=False, indent=1))
+
+
+def capture(row, source="manual"):
+    """Store one capture. The same thing twice is one item; each different way it arrived is kept."""
+    if not isinstance(row, dict):
+        raise ValueError("expected an object")
+    url, text = clean(row.get("url"), 4096), clean(row.get("text"))
+    if not url and (found := re.search(r"https://\S+", text)):      # a share sheet sends "caption https://..."
+        url, text = found[0], (text[:found.start()] + text[found.end():]).strip()
+    note = clean(row.get("note"))
+    if url:
+        item_id, value = canonical_url(url)
+        kind, payload, note = "url", {"url": value}, "\n".join(filter(None, (note, text)))
+    elif text:
+        kind, item_id, payload = "idea", "idea:" + digest(text)[:24], {"text": text}
+    else:
+        raise ValueError("empty capture")
+    label = clean(row.get("collection"), 256)
+    seen = {"source": clean(row.get("source"), 80) or source, "collection": label or None,
+            "collection_id": clean(row.get("collection_id"), 256) or None, "note": note or None,
+            "topic": clean(row.get("topic"), 256) or None, "saved_at": clean(row.get("saved_at"), 80) or None,
+            "event_id": clean(row.get("source_event_id"), 256) or None}
+    return put(item_id, kind, payload, seen)
+
+
+def put(item_id, kind, payload, seen):
+    path = record_path(item_id)
+    item = load(item_id) if path.is_file() else {"id": item_id, "kind": kind, "payload": payload, "seen": [],
+                                                  "evidence": None, "assessments": [], "created_at": now()}
+    key = digest(seen)[:24]
+    if any(s["key"] == key for s in item["seen"]):
+        return item_id, False
+    item["seen"].append({**seen, "key": key, "captured_at": now()})
+    save(item)
+    return item_id, True
+
+
+# ---------- sources ----------
+
+def read(path, limit=MAX_FILE):
+    if path.stat().st_size > limit:
+        raise ValueError("file too large")
+    return path.read_bytes().decode("utf-8-sig")
+
+
+def rows(path):
+    body = read(path)
+    if path.suffix.lower() == ".csv":
+        return list(csv.DictReader(io.StringIO(body)))
+    if path.suffix.lower() == ".json":
+        data = json.loads(body)
+        data = data.get("items", data) if isinstance(data, dict) else data
+        return data if isinstance(data, list) else [data]
+    return [{"text": body}]
+
+
+def unmangle(text):
+    """Meta's export writes each UTF-8 byte as its own character."""
+    try:
+        return text.encode("latin-1").decode("utf-8")
+    except (UnicodeDecodeError, UnicodeEncodeError):
+        return text
+
+
+def labelled(entry, label):
+    for value in entry.get("label_values") or []:
+        if value.get("label") == label:
+            return value.get("href") or value.get("value") or ""
+    return ""
+
+
+def export_posts(data):
+    """saved_posts.json, current and older layout. -> [(url, saved timestamp, caption)]"""
+    if isinstance(data, dict) and isinstance(data.get("saved_saved_media"), list):
+        for entry in data["saved_saved_media"]:
+            on = (entry.get("string_map_data") or {}).get("Saved on") or {}
+            yield on.get("href"), on.get("timestamp"), ""
+    elif isinstance(data, list):
+        for entry in data:
+            yield labelled(entry, "URL"), entry.get("timestamp"), unmangle(labelled(entry, "Caption"))
+    else:
+        raise ValueError("unrecognised saved-posts layout")
+
+
+def export_collections(data):
+    """saved_collections.json, current layout. -> [(collection name, collection id, [urls])]"""
+    if not isinstance(data, list):
+        raise ValueError("unrecognised collections layout")
+    for entry in data:
+        media = [v for v in entry.get("label_values") or [] if v.get("title") == "Media"]
+        urls = [labelled({"label_values": post.get("dict")}, "URL") for group in media for post in group.get("dict") or []]
+        if name := unmangle(labelled(entry, "Name")):
+            yield name, str(entry.get("fbid") or ""), urls
+
+
+def export_files(path):
+    """The two saved files from a .zip or an unpacked folder. Nothing is extracted to disk."""
+    wanted, found = ("saved_posts.json", "saved_collections.json"), {}
+    if path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if (name := info.filename.rsplit("/", 1)[-1]) in wanted:
+                    if info.file_size > MAX_EXPORT:
+                        raise ValueError("export member too large")
+                    found[name] = json.loads(z.read(info))
+    else:
+        for f in (path.rglob("*.json") if path.is_dir() else [path]):
+            if f.name in wanted:
+                found[f.name] = json.loads(read(f, MAX_EXPORT))
+    return found
+
+
+def import_export(path):
+    """Saved posts and collection membership. Reports what it could not read instead of guessing."""
+    found = export_files(path)
+    if not found:
+        raise ValueError("no saved_posts.json or saved_collections.json in this export")
+    stats, posts, members = collections.Counter(), {}, {}
+    for url, stamp, caption in export_posts(found.get("saved_posts.json", [])):
+        stats["saved_posts"] += 1
+        try:
+            posts[canonical_url(url or "")[0]] = (url, stamp, caption)
+        except ValueError:
+            stats["unreadable"] += 1
+    for name, cid, urls in export_collections(found.get("saved_collections.json", [])):
+        stats["collections"] += 1
+        for url in urls:
+            stats["memberships"] += 1
+            try:
+                members.setdefault(canonical_url(url)[0], []).append((name, cid, url))
+            except ValueError:
+                stats["unreadable"] += 1
+    for item_id in sorted(posts.keys() | members.keys()):
+        url, stamp, caption = posts.get(item_id, (None, None, ""))
+        saved = ""
+        if isinstance(stamp, (int, float)) and 0 < stamp < 1e11:
+            saved = datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc).isoformat()
+        for name, cid, member_url in members.get(item_id) or [("", "", url)]:
+            try:    # one odd row is counted, it does not end the import
+                stats["new"] += capture({"url": url or member_url, "collection": name[:256], "collection_id": cid,
+                                         "note": caption[:MAX_TEXT], "saved_at": saved}, "instagram-export")[1]
+            except (ValueError, TypeError):
+                stats["unreadable"] += 1
+    stats["items"] = len(posts.keys() | members.keys())
+    stats["in_a_collection_but_not_in_saved_posts"] = len(members.keys() - posts.keys())
+    write(home() / "imports" / f"{digest([sorted(posts), sorted(members.items())])[:16]}.json",
+          json.dumps({"at": now(), "source": path.name, "counts": stats,
+                      "memberships": {k: sorted(n for n, _, _ in v) for k, v in members.items()}}, ensure_ascii=False, indent=1))
+    return dict(stats)
+
+
+def add_media(path, item_id=None):
+    """Attach a media file to an item, matched by post code in the file name, or make it its own item."""
+    if path.suffix.lower() not in MEDIA or path.is_symlink() or not path.is_file():
+        raise ValueError("not a supported media file")
+    with open(path, "rb") as f:
+        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    existing = items()
+    if any((i.get("media") or {}).get("sha256") == sha for i in existing):
+        return None, False
+    item_id = item_id or next((i["id"] for i in existing if i["id"].startswith("instagram:")
+                               and i["id"][10:] in path.stem), f"media:{sha[:24]}")
+    if not record_path(item_id).is_file():
+        put(item_id, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None, "note": None,
+                                   "topic": None, "saved_at": None, "event_id": sha[:24]})
+    item = load(item_id)
+    item["media"], item["evidence"] = {"path": str(path.resolve()), "sha256": sha}, None
+    save(item)
+    return item_id, True
+
+
+def sync():
+    """Read the three folders. Safe to run again: nothing is moved or deleted and nothing is counted twice."""
+    report, errors = collections.Counter(), []
+
+    def each(folder):
+        return sorted(p for p in (home() / folder).glob("*") if not p.name.startswith("."))
+
+    for path in each("inbox"):
+        try:
+            if not path.is_file() or path.suffix.lower() not in (".json", ".txt", ".csv"):
+                raise ValueError("unsupported inbox file")
+            batch = rows(path)
+            if len(batch) > MAX_ROWS:
+                raise ValueError("too many rows")
+        except (ValueError, OSError) as e:
+            errors.append(f"inbox/{path.name}: {type(e).__name__}")
+            continue
+        for row in batch:
+            try:
+                report["captured" if capture(row, "inbox")[1] else "already_known"] += 1
+            except (ValueError, TypeError):
+                errors.append(f"inbox/{path.name}: a row was refused")
+    for path in each("exports"):
+        if path.is_dir() or path.suffix.lower() in (".zip", ".json"):
+            try:
+                report["from_exports"] += import_export(path)["new"]
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as e:
+                errors.append(f"exports/{path.name}: {type(e).__name__}")
+    for path in each("media"):
+        try:
+            report["media_added"] += add_media(path)[1]
+        except (ValueError, OSError):
+            errors.append(f"media/{path.name}: refused")
+    result = {"at": now(), **report, "errors": errors}
+    write(home() / "last-sync.json", json.dumps(result, ensure_ascii=False, indent=1))
+    return result
+
+
+# ---------- analysis and decisions ----------
+
+def media_tool(path, out):
+    """Decoding untrusted media happens in a separate process with its own pinned libraries and no downloads."""
+    env = pathlib.Path(os.environ.get("JARVIS_DISCOVERY_ENV") or ROOT.parent / "discovery-env")
+    python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not python.is_file():
+        raise ValueError("the media tools are not installed: see tools/discovery/README.md")
+    keep = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA") if k in os.environ}
+    r = subprocess.run([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / "models")],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800,
+                       env={**keep, "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    if r.returncode:
+        raise ValueError("analysis failed: " + (r.stderr.strip().splitlines() or ["no message"])[-1][:300])
+    return json.loads((out / "evidence.json").read_text(encoding="utf-8"))
+
+
+def analyze(item_id=None, tool=media_tool):
+    done, failed = [], {}
+    chosen = [load(item_id)] if item_id else [i for i in items() if i.get("media") and not i["evidence"]]
+    for item in chosen:
+        if not item.get("media"):
+            raise ValueError("this item has no media yet: put the file in the media folder and sync")
+        path = pathlib.Path(item["media"]["path"])
+        try:
+            with open(path, "rb") as f:
+                if hashlib.file_digest(f, "sha256").hexdigest() != item["media"]["sha256"]:
+                    raise ValueError("the media file changed since it was added")
+            item["evidence"] = scrub(tool(path, home() / "evidence" / record_path(item["id"]).stem))
+            save(item)
+            done.append(item["id"])
+        except (ValueError, OSError, subprocess.TimeoutExpired) as e:
+            failed[item["id"]] = str(e)[:300]
+    return {"analyzed": done, "failed": failed}
+
+
+def assess(item_id, body):
+    """A researched decision for one project. The project is the operator's choice, never read from the content."""
+    item = load(item_id)
+    project, decision = body.get("project") or "unmapped", body.get("disposition")
+    claims = body.get("claims") or []
+    if not PROJECT.fullmatch(project) or decision not in DISPOSITIONS:
+        raise ValueError("needs a project name and a disposition from " + ", ".join(DISPOSITIONS))
+    if not clean(body.get("reason")) or not clean(body.get("candidate"), 200):
+        raise ValueError("needs a candidate and a reason")
+    if decision == "DEFER" and not clean(body.get("revisit")):
+        raise ValueError("a deferral needs its revisit condition")
+    for c in claims:
+        if c.get("status") not in CLAIMS or (c["status"] != "unverified" and not clean(c.get("source"), 2000)):
+            raise ValueError("each claim is unverified, or verified/contradicted with a source")
+    entry = {"project": project, "candidate": clean(body["candidate"], 200).lower(), "disposition": decision,
+             "reason": clean(body["reason"]), "claims": [{k: clean(c.get(k)) for k in ("claim", "status", "source")} for c in claims],
+             "revisit": clean(body.get("revisit")) or None, "next_action": clean(body.get("next_action")) or None,
+             "tested": clean(body.get("tested")) or None, "at": now()}
+    # One current decision per project and candidate; earlier ones stay as history.
+    item.setdefault("history", []).extend(a for a in item["assessments"] if (a["project"], a["candidate"]) == (project, entry["candidate"]))
+    item["assessments"] = [a for a in item["assessments"] if (a["project"], a["candidate"]) != (project, entry["candidate"])] + [entry]
+    save(item)
+    return entry
+
+
+def routes():
+    """Private map of collection name to project name. Unknown collections stay unmapped."""
+    path = home() / "routes.json"
+    return json.loads(read(path)) if path.is_file() else {}
+
+
+def summary():
+    all_items, table = items(), routes()
+    suggested, candidates, decisions = collections.Counter(), collections.defaultdict(list), collections.Counter()
+    for item in all_items:
+        projects = {table.get(s["collection"], "unmapped") for s in item["seen"]}
+        suggested.update(projects)
+        for a in item["assessments"]:
+            candidates[a["candidate"]].append((item["id"], a))
+            decisions[a["disposition"]] += 1
+    waiting_media = [i for i in all_items if i["kind"] == "url" and i["id"].startswith("instagram:") and not i.get("media")]
+    return {"items": len(all_items), "kinds": dict(collections.Counter(i["kind"] for i in all_items)),
+            "by_project": dict(suggested), "decisions": dict(decisions), "candidates": candidates,
+            "waiting_for_media": [i["id"] for i in waiting_media],
+            "waiting_for_analysis": [i["id"] for i in all_items if i.get("media") and not i["evidence"]],
+            "waiting_for_decision": [i["id"] for i in all_items if not i["assessments"]]}
+
+
+def report():
+    """A readable digest in the private folder, so it can be opened on the phone."""
+    s, line = summary(), lambda t: " ".join(t.split())[:300]
+    out = [f"# Discovery digest, {now()}", "", f"Items: {s['items']} {s['kinds']}", f"By project (from collections): {s['by_project']}",
+           f"Decisions: {s['decisions']}", "",
+           f"Waiting for media: {len(s['waiting_for_media'])}. Waiting for analysis: {len(s['waiting_for_analysis'])}. "
+           f"Waiting for a decision: {len(s['waiting_for_decision'])}.", ""]
+    for name, found in sorted(s["candidates"].items()):
+        out.append(f"## {line(name)}")
+        for item_id, a in found:
+            out.append(f"- {a['disposition']} for {a['project']} (from {item_id}): {line(a['reason'])}")
+            out += [f"  - next: {line(a['next_action'])}"] if a["next_action"] else []
+    text = "\n".join(out) + "\n"
+    write(home() / "DIGEST.md", text)
+    return text
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("url", nargs="?")
+    for name in ("idea", "collection", "topic", "note"):
+        add.add_argument("--" + name)
+    sub.add_parser("sync")
+    sub.add_parser("analyze").add_argument("id", nargs="?")
+    a = sub.add_parser("assess")
+    a.add_argument("id")
+    a.add_argument("file", type=pathlib.Path)
+    sub.add_parser("show").add_argument("id", nargs="?")
+    sub.add_parser("digest")
+    args = p.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        if args.cmd == "add":
+            item_id, new = capture({"url": args.url, "text": args.idea, "collection": args.collection,
+                                    "topic": args.topic, "note": args.note})
+            out = {"id": item_id, "new": new}
+        elif args.cmd == "assess":
+            out = assess(args.id, json.loads(read(args.file)))
+        elif args.cmd == "show":
+            out = load(args.id) if args.id else {k: v for k, v in summary().items() if k != "candidates"}
+        elif args.cmd == "digest":
+            print(report(), end="")
+            return 0
+        else:
+            out = sync() if args.cmd == "sync" else analyze(args.id)
+    except (ValueError, OSError) as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    return 1 if out.get("errors") or out.get("failed") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

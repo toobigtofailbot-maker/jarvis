@@ -1,0 +1,142 @@
+"""Private discovery intake. Every link, collection and post here is invented."""
+import contextlib, io, json, os, pathlib, sys, tempfile, unittest, zipfile
+from unittest import mock
+
+from jarvis import discovery
+
+REEL = "https://www.instagram.com/reel/AbC_123-x/"
+
+
+class Store(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = pathlib.Path(temp.name)
+        patch = mock.patch.dict(os.environ, {"JARVIS_DISCOVERY_HOME": temp.name})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def file(self, name, body):
+        path = self.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body if isinstance(body, bytes) else body.encode("utf-8"))
+        return path
+
+
+class Capture(Store):
+    def test_one_reel_by_two_routes_is_one_item_with_both_memberships(self):
+        a = discovery.capture({"url": REEL + "?igsh=private", "collection": "Alpha"})
+        b = discovery.capture({"url": "https://instagram.com/someone/reels/AbC_123-x", "collection": "Beta", "note": "look"})
+        self.assertEqual(a[0], b[0])
+        item = discovery.load(a[0])
+        self.assertEqual([s["collection"] for s in item["seen"]], ["Alpha", "Beta"])
+        self.assertNotIn("igsh", json.dumps(item))
+        self.assertFalse(discovery.capture({"url": REEL, "collection": "Alpha"})[1])
+
+    def test_shared_text_with_a_link_keeps_the_rest_as_a_note(self):
+        item_id, _ = discovery.capture({"text": "Watch this " + REEL})
+        self.assertEqual(item_id, "instagram:AbC_123-x")
+        self.assertEqual(discovery.load(item_id)["seen"][0]["note"], "Watch this")
+
+    def test_unsafe_addresses_are_refused(self):
+        for url in ("http://example.com/", "file:///etc/passwd", "https://user:pw@example.com/", "https://example.com:8080/",
+                    "https://example.com/a?token=secret", "https://www.instagram.com/accounts/login/", "https://exa mple.com/"):
+            with self.subTest(url), self.assertRaises(ValueError):
+                discovery.capture({"url": url})
+        self.assertEqual(discovery.items(), [])
+
+    def test_the_part_that_names_a_video_is_kept(self):
+        self.assertEqual(discovery.canonical_url("https://www.youtube.com/watch?v=abc&t=3")[1], "https://www.youtube.com/watch?v=abc")
+
+    def test_terminal_escapes_do_not_survive(self):
+        item_id, _ = discovery.capture({"text": "idea\x1b[31m red\x00\u009b"})
+        self.assertEqual(discovery.load(item_id)["payload"]["text"], "idea[31m red")
+
+    def test_the_store_must_not_be_in_a_checkout(self):
+        (self.home / ".git").mkdir()
+        with self.assertRaises(ValueError):
+            discovery.capture({"text": "idea"})
+
+
+class Sync(Store):
+    def test_inbox_is_read_twice_without_duplicates_and_bad_files_are_reported(self):
+        self.file("inbox/a.txt", "a spoken idea about the house")
+        self.file("inbox/b.json", json.dumps({"kind": "url", "url": REEL, "source": "iphone-share", "source_event_id": "e1"}))
+        self.file("inbox/c.exe", b"MZ")
+        self.file("inbox/d.json", "{not json")
+        first, second = discovery.sync(), discovery.sync()
+        self.assertEqual((first["captured"], second["already_known"], second.get("captured", 0)), (2, 2, 0))
+        self.assertEqual(len(first["errors"]), 2)
+        self.assertTrue((self.home / "inbox/a.txt").exists())
+
+    def export(self):
+        post = lambda code, caption: {"timestamp": 1700000000, "label_values": [
+            {"label": "URL", "href": f"https://www.instagram.com/reel/{code}/"}, {"label": "Caption", "value": caption}]}
+        shelf = lambda name, *codes: {"fbid": name, "label_values": [{"label": "Name", "value": name}, {"title": "Media", "dict": [
+            {"dict": [{"label": "URL", "href": f"https://www.instagram.com/reel/{c}/"}]} for c in codes]}]}
+        path = self.home / "exports/export.zip"
+        path.parent.mkdir(parents=True)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("x/saved/saved_posts.json", json.dumps([post("one111", "don\u00e2\u0080\u0099t"), post("two222", "")]))
+            z.writestr("x/saved/saved_collections.json", json.dumps([shelf("Alpha", "one111", "gone333"), shelf("Beta", "one111")]))
+        return path
+
+    def test_export_keeps_many_to_many_membership_and_counts_what_is_missing(self):
+        self.export()
+        discovery.sync()
+        one = discovery.load("instagram:one111")
+        self.assertEqual(sorted(s["collection"] for s in one["seen"]), ["Alpha", "Beta"])
+        self.assertEqual(one["seen"][0]["note"], "don\u2019t")
+        self.assertIsNone(discovery.load("instagram:two222")["seen"][0]["collection"])
+        counts = json.loads(next((self.home / "imports").glob("*.json")).read_text(encoding="utf-8"))["counts"]
+        self.assertEqual((counts["items"], counts["memberships"], counts["in_a_collection_but_not_in_saved_posts"]), (3, 3, 1))
+        self.assertEqual(discovery.sync()["from_exports"], 0)
+
+    def test_an_unknown_export_layout_is_reported_not_guessed(self):
+        self.file("exports/saved_posts.json", json.dumps({"something": []}))
+        self.assertEqual(len(discovery.sync()["errors"]), 1)
+        self.assertEqual(discovery.items(), [])
+
+
+class Analyze(Store):
+    def test_media_is_matched_to_its_post_and_a_changed_file_is_refused(self):
+        discovery.capture({"url": REEL})
+        clip = self.file("media/reel AbC_123-x.mp4", b"\0\0\0\x18ftypmp42")
+        self.assertEqual(discovery.sync()["media_added"], 1)
+        self.assertEqual(discovery.sync()["media_added"], 0)
+        seen = []
+        discovery.analyze(tool=lambda path, out: seen.append(path) or {"screen_text": [{"text": "a\u009bb"}]})
+        self.assertEqual(seen, [clip.resolve()])
+        self.assertEqual(discovery.load("instagram:AbC_123-x")["evidence"]["screen_text"][0]["text"], "ab")
+        discovery.add_media(self.file("media/other.mp4", b"\0\0\0\x18ftypisom"), "instagram:AbC_123-x")
+        self.file("media/other.mp4", b"swapped")
+        self.assertIn("changed", discovery.analyze(tool=lambda *a: {})["failed"]["instagram:AbC_123-x"])
+
+
+class Decide(Store):
+    def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
+        a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})
+        b, _ = discovery.capture({"text": "try that tool"})
+        self.file("routes.json", json.dumps({"Alpha": "jarvis"}))
+        good = {"project": "jarvis", "candidate": "Owner/Tool", "disposition": "DEFER", "reason": "later", "revisit": "after 1.0"}
+        for bad in ({**good, "disposition": "INSTALL"}, {**good, "project": "../x"}, {**good, "revisit": ""},
+                    {**good, "claims": [{"claim": "fast", "status": "verified"}]}):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                discovery.assess(a, bad)
+        discovery.assess(a, good)
+        discovery.assess(b, {**good, "disposition": "REJECT", "reason": "line\n## forged"})
+        discovery.assess(b, {**good, "disposition": "ADOPT"})
+        self.assertEqual(len(discovery.load(b)["history"]), 1)
+        text = discovery.report()
+        self.assertEqual(text.count("## owner/tool"), 1)
+        self.assertNotIn("\n## forged", text)
+        self.assertEqual(discovery.summary()["by_project"], {"jarvis": 1, "unmapped": 1})
+
+    def test_the_command_line_reports_refusals(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err, mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())):
+            self.assertEqual(discovery.main(["add", "http://example.com"]), 2)
+        self.assertIn("refused", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

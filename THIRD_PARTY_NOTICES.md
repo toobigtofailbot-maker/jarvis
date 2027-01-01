@@ -26,4 +26,4 @@ The Apache-2.0 [LICENSE](LICENSE) applies to project-owned material only. It doe
 - recovered helper skills of unproven authorship that appear in earlier commits on the JARVIS-002 branches. No license is granted for them.
 
 ## Used but not copied
-Hermes Agent, SQLite, Python packages, Ruff and the Codex CLI are downloaded at build or install time from the pinned locations in `infra/`, `config/capabilities.lock.json` and `tools/workers/`, under their own licenses. This repository does not redistribute them. Anyone who publishes a built image does, and must then carry those licenses too.
+Hermes Agent, SQLite, Python packages, Ruff and the Codex CLI are downloaded at build or install time from the pinned locations in `infra/`, `config/capabilities.lock.json`, `tools/workers/` and `tools/discovery/`, under their own licenses. This repository does not redistribute them. Anyone who publishes a built image does, and must then carry those licenses too.
