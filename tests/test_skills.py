@@ -1,5 +1,5 @@
 """Skill routing: what is offered, what is refused, and what counts as evidence that a skill was used."""
-import copy, json, pathlib, tempfile, unittest
+import copy, json, pathlib, sys, tempfile, unittest
 
 from jarvis import runner, skills, worker
 from jarvis.capability import tree_digest
@@ -124,7 +124,7 @@ class Gate(unittest.TestCase):
         """Runs the gate over the receipts the runner would see, in order. Keeps the jobs it asked for."""
         self.asked, self.counted, shown = [], [], iter(receipts)
 
-        def receipt(session, *jobs):
+        def receipt(session, *jobs, missed=()):
             self.counted.append((session, jobs))
             return {"selected": [{"id": i, "loaded": loaded} for i, loaded in next(shown).items()]}
 
@@ -174,13 +174,60 @@ class Gate(unittest.TestCase):
         r.ck = type("Client", (), {"call": lambda _, path, body: sent.append(body)})()
         r.checker = None
         r.job, r.probe = job, lambda head, wanted: probed.append(wanted) or []
-        r.equip = lambda *a: ("", lambda *a: {"selected": [{"id": "lean", "loaded": next(loaded)}]})
+        r.equip = lambda *a, **k: ("", lambda *a, **k: {"selected": [{"id": "lean", "loaded": next(loaded)}]})
         r.objective_of = r.tip = r.start_of = lambda *a: "base"
         r.verify = lambda *a: ([], {})
         r.worktree, r.drop, r.admit, r.log = lambda *a: "tree", lambda *a: None, lambda *a: None, lambda *a, **k: None
         r._check({"id": "t", "title": "x", "body": "y", "objective": False}, {"worker": "w", "run_id": 1}, "head")
         self.assertEqual((ran, len(probed)), (["t-c1", "t-c1s", "t-c1p"], 1))
         self.assertIn("probed", sent[-1]["summary"])
+
+
+class GateEvidence(Base):
+    """The gate's inputs as the runner builds them: the kept offer and the real provider event stream."""
+
+    def runner(self):
+        r = runner.Runner.__new__(runner.Runner)
+        r.jobs, r.skills, r.capabilities, r.log = self.wt / "jobs", self.rows, None, lambda *a, **k: None
+        r.maker = r.checker = worker.Codex([sys.executable])
+        return r
+
+    def attempt(self, job, session, *printed, n=1):
+        d = worker.attempt_dir(self.wt / "jobs", job, n)
+        d.mkdir(parents=True)
+        events = [{"type": "thread.started", "thread_id": session}] if session else []
+        events += [{"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0, "aggregated_output": p}}
+                   for p in printed]
+        (d / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+
+    def test_attempts_without_a_session_id_show_nothing(self):
+        _, receipt = self.runner().equip("maker", "x", self.wt, job="t-r1")
+        self.attempt("t-r1", None, BODY.format("lean"))
+        self.attempt("t-r1", None, n=2)
+        self.assertEqual(skills.unread(receipt(None, "t-r1")), ["lean"])
+
+    def test_a_restart_holds_the_worker_to_its_first_offer(self):
+        self.runner().equip("maker", "x", self.wt, job="t-r1")
+        (self.wt / skills.FOLDER / "lean" / "SKILL.md").write_text("changed by the worker", encoding="utf-8")
+        _, receipt = self.runner().equip("maker", "x", self.wt, job="t-r1")
+        self.attempt("t-r1", "one")
+        self.assertEqual(skills.unread(receipt("one", "t-r1")), ["lean"])
+
+    def test_the_receipt_keeps_that_the_first_answer_did_not_count(self):
+        r, sent = self.runner(), []
+        _, receipt = r.equip("maker", "x", self.wt, job="t-r1")
+        self.attempt("t-r1", "one")
+
+        def job(client, provider, objective, job_id, prompt, *a):
+            sent.append(prompt)
+            self.attempt(job_id, "one", BODY.format("lean"))
+            return {"session_id": "one"}
+        r.job = job
+        first = {"session_id": "one", "request": {"prompt": "AS FIRST SENT"}}
+        _, used = r.require_skills(receipt, first, "maker", None, None, "goal", "t-r1", "as rebuilt", self.wt, "write", None)
+        self.assertTrue(sent[0].startswith("AS FIRST SENT"))
+        self.assertEqual((skills.unread(used), used["reminded"]), ([], ["lean"]))
+        self.assertEqual(json.loads((r.jobs / "t-r1" / "skills.json").read_text())["reminded"], ["lean"])
 
 
 class ToolOutputs(unittest.TestCase):

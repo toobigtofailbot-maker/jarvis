@@ -151,21 +151,33 @@ class Runner:
         print(json.dumps({"event": event, **k}), flush=True)
 
     # --- worker jobs ---
-    def equip(self, role, text, wt, feedback=False):
+    def equip(self, role, text, wt, feedback=False, job=None):
         """The prompt section for the skills that fit this job, and a function that writes the receipt afterwards."""
         project = self.capabilities.scope.project if self.capabilities else "jarvis"
-        chosen, skipped = skills.select(self.skills, project, role, text, feedback, wt)
+        kept = job and self.jobs / job / "offer.json"
+        if kept and kept.exists():  # a restarted runner holds the worker to what it was first offered, whatever the tree says now
+            chosen, skipped = json.loads(kept.read_text(encoding="utf-8"))
+        else:
+            chosen, skipped = skills.select(self.skills, project, role, text, feedback, wt)
+            if kept:
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                worker._write_atomic(kept, [chosen, skipped])
+        reminded = set()
         provider = self.checker if role == "checker" else self.maker
 
-        def receipt(session, job_id, *follow_ups):
+        def receipt(session, job_id, *follow_ups, missed=()):
             """Counts only the session that gave the result. Use that cannot be shown is recorded as not loaded."""
             try:
                 logs = [worker._events(f) for j in (job_id, *follow_ups) for f in sorted((self.jobs / j).glob("a*/events.jsonl"))]
-                outputs = [o for events in logs if provider.parse(events)["session_id"] == session for o in provider.outputs(events)]
+                outputs = [o for events in logs if session and provider.parse(events)["session_id"] == session
+                           for o in provider.outputs(events)]
                 r = skills.receipt(role, provider.name, job_id, chosen, skipped, outputs)
             except Exception as e:
                 r = {"role": role, "provider": provider.name, "job": job_id, "skipped": skipped, "error": type(e).__name__,
                      "selected": [{k: s[k] for k in ("id", "version", "digest")} | {"loaded": False} for s in chosen]}
+            reminded.update(missed)
+            if reminded:            # the record keeps that the first answer did not count
+                r["reminded"] = sorted(reminded)
             worker._write_atomic(self.jobs / job_id / "skills.json", r)
             self.log("skills", job=job_id, loaded=[s["id"] for s in r["selected"] if s["loaded"]],
                      ignored=[s["id"] for s in r["selected"] if not s["loaded"]], refused=[s["id"] for s in skipped])
@@ -182,11 +194,13 @@ class Runner:
         used = receipt(result["session_id"], *jobs)
         if not skills.unread(used):
             return result, used
-        self.log("skills_missing", job=job_id, missing=skills.unread(used))
+        missing = skills.unread(used)
+        self.log("skills_missing", job=job_id, missing=missing)
         files = "\n".join(f"- {skills.FOLDER}/{s['id']}/SKILL.md: required" for s in used["selected"])
+        prompt = result.get("request", {}).get("prompt", prompt)      # as first sent, not as a restarted runner would write it
         result = self.job(client, provider, objective, job_id + "s", prompt + REMIND.format(files=files), wt, mode, schema,
                           claim, result["session_id"])
-        used = receipt(result["session_id"], *jobs, job_id + "s")
+        used = receipt(result["session_id"], *jobs, job_id + "s", missed=missing)
         if skills.unread(used):
             raise RuntimeError(f"the {role} did not load the required skills: {', '.join(skills.unread(used))}")
         return result, used
@@ -355,7 +369,7 @@ class Runner:
             known = self.mk.call("knowledge")["knowledge"]
             wt = self.worktree(name, self.tip(t["id"]))
             try:
-                offer, receipt = self.equip("planner", f"{t['title']}\n{t['body']}", wt)
+                offer, receipt = self.equip("planner", f"{t['title']}\n{t['body']}", wt, job=name)
                 prompt = PLANNER.format(title=t["title"], body=t["body"], skills=offer,
                                         knowledge="KNOWN: " + json.dumps(known) if known else "")
                 r = self.job(self.mk, self.maker, t["id"], name, prompt, wt, "read", PLAN)
@@ -402,7 +416,7 @@ class Runner:
         name = f"{t['id']}-r{run}"
         wt, usage, used = self.worktree(name, start), None, None
         if not t["objective"] or rounds:
-            offer, receipt = self.equip("maker", f"{t['title']}\n{t['body']}", wt, bool(rounds))
+            offer, receipt = self.equip("maker", f"{t['title']}\n{t['body']}", wt, bool(rounds), name)
             prompt = MAKER.format(title=t["title"], body=t["body"], skills=offer, test=" ".join(self.config["test"]),
                                   protected=", ".join(self.config["protected"] + self.config["protected_names"]),
                                   feedback="FEEDBACK to resolve:\n" + rounds[-1] if rounds else "")
@@ -444,7 +458,7 @@ class Runner:
             name = f"{t['id']}-c{me['run_id']}"
             wt = self.worktree(name, head)
             shown = {k: v for k, v in receipt.items() if k not in ("test_log", "lint")}     # the change wrote those logs
-            offer, used = self.equip("checker", f"{t['title']}\n{t['body']}", wt)
+            offer, used = self.equip("checker", f"{t['title']}\n{t['body']}", wt, job=name)
 
             def ask(probes=""):
                 return CHECKER.format(head=head, base=base, title=t["title"], body=t["body"], evidence=json.dumps(shown),
