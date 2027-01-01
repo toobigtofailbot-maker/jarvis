@@ -3,8 +3,12 @@
     "data_classes": [
       "project-source"
     ],
-    "egress": [],
-    "credentials": [],
+    "egress": [
+      "freellmapi-loopback"
+    ],
+    "credentials": [
+      "freellmapi-router-key"
+    ],
     "max_cost_units": 0
   },
   "sandbox": {
