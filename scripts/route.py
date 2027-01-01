@@ -26,11 +26,11 @@ BLOCKS = 2
 # Only a paragraph that is the instruction and nothing else, the first or last of the prompt, sets a required skill
 # aside. A miss only means the session is sent back; a wrong match would switch enforcement off, so nothing looser counts.
 SKILL = r"(?:the )?[a-z0-9][a-z0-9-]*(?: skill)?"
-ASIDE = re.compile(r"(?:(?:please|can you|could you),? )?(?:"
+ASIDE = re.compile(r"(?:please,? |(?P<ask>can you |could you ))?(?:"
                    r"(?P<all>(?:open |load |use )?no skills|skip (?:all )?(?:the |your )?skills"
                    r"|(?:do not|don't) (?:open|load|use) (?:any )?skills?(?: here)?)"
                    rf"|(?:skip|(?:do not|don't) (?:open|load|use)) (?P<names>{SKILL}(?:(?:, and |, | and ){SKILL})*))"
-                   r"(?:,? please| for this(?: one| task| change)?| this time)*[.!?]?", re.I)
+                   r"(?:,? please| for this(?: one| task| change)?| this time)*(?(ask)[.!?]?|[.!]?)", re.I)
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
 CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
 HOME = pathlib.Path.home()
@@ -94,7 +94,11 @@ def waived(text, required):
     paragraphs = [x for x in re.split(r"\n[ \t]*\n", text) if x.strip()]
     names = set()
     for paragraph in paragraphs[:1] + paragraphs[-1:]:
-        match = ASIDE.fullmatch(re.sub(r"^[-*] +", "", paragraph.strip()))
+        # An indented block is code, and what follows a colon is what is being talked about.
+        before = paragraphs[-2].rstrip() if len(paragraphs) > 1 and paragraph is paragraphs[-1] else ""
+        if paragraph.startswith(("    ", "\t")) or before.endswith(":"):
+            continue
+        match = ASIDE.fullmatch(paragraph.strip())
         if not match:
             continue
         if match["all"]:
@@ -355,11 +359,23 @@ def remember(session, result, folder=STATE, since=0):
     state = load(path) if path.is_file() else {"required": [], "blocks": 0}
     state["required"] = list(dict.fromkeys(state["required"] + result["required"]))
     state["blocks"] = 0                     # a new prompt is a new chance to finish properly
+    if state.get("waived"):                 # close the last choice here, in case its turn never reached the Stop hook
+        state["excused"] = _excused(state, since)
     state["since"] = since                  # where this prompt starts in the session log
     aside = result.get("waived", [])                      # this prompt's own choice; the last one does not carry over
-    state["waived"] = state["required"] if "*" in aside else [n for n in state["required"] if n in aside]
+    state["waived"] = ["*"] if "*" in aside else [n for n in state["required"] if n in aside]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state), encoding="utf-8")
+
+
+def _excused(state, end):
+    """The [start, end, names] spans of the log whose edits the person set aside; "*" is every skill."""
+    spans = [x for x in state.get("excused", []) if x[0] != state.get("since", 0)]
+    if state.get("waived"):
+        spans.append([state.get("since", 0), end, state["waived"]])
+    else:
+        spans = state.get("excused", [])
+    return spans
 
 
 def skipped(message):
@@ -394,10 +410,9 @@ def gate(payload, known, folder=STATE):
         opened.add("context7")
     reasons = {**state.get("reasons", {}), **skipped(payload.get("last_assistant_message"))}
     # The person's choice excuses the edits made for the prompt that said it: no earlier ones, no later ones.
-    excused = [x for x in state.get("excused", []) if x[0] != state.get("since", 0)]
-    if state.get("waived"):
-        excused.append([state.get("since", 0), len(events), state["waived"]])
-    covered = {n: [i for i in edits if any(a <= i < b and n in names for a, b, names in excused)] for n in state["required"]}
+    excused = _excused(state, len(events))
+    covered = {n: [i for i in edits if any(a <= i < b and {n, "*"} & set(names) for a, b, names in excused)]
+               for n in state["required"]}
     owed = [n for n in state["required"] if len(covered[n]) < len(edits)]
     unmet = [n for n in owed if n not in opened]
     block = bool(unmet) and state["blocks"] < BLOCKS
