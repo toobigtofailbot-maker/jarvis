@@ -1,0 +1,54 @@
+diff --git a/jarvis/runner.py b/jarvis/runner.py
+index 9b78099..d859c67 100644
+--- a/jarvis/runner.py
++++ b/jarvis/runner.py
+@@ -185,7 +185,11 @@ class Runner:
+             return False
+         used = [json.loads(f.read_text(encoding="utf-8")) for f in heard]
+         used.append(json.loads((self.jobs / name / "context.json").read_text(encoding="utf-8"))[1])
+-        for r in (r for u in used for r in u["records"]):
++        return self.holds(client, [r for u in used for r in u["records"]])
++
++    def holds(self, client, records):
++        """Whether every one of these records may still be told, unchanged."""
++        for r in records:
+             try:
+                 now = client.call(f"memory/{r['id']}")
+             except GatewayError as e:
+@@ -241,7 +245,12 @@ class Runner:
+                     self.seal(pathlib.Path(cwd))
+                 r = worker.run(provider, worker.Job(job_id, prompt(told), str(cwd), mode, attempt, self.config["timeout_s"],
+                                                     self.effort, self.model, schema, session),
+-                               self.jobs, heartbeat=beat, heartbeat_s=self.heartbeat_s)
++                               self.jobs, heartbeat=beat, heartbeat_s=self.heartbeat_s,
++                               ready=lambda: self.holds(client, used["records"]) and not (
++                                   OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived"))
++                if r is None:       # withdrawn while dispatching: nothing was sent, so build it again
++                    failures, attempt, session = failures + 1, attempt - 1, None
++                    continue
+                 self.log("job", id=job_id, attempt=attempt, state=r["state"], seconds=r["duration_s"], usage=r["usage"])
+             if r["state"] == "succeeded":
+                 if stored:
+diff --git a/jarvis/worker.py b/jarvis/worker.py
+index 10b84b7..3ca499f 100644
+--- a/jarvis/worker.py
++++ b/jarvis/worker.py
+@@ -507,7 +507,7 @@ def attempt_dir(root, job_id, attempt):
+ 
+ 
+ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, heartbeat_s=20,
+-        cancelled: Callable[[], bool] = lambda: False, extra_env=None):
++        cancelled: Callable[[], bool] = lambda: False, extra_env=None, ready: Callable[[], bool] = lambda: True):
+     """Run one attempt to a terminal state. Repeating a finished attempt returns its stored result."""
+     d = attempt_dir(root, job.job_id, job.attempt)
+     if d.exists():
+@@ -522,6 +522,9 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None,
+     _write_atomic(fresh / "job.json", {**asdict(job), "provider": provider.name, "auth": auth,
+                                    "version": provider.version()})
+     (fresh / "prompt.txt").write_text(provider.plain(job.prompt), encoding="utf-8")
++    if not ready():             # asked last, after the slow steps, so that as little as possible can change after it
++        shutil.rmtree(fresh)
++        return None
+     fresh.rename(d)
+     argv, state, started = provider.argv(job, d), None, time.time()
+     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
