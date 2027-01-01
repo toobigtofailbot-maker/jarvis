@@ -8,12 +8,19 @@ A provider session is modelled as its transcript: resuming it sends everything s
     python -m unittest tests.test_memory_random          fails while a fault is left
     python -m tests.test_memory_random [seeds]           prints every fault found, shortest sequence first
 """
-import json, pathlib, random, sys, tempfile, unittest
+import collections, json, pathlib, random, sys, tempfile, threading, unittest
 from unittest import mock
 
-from jarvis import runner, worker
+from jarvis import context, improve, memory, runner, worker
 from jarvis.client import GatewayError
-from jarvis.memory import KINDS, Memory, Missing, Reader, Refused, Stale
+from jarvis.control import Control
+from jarvis.memory import KINDS, Memory, Missing, Reader, Refused, Stale, line, safe
+
+if sys.platform == "win32":
+    with mock.patch.dict(sys.modules, fcntl=mock.Mock()):
+        from jarvis import gateway
+else:
+    from jarvis import gateway
 
 OWNER = Reader("owner", "owner", "owner")
 OP = {p: Reader(f"op-{p}", p, "operator") for p in ("alpha", "beta")}
@@ -89,14 +96,19 @@ class World:
         self.runner = None
 
     # --- what must hold for the store ---
+    def source(self, r):        # only the owner is told where a shared copy came from
+        return self.m._find(OWNER, r["id"])["source"]["path"]
+
     def origin(self, r):
-        return r["source"]["path"].split("/")[1] if r["kind"] == "shared" else r["project"]
+        return self.source(r).split("/")[1] if r["kind"] == "shared" else r["project"]
 
     def searchable(self):
-        for who in (OWNER, OP["alpha"], OP["beta"], MAKER):
+        for who in (OWNER, MAKER):
             for r in self.m.visible(who):
                 for project, words, spared in self.gone:
-                    if self.origin(r) == project and r["id"] not in spared and token(r["title"]) in words:
+                    # A copy released from a spared record is that record's own text.
+                    rid = self.source(r).rsplit("/", 1)[1][:-3] if r["kind"] == "shared" else r["id"]
+                    if self.origin(r) == project and rid not in spared and token(r["title"]) in words:
                         return f"deleted text is searchable by {who.role} ({r['kind']})"
 
     # --- workers ---
@@ -110,9 +122,9 @@ class World:
             def call(self, path, body=None):
                 if path == "memory/search":
                     return {"records": world.m.search(who, body["query"], kinds=body["kinds"], limit=body["limit"], budget=body["budget"])}
-                if path.startswith("memory/"):      # as the gateway answers, so the runner can ask what still holds
+                if path.startswith("memory/"):
                     try:
-                        return world.m.get(who, path[7:])
+                        return world.m.get(who, path.removeprefix("memory/"))
                     except Missing:
                         raise GatewayError(404, "not-found", "no such record") from None
                 return {"reserved": True, "owned": True}
@@ -251,7 +263,146 @@ def search(seeds, workers):
             if not any(g == f and t < s for g, t in found)]
 
 
-SEEDS = 100     # a few seconds each in the suite; `python -m tests.test_memory_random 4000` searches much wider
+OP_A = OP["alpha"]
+
+
+class Faults(unittest.TestCase):
+    """The shortest sequence for each fault. Each test fails while its fault is there."""
+    def setUp(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.w = World(root)
+        self.m = self.w.m
+
+    def add(self, title, kind="learning", who=OP_A):
+        return self.m.add(who, kind, title, tier="open", evidence=EVIDENCE)
+
+    def titles(self, who=OP_A):
+        return [r["title"] for r in self.m.visible(who)]
+
+    def test_reviewer_2_a_record_saying_an_earlier_wording_goes_too(self):
+        a = self.add("fact qza")
+        self.m.correct(OP_A, a["id"], 1, "fact qzb", "", "x")
+        self.m.correct(OP_A, a["id"], 2, "fact qzc", "", "x")
+        self.add("fact qzb")
+        self.m.delete(OP_A, a["id"], "x")
+        self.assertEqual(self.titles(), [])
+
+    def test_the_same_words_on_another_shelf_go_too(self):
+        a = self.add("fact qza")
+        self.add("fact qza", "operational")
+        self.m.delete(OP_A, a["id"], "x")
+        self.assertEqual(self.titles(), [])
+
+    def test_the_words_of_a_folded_duplicate_go_everywhere(self):
+        a, b = self.add("fact qza"), self.add("fact qzb")
+        self.m.merge(OP_A, b["id"], a["id"], "same")
+        c = self.add("fact qzc")
+        self.m.correct(OP_A, c["id"], 1, "fact qzb", "", "x")
+        self.m.delete(OP_A, a["id"], "x")
+        self.assertEqual(self.titles(), [])
+
+    def test_a_released_copy_of_the_same_words_goes_too(self):
+        a, b = self.add("fact qza"), self.add("fact qzb")
+        self.m.verify(OP_A, b["id"], "x")
+        self.m.share(OWNER, b["id"], ["beta"], "x", title="fact qza")
+        self.m.delete(OP_A, a["id"], "x")
+        self.assertEqual(self.titles(OWNER), ["fact qzb"])
+
+    def test_new_wording_of_a_share_cannot_bring_deleted_words_back(self):
+        a, b = self.add("fact qza"), self.add("fact qzb")
+        self.m.verify(OP_A, b["id"], "x")
+        self.m.delete(OP_A, a["id"], "x")
+        with self.assertRaises(Refused):
+            self.m.share(OWNER, b["id"], ["alpha"], "x", title="fact qza")
+
+    def test_deleted_words_in_another_unicode_form_are_still_refused(self):
+        self.m.delete(OP_A, self.add("caf\u00e9 ouvert")["id"], "x")
+        with self.assertRaises(Refused):
+            self.add("cafe\u0301 ouvert")
+
+    def steps(self, *ops):
+        for op in (("add", "alpha", "learning", 0), *ops):
+            self.w.apply(op)
+        self.assertIsNone(self.w.leak)
+
+    def test_reviewer_1_a_resumed_step_is_not_sent_deleted_text(self):
+        self.steps(("work", "maker", True, ("delete", 0)))
+
+    def test_reviewer_1_a_resumed_step_is_not_sent_disputed_text(self):
+        self.steps(("work", "maker", True, ("dispute", 0)))
+
+    def test_reviewer_1_a_probe_follow_up_is_not_sent_deleted_text(self):
+        self.steps(("work", "checker", False, None), ("delete", 0), ("follow_up",))
+
+    def test_a_session_that_already_heard_deleted_text_is_not_resumed(self):
+        """Loading the context afresh is not enough: the provider still holds the first prompt."""
+        with mock.patch.object(runner.Runner, "recall", lambda s, client, role, name, query, *, fresh=False: (
+                context.load(client, s.project, role, query))):
+            self.steps(("work", "maker", True, ("delete", 0)))
+
+    def test_a_kill_before_the_fresh_attempt_does_not_resume_the_old_session(self):
+        """The runner stored the new context, then died before the new attempt began."""
+        self.w.apply(("add", "alpha", "learning", 0))
+        send, died = self.w.send, []
+
+        def killed_once(job, state):
+            if job.attempt == 2 and not died:
+                died.append(1)
+                raise KeyboardInterrupt
+            return send(job, state)
+        self.w.send = killed_once
+        with self.assertRaises(KeyboardInterrupt):
+            self.w.job("maker", "m1", None, "unknown", lambda: self.w.apply(("delete", 0)))
+        self.w.restart()
+        self.w.job("maker", "m1", None, "succeeded", None)
+        self.assertIsNone(self.w.leak)
+
+    def test_wording_too_unsafe_to_keep_goes_from_other_shelves_too(self):
+        r = self.add("fact qzq")
+        self.add("fact qzq", "operational")
+        with mock.patch.object(memory, "SECRET", memory.re.compile("first recorded")):
+            self.m.correct(OP_A, r["id"], 1, "fact clean", "", "x")
+        self.m.delete(OP_A, r["id"], "x")
+        self.assertEqual(self.titles(), [])
+
+    def test_deleting_a_record_takes_it_out_of_the_improvement_task_made_from_it(self):
+        g = gateway.Gateway.__new__(gateway.Gateway)
+        g.control, g.memory, g.hermes, g.epoch = Control(self.w.root / "control.sqlite"), self.m, mock.Mock(), "test"
+        g._guard, g._busy, g._transition = threading.Lock(), set(), threading.Lock()
+        g._improving = collections.defaultdict(threading.Lock)
+        g.hermes.tasks.return_value, g.hermes.find.return_value = [], []
+        g.hermes.create.return_value = "t_1"
+        op = gateway.Principal("op", "alpha", "operator")
+        r = self.m.add(OP_A, "operational", "fact qza", tags=["improvement"], tier="open", status="verified", evidence=EVIDENCE)
+        call = lambda path, body=None: (
+            {"tasks": []} if path == "tasks" else {"records": [line(r)]} if path == "memory" else r if path.startswith("memory/")
+            else g.submit(op, body) if path == "events" else {"status": "ready"})
+        improve.submit_next(call)
+        g._memory(op, "POST", [r["id"], "delete"], {"reason": "x"})
+        told = str(g.hermes.mock_calls)
+        with g.control.tx() as c:
+            told += str(c.execute("SELECT payload FROM inbox").fetchall())
+        # The mock keeps the calls that created the task; a repair has to rewrite or archive it afterwards.
+        self.assertNotIn("qza", told)
+
+
+class Screening(unittest.TestCase):
+    """Credentials that the screen lets into memory. Invented values, assembled so that no scanner takes them for real."""
+    def test_more_credential_shapes_are_refused(self):
+        x = "Zq7" + "x" * 30
+        for text in ("AS" + "IA" + "A1" * 8, "ya" + "29." + x, "Account" + "Key=" + x, "DB_P" + "WD=" + x,
+                     "pass" + "word: correct horse battery staple"):
+            with self.subTest(text=text[:12]), self.assertRaises(Refused):
+                safe(text)
+
+    def test_a_source_cut_to_length_keeps_no_part_of_a_password(self):
+        m = Memory(self.enterContext(tempfile.TemporaryDirectory()))
+        ref = "x" * 270 + " postgres://admin:" + "S3cretPassw0rd" * 2 + "@db/x"
+        try:
+            r = m.add(OP_A, "learning", "t", evidence={"ref": ref})
+        except Refused:
+            return
+        self.assertNotIn("S3cret", r["evidence"][0]["ref"])
 
 
 class Random(unittest.TestCase):
@@ -259,10 +410,10 @@ class Random(unittest.TestCase):
         self.assertFalse(found, "\n" + "\n".join(f"{f}\n    {o}" for f, o in found))
 
     def test_deleted_text_is_never_searchable(self):
-        self.report(search(SEEDS, workers=False))
+        self.report(search(100, workers=False))
 
     def test_no_worker_is_sent_what_it_may_no_longer_see(self):
-        self.report(search(SEEDS // 2, workers=True))
+        self.report(search(50, workers=True))
 
 
 if __name__ == "__main__":

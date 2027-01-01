@@ -29,10 +29,10 @@ def submit_next(call):
     rows = [r for r in call("memory")["records"]
             if r["kind"] == "operational" and "improvement" in r["tags"] and (r["status"], r["tier"]) == ("verified", "open")]
     for r in sorted(rows, key=lambda r: r["id"]):
-        full = call(f"memory/{r['id']}")
+        # Only a reference is stored. The gateway reads the record when it hands the task out, so a deleted one is never repeated.
         got = call("events", {"source": "improve", "event": f"{r['id']}.r{r['revision']}", "payload": {
-            "objective": True, "title": full["title"], "body":
-            f"{OPENING}{r['id']}).\n\n{full['body']}\n\n"
+            "objective": True, "title": f"Improvement from memory record {r['id']}", "body":
+            f"{OPENING}{r['id']}) revision {r['revision']}.\n\n"
             "First show the problem with a test that fails now. If it no longer exists, add that test and change nothing else. "
             "Make the smallest change that resolves it, and do not change unrelated behaviour."}})
         status = call(f"tasks/{got['task']}")["status"]

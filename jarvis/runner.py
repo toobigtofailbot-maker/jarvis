@@ -14,6 +14,7 @@ from . import context, skills, worker
 from .capability import Capabilities, Denied, SandboxUnavailable, sandbox
 from .clean import clean
 from .client import Client, GatewayError
+from .improve import OPENING
 from .memory import LIVE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -174,13 +175,17 @@ class Runner:
         self.log("context", job=name, tokens=used["tokens"], records=[r["id"] for r in used["records"]])
         return text, used
 
-    def current(self, client, name):
-        """Whether everything this session was told from memory may still be told to this worker, unchanged."""
-        try:
-            _, used = json.loads((self.jobs / name / "context.json").read_text(encoding="utf-8"))
-        except FileNotFoundError:
+    def current(self, client, job_id, name):
+        """Whether a session may be resumed: all that any started attempt was told, and what would be said now, still holds.
+
+        `a<n>.context.json` is written before attempt n, so it counts only once that attempt exists."""
+        heard = [f for j in dict.fromkeys((job_id, job_id.removesuffix("p"))) for f in (self.jobs / j).glob("a*.context.json")
+                 if (f.parent / f.name.partition(".")[0]).exists()]
+        if not heard or not (self.jobs / name / "context.json").exists():
             return False
-        for r in used["records"]:
+        used = [json.loads(f.read_text(encoding="utf-8")) for f in heard]
+        used.append(json.loads((self.jobs / name / "context.json").read_text(encoding="utf-8"))[1])
+        for r in (r for u in used for r in u["records"]):
             try:
                 now = client.call(f"memory/{r['id']}")
             except GatewayError as e:
@@ -220,13 +225,18 @@ class Runner:
             if stored:              # from an earlier process: learn from it, never repeat it
                 r = worker.recover(provider, self.jobs, job_id, attempt)
             else:
+                # A retry must not repeat a task whose record was deleted meanwhile: the gateway has archived it.
+                if attempt > 1 and OPENING in query and client.call(f"tasks/{claim or objective}")["status"] == "archived":
+                    raise ClaimLost("the work was withdrawn")
                 self.admit(client, provider, objective, f"{job_id}.{attempt}")
                 # A resumed session holds what it was told. If memory has withdrawn any of it, start afresh instead.
-                if session and not self.current(client, name):
+                if session and not self.current(client, job_id, name):
                     session = None
                 if not session:
                     name = job_id
                 told, used = self.recall(client, role, name, query, fresh=not session)
+                (self.jobs / job_id).mkdir(parents=True, exist_ok=True)
+                worker._write_atomic(self.jobs / job_id / f"a{attempt}.context.json", used)
                 if mode == "write":
                     self.seal(pathlib.Path(cwd))
                 r = worker.run(provider, worker.Job(job_id, prompt(told), str(cwd), mode, attempt, self.config["timeout_s"],
@@ -500,7 +510,9 @@ class Runner:
             receipt.update(reviewer=r["provider"], session=r["session_id"], findings=verdict["findings"][:50], usage=r["usage"])
         # A contradiction counts as a rejection: "accept" beside a blocking finding, or "changes" without one.
         accept = verdict["verdict"] == "accept" and not problems and not any(f["blocking"] for f in verdict["findings"])
-        summary = "\n".join(problems + [verdict["summary"]] + [json.dumps(f) for f in verdict["findings"]]).replace("\0", "").strip()
+        # Once accepted, findings live in memory, where they can be deleted; the task's history must not repeat them.
+        told = [] if accept else [json.dumps(f) for f in verdict["findings"]]
+        summary = "\n".join(problems + [verdict["summary"]] + told).replace("\0", "").strip()
         self.ck.call(f"tasks/{t['id']}/verdict", {**me, "head": head, "verdict": "accept" if accept else "changes",
                      "summary": summary[:3900] or "no reason given", "receipt": receipt,
                      "lesson": verdict["lesson"].replace("\0", "").strip()[:1900] or None})

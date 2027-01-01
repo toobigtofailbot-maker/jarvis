@@ -22,9 +22,11 @@ FIELDS = {"id": str, "kind": str, "project": str, "title": str, "tags": list, "t
           "by": str, "at": int, "reason": str, "evidence": list}
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[oprsu]_|github_pat_|sk-|gsk_|hf_|npm_|freellmapi-|[sr]k_live_|[sr]k_test_|xox[abprs]-|AKIA|AIza|glpat-)[\w-]{12,}|\beyJ[\w-]{10,}\.[\w-]{10,}\."
                     # A name, the usual endings of a variable (SECRET_ACCESS_KEY; not token_count), then a value that is not just a number.
-                    r"|(?i:password|passwd|passphrase|_pass(?![a-z])|secret|token|api[_ -]?key|(?:access|encryption|private|signing|auth|client)[_ -]?key)"
+                    r"|(?i:password|passwd|passphrase|_pass(?![a-z])|secret|token|api[_ -]?key|(?:access|account|encryption|private|signing|auth|client)[_ -]?key|_pwd(?![a-z])|\bpwd)"
                     r"(?i:(?:[_-](?:access|key|id|value|base|password))*)(?:\\?['\"])?\s*[:=]\s*(?:\\?['\"])?(?![\d.,]+(?![^\s'\",}\]]))[^\s'\"]{8,}"
                     r"|://[^\s/:@'\"]*:[^\s/@'\"]{3,}@"        # a password inside a URL
+                    r"|\bASIA[A-Z0-9]{16}\b|\bya29\.[\w-]{20,}"        # temporary cloud and OAuth tokens
+                    r"|(?im:^\W*pass(?:word|phrase)\s*[:=]\s*(?:\S+ ){2,}\S+$)"        # a passphrase of several words, on its own line
                     r"|(?i:\bauthorization\s*:\s*(?:bearer|basic)\s+\S+|\bbearer\s+(?=[\w.+/=-]*\d)[\w.+/=-]{16,})")
 STOP = frozenset("a an and any are as at be been before but by can did do does for from had has have how i if in into is it its may more must no "
                  "not of on only or our should so than that the their them then there these they this to up us use used was we were what when "
@@ -230,8 +232,8 @@ class Memory:
             raise Refused("kind, tier and the evidence it rests on are required")
         if kind == "personal" and tier != "private":
             raise Refused("a personal record is always private; release a copy with share")
+        safe(*tags, clean(evidence["ref"], 100_000))       # before it is cut: half a password no longer looks like one
         evidence = {**evidence, "ref": clean(evidence["ref"], 300)}
-        safe(*tags, evidence["ref"])
         rid = _id(kind, project, title, body)
         r = {"id": rid, "kind": kind, "project": project, "title": title, "tags": tags, "tier": tier, "status": status, "revision": 1,
              "by": who.name, "at": int(time.time()), "reason": "first recorded", "evidence": [evidence], "body": body}
@@ -394,7 +396,7 @@ class Memory:
         order, words, unsaved, queue = {}, set(), set(), [r]
 
         def gone(x):
-            return said(x) in words or x["kind"] != "shared" and _wording(x["kind"], project, x["title"], x["body"]) in unsaved
+            return said(x) in words or any(_wording(k, project, x["title"], x["body"]) in unsaved for k in (*KINDS, "personal"))
         while queue:
             x = queue.pop()
             path = self._path(x)
@@ -450,7 +452,8 @@ class Memory:
         if gone and gone["status"] == "deleted":
             raise Refused(f"these words were deleted before: {gone['reason']}")
         # Deleted as a lesson must not come back as a finding: every shelf of the project is asked.
-        if any(self._marker({**r, "kind": k}, title, body).exists() for k in (KINDS if r["kind"] in KINDS else (r["kind"],))):
+        shelves = KINDS if r["kind"] in KINDS else (r["kind"],)       # a marker may name the kind it was first said as
+        if any((self._shelf(k, r["project"]) / "_deleted" / _wording(j, r["project"], title, body)).exists() for k in shelves for j in shelves):
             raise Refused("these words were deleted before")
         return gone
 

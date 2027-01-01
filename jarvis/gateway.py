@@ -222,7 +222,7 @@ class Gateway:
         got = self.hermes.claim(who.project, claimer, review=review, task_id=text(body, "task", 60, False))
         if not got:
             return {"task": None}
-        return {"task": self.hermes.task(who.project, got["id"]), "run_id": got["run_id"], "resumed": got["resumed"],
+        return {"task": self._task(who.project, got["id"]), "run_id": got["run_id"], "resumed": got["resumed"],
                 "handoff": self.control.latest_handoff(who.scope, got["id"])}
 
     def heartbeat(self, who, task, body):
@@ -314,21 +314,33 @@ class Gateway:
         return {"status": verdict}
 
     # --- memory ---
+    def _source(self, project, body):
+        """The record an improvement task points at, while it still says what it said when the task was made."""
+        head = body.partition("\n\n")[0]
+        try:
+            r = self.memory.get(Reader("gateway", project, "operator"), head[len(improve.OPENING):].partition(")")[0])
+        except Missing:
+            return None
+        return r if r["status"] not in ("deleted", "merged") and head.endswith(f"revision {r['revision']}.") else None
+
+    def _task(self, project, task_id):
+        """A task as it is handed out: an improvement's words are read from memory now, never kept in Hermes."""
+        t = self.hermes.task(project, task_id)
+        body = (t and t["body"]) or ""
+        r = self._source(project, body) if isinstance(body, str) and body.startswith(improve.OPENING) else None
+        if not r:
+            return t
+        head, _, rest = body.partition("\n\n")
+        return {**t, "title": r["title"], "body": f"{head}\n\n{r['title']}\n{r['body']}\n\n{rest}"}
+
     def _withdraw(self, project):
         """Work made from a record stops when the record is deleted, merged or reworded, so workers never get the old text."""
-        me = Reader("gateway", project, "operator")
         for row in self.hermes.tasks(project):
             if row["status"] in improve.SETTLED:
                 continue
             task = self.hermes.task(project, row["id"])
             body = task["body"] or ""
-            if not body.startswith(improve.OPENING):
-                continue
-            try:
-                r = self.memory.get(me, body[len(improve.OPENING):].partition(")")[0])
-            except Missing:
-                r = None
-            if r and r["status"] not in ("deleted", "merged") and r["title"] == task["title"] and r["body"] in body:
+            if not body.startswith(improve.OPENING) or self._source(project, body):
                 continue
             for t in (*task["parents"], task["id"]):     # its planned steps were written from the same text
                 self.hermes.archive(project, t)
@@ -439,8 +451,8 @@ class Gateway:
             if r:
                 self.control.audit(who.scope, f"memory-{done}", {"id": r["id"]})        # never the text
                 if done in ("correct", "merge", "delete"):      # also when a deletion is asked again after a failure
-                    with self._transition:
-                        for project in sorted({p.project for p in self.principals.values()} - {OWNER}):
+                    with self._transition:     # the owner may change any project's record, an operator only its own
+                        for project in sorted({p.project for p in self.principals.values()} - {OWNER}) if me.owner else [who.project]:
                             self._withdraw(project)
                 return r
         else:
@@ -490,7 +502,7 @@ class Gateway:
                 role("operator")
                 return self.control.records(who.scope, parts[1])
             if len(parts) == 2 and parts[0] == "tasks":
-                t = self.hermes.task(who.project, parts[1])
+                t = self._task(who.project, parts[1])
                 if t:
                     head = self.control.accepted_head(who.scope, t["id"]) if t["status"] == "done" else None
                     return {**t, "accepted_head": head}

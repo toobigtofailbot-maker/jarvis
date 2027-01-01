@@ -476,6 +476,9 @@ class Memory(Base):
         while len(made) < 2:
             rid, task, _ = improve.submit_next(call)
             made[rid] = task
+            self.assertIn("Harbour fault", self.c("mk-a").call(f"tasks/{task}")["body"])      # read from memory when handed out
+            stored = Hermes(self.state / "hermes", ["alpha"]).task("alpha", task)
+            self.assertNotIn("Harbour fault", stored["title"] + stored["body"])
             kids = self.c("mk-a").call(f"tasks/{task}/decompose", {"children": [{"title": "step", "body": "do it", "parents": []}]})["children"]
             call(f"memory/{rid}/delete" if len(made) == 1 else f"memory/{rid}/correct",
                  {"reason": "r"} if len(made) == 1 else {"reason": "r", "revision": 1, "title": "Reworded"})
