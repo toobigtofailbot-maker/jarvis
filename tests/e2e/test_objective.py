@@ -8,7 +8,8 @@ from unittest import mock
 from jarvis import capability, runner, skills, worker
 from jarvis.client import Client, GatewayError
 from jarvis.capability import LOCK, Capabilities, load_need
-import json
+import json, os
+os.environ.setdefault("JARVIS_CODEX_HOME", "no-codex-home")     # never this computer's own
 
 CONFIG = {"test": ["python", "-m", "unittest", "discover", "-s", "tests"], "protected": ["config/", ".codex/", "core/gate.py"], "protected_names": [".gitattributes"],
           "max_rounds": 2, "pause_at_percent": 95, "timeout_s": 90, "test_timeout_s": 20}

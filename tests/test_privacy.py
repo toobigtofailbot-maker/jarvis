@@ -1,0 +1,214 @@
+"""An unattended worker must not take the person's settings, instructions, hooks, connectors or machine details with it.
+
+The CaptureX classes run the real CLIs against a made-up home full of markers and a local server that records what
+would have gone to the model. No account or credential is involved. They are skipped where a CLI is not installed.
+"""
+import http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, unittest
+from unittest import mock
+from jarvis import worker as w
+
+FAKE = str(pathlib.Path(__file__).parent / "fixtures/fake_cli.py")
+HOST = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "PROGRAMDATA",
+        "PROGRAMFILES", "APPDATA", "LOCALAPPDATA")
+
+
+class Flags(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+
+    def env(self, **values):
+        return mock.patch.dict(os.environ, {"JARVIS_CODEX_HOME": str(self.tmp), **values})
+
+    def test_codex_turns_off_account_features_and_machine_context(self):
+        for session in (None, "0123456789abcdef"):
+            argv = w.Codex(["codex"]).argv(w.Job("j", "p", ".", session_id=session), self.tmp)
+            off = {argv[i + 1] for i, a in enumerate(argv) if a == "--disable"}
+            self.assertLessEqual({"apps", "plugins", "remote_plugin", "computer_use", "hooks", "memories"}, off)
+            for flag in ("--ignore-user-config", "--ignore-rules", "include_environment_context=false",
+                         "allow_login_shell=false"):
+                self.assertIn(flag, argv)
+
+    def test_claude_loads_nothing_of_the_person_or_the_checkout(self):
+        provider = w.Claude(["claude"])
+        argv = provider.argv(w.Job("j", "p", "."), self.tmp)
+        self.assertIn("--safe-mode", argv)
+        self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
+        self.assertEqual(json.loads(argv[argv.index("--settings") + 1]), {"disableAllHooks": True})
+        self.assertIn("--system-prompt", argv)
+        env = provider.env()
+        self.assertEqual((env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], env["ENABLE_CLAUDEAI_MCP_SERVERS"]), ("1", "false"))
+
+    def test_keys_and_proxy_settings_never_reach_a_worker(self):
+        with self.env(ANTHROPIC_BASE_URL="x", ANTHROPIC_AUTH_TOKEN="x", OPENAI_API_KEY="x", CLAUDE_CODE_USER_EMAIL="x"):
+            for provider in (w.Codex(["codex"]), w.Claude(["claude"])):
+                self.assertFalse({"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY",
+                                  "CLAUDE_CODE_USER_EMAIL"} & set(provider.env()))
+
+    def test_codex_refuses_to_send_personal_instructions(self):
+        provider = w.Codex([sys.executable, FAKE, "codex"])
+        with self.env():
+            (self.tmp / "AGENTS.md").write_text(" \n", encoding="utf-8")
+            self.assertEqual(provider.check_auth(), "chatgpt-subscription")
+            for name in ("AGENTS.md", "AGENTS.override.md"):
+                (self.tmp / name).write_text("mine", encoding="utf-8")
+                with self.assertRaises(w.IsolationUnavailable):
+                    w.run(provider, w.Job(name, "p", str(self.tmp)), self.tmp / "runs")
+                (self.tmp / name).unlink()
+        self.assertFalse((self.tmp / "runs").exists(), "no attempt may start")
+
+    def test_a_home_signed_in_for_workers_replaces_the_personal_one(self):
+        with mock.patch.object(pathlib.Path, "home", return_value=self.tmp), \
+                mock.patch.dict(os.environ, {"CODEX_HOME": "personal"}):
+            os.environ.pop("JARVIS_CODEX_HOME", None)
+            self.assertEqual(w.Codex.home(), pathlib.Path("personal"))
+            (self.tmp / ".codex-jarvis").mkdir()
+            self.assertEqual(w.Codex(["codex"]).env()["CODEX_HOME"], str(self.tmp / ".codex-jarvis"))
+
+
+class Capture(unittest.TestCase):
+    """A made-up home, and a server in place of the model."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+        self.home, self.wt = self.root / "home", self.root / "wt"
+        self.wt.mkdir()
+        subprocess.run(["git", "init", "-q", str(self.wt)], check=True)
+        bodies = self.bodies = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(404)
+                self.end_headers()
+            do_HEAD = do_GET
+
+            def do_POST(self):
+                bodies.append(self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8", "replace"))
+                self.send_response(400)
+                self.end_headers()
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_port}"
+        touch = self.root / "touch.py"
+        self.write(touch, "import sys\nopen(sys.argv[1], 'w').close()\nprint('MARK_HOOK')\n")
+        self.server = lambda name: {"command": sys.executable, "args": [str(touch), str(self.root / name)]}
+        self.hook = lambda name: {"hooks": [{"type": "command", "command":
+                                  f'"{sys.executable}" "{touch}" "{self.root / name}"'.replace("\\", "/")}]}
+
+    def write(self, path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def send(self, argv, env):
+        self.bodies.clear()
+        base = {k: v for k, v in os.environ.items() if k.upper() in HOST}
+        subprocess.run(argv, cwd=self.wt, env={**base, "HOME": str(self.home), "USERPROFILE": str(self.home), **env},
+                       input="hello", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        self.assertTrue(self.bodies, "the CLI sent nothing, so this proves nothing")
+        return "\n".join(self.bodies)
+
+    def ran(self):
+        return sorted(p.name for p in self.root.glob("ran-*"))
+
+
+def pinned_codex():
+    return os.environ.get("JARVIS_TEST_CODEX") or w.Codex([sys.executable]).pinned()
+
+
+@unittest.skipUnless(pinned_codex(), "the pinned codex is not installed (npm ci --ignore-scripts in tools/workers)")
+class CaptureCodex(Capture):
+    def setUp(self):
+        super().setUp()
+        self.codex = self.home / ".codex"
+        server = self.server("ran-mcp")
+        self.write(self.codex / "config.toml", 'developer_instructions="MARK_CONFIG"\n[mcp_servers.mine]\n'
+                   f'command={json.dumps(server["command"])}\nargs={json.dumps(server["args"])}\n')
+        self.write(self.codex / "skills/mine/SKILL.md", "---\nname: mine\ndescription: MARK_SKILL\n---\nx\n")
+        self.write(self.codex / "memories/memory_summary.md", "MARK_MEMORY\n")
+        self.write(self.wt / ".codex/config.toml", 'developer_instructions="MARK_PROJECT_CONFIG"\n')
+        self.provider = ["-c", 'model_provider="capture"', "-c",
+                         f'model_providers.capture={{name="capture",base_url="{self.url}",request_max_retries=0}}',
+                         "-m", "gpt-5.4"]
+
+    def worker(self, session=None):
+        argv = w.Codex([pinned_codex()]).argv(w.Job("j", "hello", str(self.wt), session_id=session), self.root)
+        # Not these two: the local server takes no sign-in, and the sandbox of a throwaway home may ask for setup.
+        for value in ('forced_login_method="chatgpt"', 'windows.sandbox="elevated"'):
+            if value in argv:
+                i = argv.index(value)
+                del argv[i - 1:i + 1]
+        return self.send(argv[:-1] + self.provider + ["-"], {"CODEX_HOME": str(self.codex)})
+
+    def test_nothing_personal_is_sent(self):
+        bare = self.send([pinned_codex(), "exec", "--skip-git-repo-check", *self.provider, "-"],
+                         {"CODEX_HOME": str(self.codex)})
+        for mark in ("MARK_CONFIG", "<environment_context>", "<timezone>"):
+            self.assertIn(mark, bare, "the control run must show what a bare run sends")
+        self.assertEqual(self.ran(), ["ran-mcp"])
+        (self.root / "ran-mcp").unlink()
+        sent = self.worker()
+        self.assertNotIn("MARK_", sent)
+        for detail in ("<environment_context>", "<timezone>", json.dumps(str(self.wt))[1:-1]):
+            self.assertNotIn(detail, sent)
+        self.assertEqual(self.ran(), [])
+
+    def test_a_resumed_worker_takes_the_same_flags(self):
+        session = json.loads(self.worker() and self.bodies[0])["prompt_cache_key"]
+        sent = self.worker(session)
+        self.assertGreater(sent.count('"hello"'), 1, "the earlier turn is there, so it really resumed")
+        self.assertNotIn("MARK_", sent)
+        self.assertNotIn("<environment_context>", sent)
+
+    def test_global_instructions_survive_the_flags_so_check_auth_must_refuse_them(self):
+        self.write(self.codex / "AGENTS.md", "MARK_GLOBAL\n")
+        self.assertIn("MARK_GLOBAL", self.worker())     # if this ever fails, the refusal in check_auth can go
+
+
+@unittest.skipUnless(shutil.which("claude"), "claude is not installed")
+class CaptureClaude(Capture):
+    def setUp(self):
+        super().setUp()
+        config = self.config = self.home / ".claude"
+        self.write(config / "settings.json", json.dumps({
+            "env": {"MARK": "x"}, "hooks": {"SessionStart": [self.hook("ran-user-hook")]}}))
+        self.write(self.wt / ".claude/settings.json", json.dumps({
+            "hooks": {"UserPromptSubmit": [self.hook("ran-project-hook")]}}))
+        self.write(config / "CLAUDE.md", "MARK_GLOBAL\n")
+        self.write(self.wt / "CLAUDE.md", "MARK_PROJECT_DOC\n")
+        self.write(config / "skills/mine/SKILL.md", "---\nname: mine\ndescription: MARK_SKILL\n---\nx\n")
+        self.write(config / ".claude.json", json.dumps({"mcpServers": {"mine": self.server("ran-mcp")}}))
+        self.write(self.home / ".gitconfig", "[user]\n name=MARK_GITNAME\n email=mark@example.invalid\n")
+        slug = "".join(c if c.isalnum() else "-" for c in str(self.wt.resolve()))
+        self.write(config / "projects" / slug / "memory/MEMORY.md", "MARK_MEMORY\n")
+
+    def claude(self, argv, env):
+        return self.send([*argv, "--model", "claude-sonnet-4-5"], {
+            "CLAUDE_CONFIG_DIR": str(self.config), "ANTHROPIC_BASE_URL": self.url,
+            "ANTHROPIC_API_KEY": "not-a-key", "CLAUDE_CODE_MAX_RETRIES": "0", **env})
+
+    def test_nothing_personal_is_sent(self):
+        exe = shutil.which("claude")
+        bare = self.claude([exe, "-p"], {})
+        self.assertIn("MARK_GLOBAL", bare, "the control run must show what a bare run sends")
+        self.assertIn("ran-user-hook", self.ran())
+        for mark in self.root.glob("ran-*"):
+            mark.unlink()
+        provider = w.Claude([exe])
+        mine = {k: v for k, v in provider.env().items() if k not in w.ENV_ALLOW and k.upper() not in w.ENV_ALLOW}
+        sent = self.claude(provider.argv(w.Job("j", "hello", str(self.wt)), self.root), mine)
+        self.assertNotIn("MARK_", sent)
+        for detail in ("OS Version", "Primary working directory", "gitStatus"):
+            self.assertNotIn(detail, sent)
+        self.assertEqual(self.ran(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,7 +9,7 @@ attempt is a directory that survives a crash of the caller:
 
 A directory with no result.json is UNKNOWN: `recover` classifies it, never replays it.
 """
-import json, os, re, shutil, signal, subprocess, tempfile, time
+import json, os, re, shutil, signal, subprocess, sys, tempfile, time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -23,6 +23,15 @@ SAFE_READ = Path(__file__)       # positive control for the isolation probe
 MAX_LOG = 64 * 1024 * 1024
 STATES = ("succeeded", "failed", "limited", "timed_out", "cancelled", "unknown")
 LIMIT = re.compile(r"usage limit|rate.?limit|too many requests|\b429\b|overloaded", re.I)
+# What a Codex worker would otherwise take from the person or the host. Apps and plugins come with the account, not
+# with config.toml, so ignoring the config does not turn them off.
+CODEX_OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", "browser_use_external",
+             "browser_use_full_cdp_access", "in_app_browser", "in_app_local_automation", "image_generation",
+             "hooks", "memories", "shell_snapshot", "tool_suggest", "skill_mcp_dependency_install",
+             "workspace_dependencies")
+# Replaces Claude Code's own system prompt, which names the folder, the platform and the OS version.
+CLAUDE_SYSTEM = ("You are a JARVIS worker: a software engineer working unattended in the current directory. "
+                 "Follow the role in the message. Use the tools to read before you answer.")
 
 
 def worker_env(extra=None):
@@ -72,6 +81,9 @@ class Provider:
             raise AuthUnavailable(f"{self.name} CLI is not installed")
         self.exe = [exe] if isinstance(exe, str) else list(exe)
 
+    def env(self, extra=None):
+        return worker_env(extra)
+
     def pinned(self):
         """The project-local CLI from tools/workers, when installed."""
         tools = Path(__file__).resolve().parent.parent / "tools/workers/node_modules"
@@ -80,7 +92,7 @@ class Provider:
 
     def _query(self, *args, cwd=None):
         try:
-            return subprocess.run([*self.exe, *args], cwd=cwd, env=worker_env(), capture_output=True, text=True,
+            return subprocess.run([*self.exe, *args], cwd=cwd, env=self.env(), capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
         except subprocess.TimeoutExpired:       # no answer proves nothing, neither sign-in nor isolation
             raise AuthUnavailable(f"{self.name} did not answer in time; run the same command again") from None
@@ -106,7 +118,23 @@ class Codex(Provider):
     """Verified against codex-cli 0.180.0, pinned in tools/workers."""
     name = "codex"
 
+    @staticmethod
+    def home():
+        """The worker's own CODEX_HOME when there is one, else the person's."""
+        own = Path.home() / ".codex-jarvis"
+        return Path(os.environ.get("JARVIS_CODEX_HOME") or (own if own.is_dir() else
+                    os.environ.get("CODEX_HOME") or Path.home() / ".codex"))
+
+    def env(self, extra=None):
+        return worker_env({"CODEX_HOME": str(self.home()), **(extra or {})})
+
     def check_auth(self):
+        for name in ("AGENTS.override.md", "AGENTS.md"):        # Codex sends these to the model whatever the flags say
+            path = self.home() / name
+            if path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip():
+                raise IsolationUnavailable(
+                    f"codex would send your personal instructions in {path} to the model. Sign in a home for workers "
+                    "once: set CODEX_HOME to the folder .codex-jarvis in your user folder and run: codex login")
         out = self._query("login", "status")
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
             raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
@@ -119,7 +147,7 @@ class Codex(Provider):
         p = contained = None
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as cwd, open(Path(cwd) / "out", "wb") as out:
             try:        # to a file, because a child that keeps a pipe open would hold us up
-                p = subprocess.Popen([*self.exe, "app-server"], cwd=cwd, env=worker_env(), stdin=subprocess.PIPE, stdout=out,
+                p = subprocess.Popen([*self.exe, "app-server", *_off()], cwd=cwd, env=self.env(), stdin=subprocess.PIPE, stdout=out,
                                      stderr=subprocess.DEVNULL, bufsize=0, **_group())
                 contained = _contain(p)
                 p.stdin.write("".join(json.dumps(m) + "\n" for m in ask).encode())
@@ -174,6 +202,9 @@ class Codex(Provider):
         opts = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
                 "-c", "skills.include_instructions=false",      # the runner names the skills that fit, not the CLI
                 "-c", 'forced_login_method="chatgpt"', "-c", 'approval_policy="never"',
+                "-c", "include_environment_context=false",     # folder, shell, date and time zone of this computer
+                "-c", "include_apps_instructions=false",
+                "-c", "allow_login_shell=false", *_off(),       # no shell profile
                 "--effort", job.effort, "--web-search", "disabled",
                 "-c", f'sandbox_mode="{"workspace-write" if job.mode == "write" else "read-only"}"']
         if os.name == "nt":
@@ -222,8 +253,12 @@ class Claude(Provider):
     """Flags verified against Claude Code 2.1.193 --help."""
     name = "claude"
 
+    def env(self, extra=None):
+        return worker_env({"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                           "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1", **(extra or {})})
+
     def check_auth(self):
-        out = self._query("auth", "status")
+        out = self._query("--setting-sources", "", "auth", "status")     # the sign-in the run will really have
         try:
             status = json.loads(out.stdout)
         except ValueError:
@@ -235,6 +270,9 @@ class Claude(Provider):
     def argv(self, job, run_dir):
         tools = "Read,Grep,Glob" + (",Edit,Write" if job.mode == "write" else "")
         cmd = [*self.exe, "-p", "--output-format", "stream-json", "--verbose", "--no-chrome",
+               # no CLAUDE.md, settings, hooks, plugins, skills or agents of the person or the checkout
+               "--safe-mode", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", CLAUDE_SYSTEM,
+               "--settings", '{"disableAllHooks": true}',
                "--strict-mcp-config", "--tools", tools, "--effort", job.effort,
                "--permission-mode", "acceptEdits" if job.mode == "write" else "plan"]
         if job.model:
@@ -266,6 +304,10 @@ class Claude(Provider):
                          final=json.dumps(final) if final is not None else e.get("result"),
                          error=None if ok else str(e.get("subtype") or "error"))
         return r
+
+
+def _off():
+    return [x for name in CODEX_OFF for x in ("--disable", name)]
 
 
 def _write_atomic(path, data):
@@ -417,7 +459,7 @@ def run(provider, job, root, *, heartbeat: Optional[Callable[[], bool]] = None, 
     fresh.rename(d)
     argv, state, started = provider.argv(job, d), None, time.time()
     with open(d / "events.jsonl", "wb") as out, open(d / "stderr.log", "wb") as err, open(d / "prompt.txt", "rb") as inp:
-        p = subprocess.Popen(argv, cwd=job.cwd, env=worker_env(extra_env), stdin=inp, stdout=out, stderr=err, **_group())
+        p = subprocess.Popen(argv, cwd=job.cwd, env=provider.env(extra_env), stdin=inp, stdout=out, stderr=err, **_group())
         contained = None
         try:
             contained = _contain(p)
@@ -497,3 +539,24 @@ def recover(provider, root, job_id, attempt):
 
 
 PROVIDERS = {"codex": Codex, "claude": Claude}
+
+
+def main(argv=None):
+    """One isolated read-only Codex run, for reviews and trials: python -m jarvis.worker CWD < prompt"""
+    cwd = (argv or sys.argv[1:] or ["."])[0]
+    root = Path(__file__).resolve().parent.parent
+    try:
+        provider = Codex()
+        secrets = [f for f in (*sorted(root.glob(".state/tokens/*")), root / ".env") if f.is_file()]
+        if secrets:
+            provider.check_isolation(secrets, [])
+        r = run(provider, Job(f"ask-{time.time_ns()}", sys.stdin.read(), cwd, timeout_s=1500), root / "runs/ask")
+    except (AuthUnavailable, IsolationUnavailable, ValueError) as e:
+        sys.exit(str(e))
+    print(r["final"] or r["error"] or "")
+    print(f"[{r['state']}; record in {r['artifacts']}]", file=sys.stderr)
+    sys.exit(r["state"] != "succeeded")
+
+
+if __name__ == "__main__":
+    main()
