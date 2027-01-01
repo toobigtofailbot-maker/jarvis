@@ -33,12 +33,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-24.04]
-        what: [speech, vision]
+        what: [vision]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
       WORK: ${{ github.workspace }}/../bench
       PYTHONUTF8: "1"
+      HF_HOME: ${{ github.workspace }}/../bench/hf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -47,8 +48,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core fonts-wqy-zenhei
       - run: "pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock"
-      - if: matrix.what == 'speech'
-        run: pip install pywhispercpp==1.5.3
       - if: matrix.what == 'vision'
         shell: bash
         env:

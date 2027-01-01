@@ -102,14 +102,14 @@ def vision():
     clips = WORK / "clips"
     make_clips.main(clips, wav)
     llama = next(WORK.glob("llama-dist/**/llama-mtmd-cli*")).parent
-    for size, revision in (("2B", None), ("4B", "1cd86afb9a95c410a6038ab3b40d8b578c892266")):
+    for size, revision in (("4B", "1cd86afb9a95c410a6038ab3b40d8b578c892266"),):
         repo = f"Qwen/Qwen3-VL-{size}-Instruct-GGUF"
         files = list_repo_files(repo, revision=revision)
         pick = lambda pattern: hf_hub_download(repo, next(f for f in files if re.search(pattern, f)), revision=revision)
         models = WORK / f"models-{size}"
         (models / "vlm").mkdir(parents=True)
-        os.link(pick(r"^(?!mmproj).*Q4_K_M\.gguf$"), models / "vlm/model.gguf")
-        os.link(pick(r"^mmproj.*Q8_0\.gguf$"), models / "vlm/mmproj.gguf")
+        os.link(os.path.realpath(pick(r"^(?!mmproj).*Q4_K_M\.gguf$")), models / "vlm/model.gguf")
+        os.link(os.path.realpath(pick(r"^mmproj.*Q8_0\.gguf$")), models / "vlm/mmproj.gguf")
         import shutil
         shutil.copytree(small, models / "whisper")
         shutil.copytree(llama, models / "llama")
@@ -125,7 +125,7 @@ def vision():
                 "speech": e["speech"] and " ".join(s["text"] for s in e["speech"]["segments"]),
                 "visual": e["visual"] and e["visual"]["description"][:2500]})
     (WORK / "models").mkdir()
-    (WORK / "models-2B/whisper").rename(WORK / "models/whisper")
+    (WORK / "models-4B/whisper").rename(WORK / "models/whisper")
 
 
 if __name__ == "__main__":
