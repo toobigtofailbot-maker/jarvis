@@ -219,7 +219,8 @@ def pins(manifest):
 
 def bare_git(home):
     """An environment with none of the person's or the checkout's git settings, tokens or netrc in it."""
-    keep = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    keep = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")
+            and not (k.upper().endswith("_PROXY") and "@" in v)}    # a proxy address with a password in it
     return keep | {"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CEILING_DIRECTORIES": str(pathlib.Path(home).parent),
                    "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
@@ -272,6 +273,13 @@ def watch(manifest, path=CHECKS, now=None, look=head_of):
         lock.unlink(missing_ok=True)
 
 
+def _replace(path, value):
+    """Whole or not at all, so a hook that is cut off does not lose what was already reported."""
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(value), encoding="utf-8")
+    os.replace(part, path)
+
+
 def _check_due(manifest, path, now, look):
     try:
         seen = load(path)
@@ -285,7 +293,7 @@ def _check_due(manifest, path, now, look):
         return []
     for source in due:      # claimed before asking, so a hook that is cut off does not ask again at every prompt
         seen[source] = seen.get(source, {}) | {"at": now}
-    path.write_text(json.dumps(seen), encoding="utf-8")
+    _replace(path, seen)
     with concurrent.futures.ThreadPoolExecutor(len(due)) as pool:
         heads = list(pool.map(lambda s: look(s, CHECK_SECONDS), due))
     lines = []
@@ -296,8 +304,8 @@ def _check_due(manifest, path, now, look):
             lines.append(f"Upstream moved: {source.removeprefix('https://github.com/')} ({len(pinned[source])} skills pinned "
                          "here). Nothing was changed. Triage it with docs/ADOPT_LOOP_2_1_R.md when it matters.")
         if head:
-            seen[source]["heads"] = [*[h for h in seen[source].get("heads", []) if h != head], head][-20:]
-    path.write_text(json.dumps(seen), encoding="utf-8")
+            seen[source]["heads"] = [*[h for h in seen[source].get("heads", []) if h != head], head]
+    _replace(path, seen)
     return lines
 
 

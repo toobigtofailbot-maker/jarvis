@@ -141,10 +141,13 @@ class Watch(unittest.TestCase):
         self.assertEqual((self.watch(100), self.asked), ([], []))
 
     def test_git_is_asked_without_the_persons_settings_or_tokens(self):
-        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_PARAMETERS": "x", "GIT_DIR": "y"}):
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_PARAMETERS": "x", "GIT_DIR": "y",
+                                          "HTTPS_PROXY": "http://name:word@proxy:1", "HTTP_PROXY": "http://proxy:1"}):
             env = route.bare_git(str(self.path.parent))
         self.assertEqual([k for k in env if k.startswith("GIT_CONFIG_")], ["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"])
         self.assertNotIn("GIT_DIR", env)
+        self.assertNotIn("HTTPS_PROXY", env)
+        self.assertEqual(env["HTTP_PROXY"], "http://proxy:1")
         self.assertEqual(env["HOME"], str(self.path.parent))
 
     def test_an_unreachable_source_is_retried_after_a_day_and_a_broken_record_is_replaced(self):
