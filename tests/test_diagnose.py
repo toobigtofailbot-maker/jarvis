@@ -55,13 +55,13 @@ class DiagnoseCommand(unittest.TestCase):
         self.check_snapshot({"tasks": [None]}, 0, "1 unreadable tasks were skipped")
 
     def test_hostile_unicode(self):
-        raw = "\x1b[31mé\x1b[0m\r\nfake " + "secret" * 8
+        raw = "\x1b[31mé\ue000\x1b[0m\r\nfake " + "secret" * 8
         snapshot = {"tasks": [
             task("a", title=raw, status="blocked", runs=[run(raw + " " + "!" * 200)])
         ]}
         self.check_snapshot(snapshot, 1, (
-            r"blocked: \xe9 fake [redacted] (0/0 steps, 1 attempts)" "\n"
-            r"  \xe9 fake [redacted] " + "!" * 181 + r"\u2026"
+            r"blocked: \xe9\ue000 fake [redacted] (0/0 steps, 1 attempts)" "\n"
+            r"  \xe9\ue000 fake [redacted] " + "!" * 180 + r"\u2026"
         ))
 
     def test_errors(self):

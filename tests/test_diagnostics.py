@@ -117,6 +117,13 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual((step["cause"], step["detail"]), ("step-blocked", clean))
         self.assertEqual(step["attempts"], 1)
 
+    def test_private_use_title_and_summary(self):
+        snapshot = {"tasks": [
+            task("o", title="\ue000", status="blocked", runs=[run("Retry \U000f0000")])
+        ]}
+        entry, = diagnose(snapshot)["objectives"]
+        self.assertEqual((entry["title"], entry["detail"]), ("\ue000", "Retry \U000f0000"))
+
     def test_controls_inside_terminal_sequences(self):
         for title in ("A\x1bPqhidden\x07private\x1b\\B", "A\x1b[3\x001mB",
                       "A\x1b\x07[31mB", "A\x1b[31\x07mB", "A\x9b3\x1c1mB",

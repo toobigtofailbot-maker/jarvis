@@ -1,5 +1,6 @@
 """Diagnose objectives from an in-memory snapshot."""
 import re
+import unicodedata
 
 
 _CONTROLS = r"\x07-\x0d\x1c-\x1f"
@@ -17,7 +18,10 @@ def _text(value):
     # Remove ignored controls without losing escape delimiters or whitespace.
     value = re.sub(r"[\x00-\x06\x08\x0e-\x1a\x7f]", "", value)
     value = _ESCAPES.sub("", value)
-    value = "".join(char for char in value if char.isprintable() or char.isspace())
+    value = "".join(
+        char for char in value
+        if char.isprintable() or char.isspace() or unicodedata.category(char) == "Co"
+    )
     value = " ".join(value.split())
     if not re.fullmatch(r"[0-9a-f]{40}", value):
         value = re.sub(r"[A-Za-z0-9_-]{32,}", "[redacted]", value)
