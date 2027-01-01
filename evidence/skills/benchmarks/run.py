@@ -54,6 +54,10 @@ def one(suite, task, arm, n, logs, env):
     cmd = [os.environ["CODEX"], "exec", "--json", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only",
            "--skip-git-repo-check", "-c", 'approval_policy="never"', "-c", 'windows.sandbox="elevated"',
            "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="medium"']
+    # As the worker does: nothing about this computer or its user goes with the prompt.
+    cmd += [x for c in ("include_environment_context=false", "include_permissions_instructions=false",
+                        "include_apps_instructions=false", "skills.include_instructions=false", "allow_login_shell=false")
+            for x in ("-c", c)]
     cmd += [x for name in OFF for x in ("--disable", name)]
     if suite == "context7" and arm == "with":
         cmd += ["-c", 'mcp_servers.context7.url="https://mcp.context7.com/mcp"',
