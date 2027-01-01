@@ -1,14 +1,16 @@
 """Matched comparison: the same model answers each task with and without one skill; the answer is run offline.
 
 python run.py context7|ponytail <out.json> [repeats]
-Needs the CODEX variable (a codex executable signed in with a subscription) and the image skill-bench:local
-(Dockerfile beside this file). Generated code runs only in that image with no network.
+Needs the CODEX variable (a codex executable), the signed-in home for workers (jarvis/worker.py; no personal settings or
+instructions are loaded) and the image skill-bench:local (Dockerfile beside this file). Generated code runs only in that image with no network.
 """
 import collections, concurrent.futures as cf, json, os, pathlib, re, subprocess, sys, tempfile, time
 
 from tasks import CONTEXT7, IMPORTS, PONYTAIL
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from jarvis.worker import Codex
 LOOKUPS = ("resolve-library-id", "query-docs")
 # The account's apps (GitHub among them) and plugins arrive even with --ignore-user-config; no arm may have them.
 OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
@@ -48,7 +50,7 @@ def score(suite, task, code):
     return passed, "" if passed else (err.splitlines() or [f"printed {out[:120]!r}"])[-1][:200]
 
 
-def one(suite, task, arm, n, logs):
+def one(suite, task, arm, n, logs, env):
     cmd = [os.environ["CODEX"], "exec", "--json", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only",
            "--skip-git-repo-check", "-c", 'approval_policy="never"', "-c", 'windows.sandbox="elevated"',
            "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="medium"']
@@ -59,7 +61,7 @@ def one(suite, task, arm, n, logs):
     row = {"suite": suite, "task": task, "arm": arm, "repeat": n}
     with tempfile.TemporaryDirectory() as empty:
         start = time.time()
-        r = subprocess.run([*cmd, "-"], input=prompt(suite, task, arm).encode(), capture_output=True, cwd=empty, timeout=600)
+        r = subprocess.run([*cmd, "-"], input=prompt(suite, task, arm).encode(), capture_output=True, cwd=empty, env=env, timeout=600)
         row["seconds"] = round(time.time() - start, 1)
     (logs / f"{suite}-{task}-{arm}-{n}.jsonl").write_bytes(r.stdout)
     events = [json.loads(x) for x in r.stdout.decode(errors="replace").splitlines() if x.startswith("{")]
@@ -88,10 +90,13 @@ def main():
     suite, out, repeats = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1
     logs = pathlib.Path(tempfile.gettempdir()) / f"skill-bench-{suite}"     # transcripts stay outside the repository
     logs.mkdir(exist_ok=True)
+    codex = Codex([os.environ["CODEX"]])
+    codex.check_auth()              # refuses a home that is missing, unsigned or holds anything personal
+    env = codex.env()
     names = CONTEXT7 if suite == "context7" else PONYTAIL
     work = [(suite, t, a, n) for n in range(repeats) for t in names for a in ("without", "with")]
     with cf.ThreadPoolExecutor(3) as pool:
-        rows = list(pool.map(lambda w: one(*w, logs), work))
+        rows = list(pool.map(lambda w: one(*w, logs, env), work))
     out.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8", newline="\n")
     for arm in ("without", "with"):
         got = [r for r in rows if r["arm"] == arm]      # a run with no answer counts as not passed, cost and all
