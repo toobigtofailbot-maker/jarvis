@@ -14,7 +14,7 @@ from .control import Control, Scope
 from .hermes_bridge import Hermes, Refused, remote_key
 
 MAX_BODY = 256 * 1024
-JOBS_TO_PLAN, JOBS_PER_TASK = 3, 12    # three rounds of maker, checker and probe follow-up, and three failed attempts
+JOBS_TO_PLAN, JOBS_PER_TASK = 3, 21    # six rounds of maker, checker and probe follow-up, and three failed attempts
 # Below the container's pids limit, so no single project network can exhaust the threads.
 MAX_CONNECTIONS, MAX_PER_SOURCE = 320, 100
 SHA = re.compile(r"[0-9a-f]{40}")

@@ -52,7 +52,7 @@ class ReconcilePreviewTests(unittest.TestCase):
         lesson = "one\n two\tthree\x00\x7f\x1b[31mred\x1b[0m\x9b2K!\x1b]0;title\x07"
         self.check_preview(
             [record("A\rB", lesson)], [],
-            ["Will be true", "A B: one  two three red!"], 0,
+            ["Will be true", "A B: one two threered!"], 0,
         )
 
     def test_control_inside_color_sequence(self):

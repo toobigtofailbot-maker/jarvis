@@ -380,7 +380,23 @@ def _contain(p):
     ctypes.c_uint32.from_buffer(info, 16).value = 0x2000       # KILL_ON_JOB_CLOSE, extended limits (class 9)
     if not (k.SetInformationJobObject(job, 9, info, 144) and k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle)))):
         raise ctypes.WinError(ctypes.get_last_error())
-    return lambda: (k.TerminateJobObject(job, 1), k.CloseHandle(job))
+
+    def end():
+        """Returns once no process of the tree is left, because a dying one still holds its files open."""
+        k.TerminateJobObject(job, 1)
+        usage, deadline = (ctypes.c_byte * 48)(), time.monotonic() + 10
+        try:
+            while True:
+                if not k.QueryInformationJobObject(job, 1, usage, 48, None):
+                    raise ctypes.WinError(ctypes.get_last_error())
+                if not ctypes.c_uint32.from_buffer(usage, 40).value:        # ActiveProcesses
+                    return
+                if time.monotonic() > deadline:
+                    raise RuntimeError(f"processes of worker {p.pid} could not be stopped")
+                time.sleep(0.01)
+        finally:
+            k.CloseHandle(job)
+    return end
 
 
 def _kill_tree(p, contained):

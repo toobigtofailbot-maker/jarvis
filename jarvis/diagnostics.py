@@ -1,31 +1,14 @@
 """Diagnose objectives from an in-memory snapshot."""
 import re
-import unicodedata
 
-
-_CONTROLS = r"\x07-\x0d\x1c-\x1f\x85"
-_ESC = rf"\x1b[{_CONTROLS}]*"
-_ESCAPES = re.compile(
-    rf"(?:{_ESC}\]|\x9d).*?(?:\x07|{_ESC}\\|\x9c|$)"
-    rf"|(?:{_ESC}[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:{_ESC}\\|\x9c|$)"
-    rf"|(?:{_ESC}\[|\x9b)[ -?{_CONTROLS}]*[@-~]"
-    rf"|{_ESC}[ -/{_CONTROLS}]*[0-~]",
-    re.DOTALL,
-)
+from .clean import clean, cut
 
 
 def _text(value):
-    # Remove ignored controls without losing escape delimiters or whitespace.
-    value = re.sub(r"[\x00-\x06\x08\x0e-\x1a\x7f-\x84\x86-\x8f\x91-\x97\x99-\x9a]", "", value)
-    value = _ESCAPES.sub("", value)
-    value = "".join(
-        char for char in value
-        if char.isprintable() or char.isspace() or unicodedata.category(char) == "Co"
-    )
-    value = " ".join(value.split())
+    value = clean(value)
     if not re.fullmatch(r"[0-9a-f]{40}", value):
         value = re.sub(r"[A-Za-z0-9_-]{32,}", "[redacted]", value)
-    return value[:199] + "…" if len(value) > 200 else value
+    return cut(value, 200)
 
 
 def _valid(task):
@@ -63,6 +46,8 @@ def _cause(task, reasons, tasks):
     for parent in task["parents"]:
         if parent not in tasks:
             return "missing-step", parent
+    if task["status"] == "triage":      # Hermes parks a repeatedly blocked task here for a person
+        return ("parked", _summary(task)) if task["runs"] else ("unplanned", "")
     return "waiting", ""
 
 

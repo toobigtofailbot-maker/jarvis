@@ -11,7 +11,7 @@ import argparse, datetime, functools, hashlib, json, os, pathlib, shutil, subpro
 from .control import Control, Scope
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-IMAGE = "jarvis-sandbox:dev"
+IMAGE = f"jarvis-sandbox:{os.environ.get('JARVIS_TAG', 'dev')}"
 
 
 MAX_OUTPUT = 8_000_000

@@ -2,6 +2,7 @@
 import argparse, hashlib, json, os, pathlib, secrets, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TAG = os.environ.get("JARVIS_TAG", "dev")       # another tag lets a branch be built and tested beside the live runtime
 PRINCIPALS = [(f"{role}-{p}", project, role) for p, project in (("a", "jarvis"), ("b", "sandbox"))
               for role in ("ingress", "maker", "checker", "operator")]
 
@@ -66,7 +67,7 @@ def restore(state, path, **opts):
 
 
 def build():
-    jobs = [subprocess.Popen(["docker", "build", "-q", "-f", str(ROOT / f"infra/{d}/Dockerfile"), "-t", f"jarvis-{t}:dev", str(ROOT)])
+    jobs = [subprocess.Popen(["docker", "build", "-q", "-f", str(ROOT / f"infra/{d}/Dockerfile"), "-t", f"jarvis-{t}:{TAG}", str(ROOT)])
             for d, t in (("hermes", "hermes"), ("verifier", "sandbox"))]
     if any([j.wait() for j in jobs]):
         sys.exit("image build failed")

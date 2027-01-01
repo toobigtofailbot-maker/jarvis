@@ -151,6 +151,41 @@ class Objective(unittest.TestCase):
         self.assertEqual((got["status"], self.outcomes(root)[-2:]), ("done", ["review_requested", "completed"]))
         self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", got["accepted_head"]))
 
+    def test_0_unblocking_a_step_keeps_its_work_and_the_feedback(self):
+        t, real = self.submit("slow change"), self.r.verify
+        (self.marks / "slow").touch()
+        with mock.patch.object(self.r, "verify", lambda *a: (["Tests fail on this commit"], {})):
+            self.r.run()
+        self.assertEqual(self.task(t)["status"], "blocked")
+        self.api["operator"].call(f"tasks/{t}/unblock", {})
+        heads, prompts = [], []
+
+        def job(client, provider, objective, job_id, prompt, cwd, mode, *a, **k):
+            if mode == "write":
+                heads.append(self.r.git("rev-parse", "HEAD", GIT_DIR=str(self.r.gitdir(pathlib.Path(cwd)))))
+                prompts.append(prompt)
+                (pathlib.Path(cwd) / "more.txt").write_text("x\n")
+            return original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
+        original = self.r.job
+        with mock.patch.object(self.r, "verify", real), mock.patch.object(self.r, "job", job):
+            self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.task(t)["status"], "done")
+        self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", heads[0]))
+        self.assertIn("FEEDBACK to resolve:\nTests fail", prompts[0])
+
+    def test_0_the_verdict_follows_the_blocking_findings(self):
+        row = {"path": "x", "line": 1, "severity": "low", "problem": "p", "situation": "s"}
+        for title, verdict, blocking, status in (("one", "accept", False, "done"), ("two", "accept", True, "blocked"), ("three", "changes", False, "blocked")):
+            t = self.submit(f"double note {title}")
+            final = {"verdict": verdict, "summary": "s", "lesson": "", "probes": [], "findings": [{**row, "blocking": blocking}]}
+
+            def job(client, provider, objective, job_id, prompt, cwd, mode, *a, final=final, original=self.r.job, **k):
+                r = original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
+                return r if mode == "write" else {**r, "final": final}
+            with mock.patch.object(self.r, "job", job), mock.patch.object(self.r, "verify", lambda *a: ([], {"tested_head": a[0], "tests_passed": True})):
+                self.r.run()
+            self.assertEqual(self.task(t)["status"], status, title)
+
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")
         p = subprocess.Popen([sys.executable, "-c", DRIVER.format(root=str(ROOT), here=str(pathlib.Path(__file__).parent)),

@@ -22,6 +22,7 @@
     "objectives/",
     "licenses/",
     "jarvis/__init__.py",
+    "jarvis/clean.py",
     "jarvis/client.py",
     "jarvis/gateway.py",
     "jarvis/hermes_bridge.py",
@@ -49,7 +50,7 @@
     ".mcp.json",
     ".ignore"
   ],
-  "max_rounds": 3,
+  "max_rounds": 6,
   "pause_at_percent": 95,
   "timeout_s": 1500,
   "test_timeout_s": 300

@@ -19,7 +19,7 @@ def suites(chosen):
             yield f"native:{c}", [
                 "docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--tmpfs", "/tmp:mode=1777", "-v", f"{ROOT.as_posix()}/jarvis:/opt/jarvis/jarvis:ro",
-                "-v", f"{ROOT.as_posix()}/tests:/opt/jarvis/tests:ro", "jarvis-hermes:dev",
+                "-v", f"{ROOT.as_posix()}/tests:/opt/jarvis/tests:ro", f"jarvis-hermes:{os.environ.get('JARVIS_TAG', 'dev')}",
                 "python", "-W", "ignore", "tests/native/test_native.py", c]
     if "isolation" in chosen:
         yield "isolation", [py, "tests/isolation/test_isolation.py"]
@@ -50,6 +50,7 @@ def git(*a):
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")       # a failure log may hold what this console cannot show
     chosen = sys.argv[1:] or ["unit", "native", "isolation", "e2e", "capability"]
     with cf.ThreadPoolExecutor(12) as p:
         done = list(p.map(execute, suites(chosen)))

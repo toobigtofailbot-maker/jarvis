@@ -73,6 +73,10 @@ class Diagnostics(unittest.TestCase):
             "steps": {"done": 1, "total": 3}, "attempts": 8,
         }])
 
+    def test_triage_is_not_waiting(self):
+        snapshot = {"tasks": [task("a", status="triage"), task("b", status="triage", runs=[run("no budget")])]}
+        self.assertEqual([(e["cause"], e["detail"]) for e in diagnose(snapshot)["objectives"]], [("unplanned", ""), ("parked", "no budget")])
+
     def test_invalid_snapshot(self):
         for snapshot in (None, [], "tasks", {}, {"tasks": None}, {"tasks": {}}, {"tasks": ()}):
             with self.subTest(snapshot=snapshot), self.assertRaises(ValueError):

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import sys
 
+from .clean import clean
 from .client import Client
 
 
@@ -18,20 +19,8 @@ SECTIONS = {
     "done": "Accepted",
 }
 
-# Consume terminal strings and CSI commands before removing stray controls.
-ESCAPES = re.compile(
-    r"(?:\x1b\]|\x9d|\x1b[PX^_]|\x90|\x98|\x9e|\x9f).*?(?:\x07|\x1b\\|\x9c|$)"
-    r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
-    r"|\x1b[ -/]*[0-~]",
-    re.DOTALL,
-)
-
-
 def _text(value):
-    value = ESCAPES.sub("", value)
-    value = " ".join(value.split())
-    value = "".join(char for char in value if char.isprintable())
-    return re.sub(r"([\\`*_{}\[\]()<>#+.!|~&-])", r"\\\1", value)
+    return re.sub(r"([\\`*_{}\[\]()<>#+.!|~&-])", r"\\\1", clean(value))
 
 
 def render(tasks, knowledge) -> str:
