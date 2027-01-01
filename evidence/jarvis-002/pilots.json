@@ -27,7 +27,7 @@
    "interventions": {
     "operator_unblocks": 3,
     "budget_raised": "8, then 9 to run one pending review",
-    "harness": "one unreliable harness test caused three rejections (native runs 21, 24 and 31) and one unrelated repair"
+    "harness": "one unreliable harness test caused two rejections (native runs 21 and 24) and one unrelated repair, which loosened that test. Run 31 noted this and also found a real defect"
    },
    "runner_restarts": 3,
    "skill_receipts": 22
@@ -150,7 +150,7 @@
   "terminal_sequences": 14,
   "own_tests_or_lint": 4,
   "other": 17,
-  "note": "total from the native records; 35 have a kept log and were counted by the lead by their first finding, 5 early ones of Run A have none. Three rejections of Run A (native runs 21, 24 and 31) came from an unreliable harness test"
+  "note": "total from the native records; 35 have a kept log and were counted by the lead by their first finding, 5 early ones of Run A have none. Two rejections of Run A (native runs 21 and 24) came from an unreliable harness test"
  },
  "totals": {
   "jobs": 97,
