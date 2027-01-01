@@ -167,6 +167,8 @@ class Runner:
             chosen, skipped = json.loads(kept.read_text(encoding="utf-8"))
             intact()
         else:
+            if kept and any(kept.parent.glob("a*")):   # an attempt from before offers were kept: what it was told is unknown
+                raise RuntimeError(f"job {job} ran without a recorded skill offer")
             chosen, skipped = skills.select(self.skills, project, role, text, feedback, wt)
             if kept:
                 kept.parent.mkdir(parents=True, exist_ok=True)

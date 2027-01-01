@@ -226,6 +226,11 @@ class GateEvidence(Base):
         with self.assertRaisesRegex(RuntimeError, "changed or been revoked: lean"):
             self.runner().equip("maker", "x", self.wt, job="t-r1")
 
+    def test_an_earlier_attempt_without_a_recorded_offer_is_not_recovered(self):
+        self.attempt("t-r1", "one")
+        with self.assertRaisesRegex(RuntimeError, "without a recorded skill offer"):
+            self.runner().equip("maker", "x", self.wt, job="t-r1")
+
     def test_the_receipt_keeps_that_the_first_answer_did_not_count(self):
         r, sent = self.runner(), []
         _, receipt = r.equip("maker", "x", self.wt, job="t-r1")
