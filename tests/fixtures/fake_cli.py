@@ -2,7 +2,7 @@
 import json, os, pathlib, subprocess, sys, time
 
 style, args = sys.argv[1], sys.argv[2:]
-if args == ["--version"]:
+if args[-1:] == ["--version"]:
     print("fake 1.0")
 elif args[:2] == ["login", "status"]:
     print("Logged in using an API key" if "apikey" in style else "Logged in using ChatGPT")

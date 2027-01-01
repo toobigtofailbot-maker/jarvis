@@ -120,25 +120,33 @@ class Codex(Provider):
 
     @staticmethod
     def home():
-        """The worker's own CODEX_HOME when there is one, else the person's."""
-        own = Path.home() / ".codex-jarvis"
-        return Path(os.environ.get("JARVIS_CODEX_HOME") or (own if own.is_dir() else
-                    os.environ.get("CODEX_HOME") or Path.home() / ".codex")).resolve()     # Codex runs elsewhere
+        """The workers' own CODEX_HOME. Never the person's."""
+        return Path(os.environ.get("JARVIS_CODEX_HOME") or Path.home() / ".codex-jarvis").resolve()     # Codex runs elsewhere
 
     def env(self, extra=None):
-        return worker_env({"CODEX_HOME": str(self.home()), **(extra or {})})
+        """Every launch of the CLI, helpers too, takes its environment from here: none starts before the home is checked.
+
+        Only `exec` can be told to ignore config.toml, so the helpers are safe only in a home that holds nothing personal.
+        """
+        home, personal, why = self.home(), Path.home() / ".codex", None
+        if not home.is_dir():
+            why = f"there is no Codex home for workers at {home}"
+        elif personal.exists() and os.path.samefile(home, personal):
+            why = f"{home} is your own Codex home"
+        else:   # Codex sends these instructions whatever the flags say, and loads .env into itself and its commands
+            for name in ("AGENTS.override.md", "AGENTS.md", ".env"):
+                path = home / name
+                if path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip():
+                    why = f"codex would take {path} into the worker"
+        if why:
+            raise IsolationUnavailable(f"{why}. Sign in a home for workers once: make the folder .codex-jarvis in your "
+                                       "user folder, set CODEX_HOME to it and run: codex login")
+        return worker_env({**(extra or {}), "CODEX_HOME": str(home)})
 
     def check_auth(self):
-        # Whatever the flags say, Codex sends these instructions to the model and loads .env into itself and its commands.
-        for name in ("AGENTS.override.md", "AGENTS.md", ".env"):
-            path = self.home() / name
-            if path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip():
-                raise IsolationUnavailable(
-                    f"codex would take your personal {path} into the worker. Sign in a home for workers "
-                    "once: set CODEX_HOME to the folder .codex-jarvis in your user folder and run: codex login")
         out = self._query("login", "status")
         if out.returncode or "ChatGPT" not in out.stdout + out.stderr:
-            raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run: codex login")
+            raise AuthUnavailable("codex is not signed in with a ChatGPT subscription; run codex login with CODEX_HOME set to the workers' home")
         return "chatgpt-subscription"
 
     def quota(self, timeout_s=20):
@@ -255,12 +263,16 @@ class Claude(Provider):
     """Flags verified against Claude Code 2.1.193 --help."""
     name = "claude"
 
+    def _query(self, *args, cwd=None):
+        # Helpers load as little as a run does: without these, `auth status` would apply the person's settings.
+        return super()._query("--safe-mode", "--setting-sources", "", *args, cwd=cwd)
+
     def env(self, extra=None):
         return worker_env({"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
                            "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1", **(extra or {})})
 
     def check_auth(self):
-        out = self._query("--setting-sources", "", "auth", "status")     # the sign-in the run will really have
+        out = self._query("auth", "status")      # under the same settings as the run, so the sign-in it will really have
         try:
             status = json.loads(out.stdout)
         except ValueError:
@@ -551,6 +563,7 @@ def main(argv=None):
     root = Path(__file__).resolve().parent.parent
     try:
         provider = Codex()
+        provider.check_auth()
         secrets = [f for f in (*sorted(root.glob(".state/tokens/*")), root / ".env") if f.is_file()]
         if secrets:
             provider.check_isolation(secrets, [])
