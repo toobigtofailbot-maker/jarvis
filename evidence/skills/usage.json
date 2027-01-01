@@ -1,0 +1,193 @@
+{
+ "sessions": {
+  "claude-code": 21,
+  "codex": 198
+ },
+ "seen": [
+  {
+   "host": "claude-code",
+   "kind": "mcp",
+   "name": "context7__query-docs",
+   "times": 4,
+   "logs": 3,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "mcp",
+   "name": "context7__resolve-library-id",
+   "times": 3,
+   "logs": 2,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "context7-mcp",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "icm-architect",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "objective-delivery",
+   "times": 6,
+   "logs": 3,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "ponytail",
+   "times": 2,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "ponytail-review",
+   "times": 3,
+   "logs": 3,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "review-boundaries",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "review-exact-head",
+   "times": 3,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "speckit-plan",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "speckit-specify",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "speckit-tasks",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "claude-code",
+   "kind": "skill",
+   "name": "verification-before-completion",
+   "times": 1,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "mcp",
+   "name": "context7__query-docs",
+   "times": 3,
+   "logs": 2,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "mcp",
+   "name": "context7__resolve-library-id",
+   "times": 2,
+   "logs": 2,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "mcp",
+   "name": "computer-use__js",
+   "times": 2,
+   "logs": 1,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "differential-review",
+   "times": 1,
+   "logs": 1,
+   "last": "2026-12-31"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "plan-dependent-steps",
+   "times": 5,
+   "logs": 5,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "ponytail",
+   "times": 49,
+   "logs": 47,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "ponytail-review",
+   "times": 14,
+   "logs": 14,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "repair-root-cause",
+   "times": 30,
+   "logs": 30,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "review-boundaries",
+   "times": 18,
+   "logs": 18,
+   "last": "2027-01-01"
+  },
+  {
+   "host": "codex",
+   "kind": "skill",
+   "name": "review-exact-head",
+   "times": 21,
+   "logs": 21,
+   "last": "2027-01-01"
+  }
+ ],
+ "scope": "Claude Code and Codex logs of sessions run inside the JARVIS folder on the owner workstation, read 2027-01-01. Cloud sessions and the old account project threads are not included. \"Opened\" counts a skill call, a file read, or a printing command naming its SKILL.md, and includes this assessment reading files. Log counts can overlap where one connector appears under two names."
+}

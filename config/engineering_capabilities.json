@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30",
+ "generated": "2027-01-01",
  "generator": "scripts/skills_manifest.py",
  "capabilities": [
   {
@@ -23,7 +23,187 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "delete the project skill folder"
+   "rollback": "delete the project skill folder",
+   "family": "jarvis",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Frame acceptance, reuse, build, verify, independent review, record",
+   "use_when": "any non-trivial change",
+   "skip_when": "one-line edits"
+  },
+  {
+   "name": "plan-dependent-steps",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "this repository",
+   "revision": "versioned with the repository",
+   "license": "project",
+   "digests": {
+    "claude-code": "d6f46a11df65787748f3fee40c0b7040dea251e515a612510c3e989c39eec2a7",
+    "codex": "d6f46a11df65787748f3fee40c0b7040dea251e515a612510c3e989c39eec2a7"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "jarvis",
+   "applies_to": "B",
+   "disposition": "retain",
+   "essence": "Split work only where one part depends on another being right",
+   "use_when": "runtime planner",
+   "skip_when": "single-step work"
+  },
+  {
+   "name": "ponytail",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "84740e3d344b69b4a133201fa519eb37a62a2b2a",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
+    "codex": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "ponytail",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Read the code, then the smallest change that fully works; prefer stdlib and reuse",
+   "use_when": "any coding",
+   "skip_when": "pure prose"
+  },
+  {
+   "name": "ponytail-review",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "https://github.com/DietrichGebert/ponytail",
+   "revision": "79c099b752c86096126b7a7105cf756458d4c535",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
+    "codex": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "ponytail",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Review a change for wrong logic, safety, load, missing tests and extra lines",
+   "use_when": "before handing over a change",
+   "skip_when": "no change"
+  },
+  {
+   "name": "repair-root-cause",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "this repository",
+   "revision": "versioned with the repository",
+   "license": "project",
+   "digests": {
+    "claude-code": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65",
+    "codex": "71dbc86a62c91e3b3178831e64fb133fd7ca33399968bc7b54ae8e110e543b65"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "jarvis",
+   "applies_to": "B",
+   "disposition": "retain",
+   "essence": "Turn review feedback into a fix at the cause",
+   "use_when": "maker after rejection",
+   "skip_when": "first attempt"
+  },
+  {
+   "name": "review-boundaries",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "this repository",
+   "revision": "versioned with the repository",
+   "license": "project",
+   "digests": {
+    "claude-code": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65",
+    "codex": "dc14e6e33d6cd77c7d95b3aefd2ac06f0d5dfaec7114c77547d790f1891c4f65"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "jarvis",
+   "applies_to": "B",
+   "disposition": "retain",
+   "essence": "Check untrusted input, secrets and permissions",
+   "use_when": "checker on boundary changes",
+   "skip_when": "no boundary touched"
+  },
+  {
+   "name": "review-exact-head",
+   "group": "engineering",
+   "status": "installed",
+   "scope": "project",
+   "source": "this repository",
+   "revision": "versioned with the repository",
+   "license": "project",
+   "digests": {
+    "claude-code": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb",
+    "codex": "4f26c090915389a497098336b06bd98517a410f9fc3f1297e4d5ced8624288cb"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "delete the project skill folder",
+   "family": "jarvis",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Judge one exact commit against the objective",
+   "use_when": "every consequential review",
+   "skip_when": "no commit to judge"
   },
   {
    "name": "wp-predraft-inspector",
@@ -46,7 +226,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Inspect repo truth before drafting",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses plan-dependent-steps"
   },
   {
    "name": "wp-minimum-test-plan",
@@ -69,7 +255,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Smallest justified test plan",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses plan-dependent-steps"
   },
   {
    "name": "wp-one-shot-review",
@@ -92,7 +284,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "One-pass review of a drafted work package",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses review-exact-head"
   },
   {
    "name": "wp-readiness-preflight",
@@ -115,7 +313,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Deterministic readiness checks",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses plan-dependent-steps"
   },
   {
    "name": "prompt-optimizer",
@@ -138,7 +342,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "prompts",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Rewrite and test prompts",
+   "use_when": "a role prompt fails",
+   "skip_when": "no measured prompt problem"
   },
   {
    "name": "pr-evidence-reconcile",
@@ -161,7 +371,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Check PR claims against commit and CI",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses review-exact-head"
   },
   {
    "name": "verification-before-completion",
@@ -184,7 +400,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "superpowers",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Run the proof before saying done",
+   "use_when": "before any success claim",
+   "skip_when": "nothing is claimed"
   },
   {
    "name": "session-handoff-compact",
@@ -207,7 +429,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Small resume note",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses docs/STATE.md"
   },
   {
    "name": "doc-coauthoring",
@@ -230,7 +458,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "docs",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Gather context, draft, test on a fresh reader",
+   "use_when": "substantive document",
+   "skip_when": "short note"
   },
   {
    "name": "speckit-specify",
@@ -253,7 +487,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Write what and why with testable requirements",
+   "use_when": "multi-part objective",
+   "skip_when": "small change"
   },
   {
    "name": "speckit-plan",
@@ -276,7 +516,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Technical design from the spec",
+   "use_when": "after specify",
+   "skip_when": "small change"
   },
   {
    "name": "speckit-tasks",
@@ -299,7 +545,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Ordered task list",
+   "use_when": "after plan",
+   "skip_when": "runtime planner, Hermes owns tasks"
   },
   {
    "name": "speckit-implement",
@@ -322,7 +574,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Execute tasks.md itself",
+   "use_when": "never here",
+   "skip_when": "would be a second task runner"
   },
   {
    "name": "speckit-analyze",
@@ -345,7 +603,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Cross-check spec, plan and tasks",
+   "use_when": "before building a large objective",
+   "skip_when": "no such files"
   },
   {
    "name": "icm-architect",
@@ -368,53 +632,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
-  },
-  {
-   "name": "ponytail",
-   "group": "simplification",
-   "status": "installed",
-   "scope": "user",
-   "source": "https://github.com/DietrichGebert/ponytail",
-   "revision": "84740e3d344b69b4a133201fa519eb37a62a2b2a",
-   "license": "MIT",
-   "digests": {
-    "claude-code": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33",
-    "codex": "bb17da9b04f6ebedf3176739d5d54d7f3d085d6d4f547a857e02161574613b33"
-   },
-   "hosts_match": true,
-   "supported_runtimes": [
-    "claude-code",
-    "codex"
-   ],
-   "activation": "Loaded by the host only when its description matches the task",
-   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
-   "measured_benefit": null,
-   "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
-  },
-  {
-   "name": "ponytail-review",
-   "group": "simplification",
-   "status": "installed",
-   "scope": "user",
-   "source": "https://github.com/DietrichGebert/ponytail",
-   "revision": "79c099b752c86096126b7a7105cf756458d4c535",
-   "license": "MIT",
-   "digests": {
-    "claude-code": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239",
-    "codex": "a475a06c5427ec1cb40a9dc1e54a894ce15f4238ba48799ae872f3bbd5d91239"
-   },
-   "hosts_match": true,
-   "supported_runtimes": [
-    "claude-code",
-    "codex"
-   ],
-   "activation": "Loaded by the host only when its description matches the task",
-   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
-   "measured_benefit": null,
-   "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "icm",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Folders and small contracts as the context structure",
+   "use_when": "restructuring context or memory",
+   "skip_when": "adding one file"
   },
   {
    "name": "ponytail-audit",
@@ -437,7 +661,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "ponytail",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "The same lens over the whole repository",
+   "use_when": "between objectives, before a release",
+   "skip_when": "during a small task"
   },
   {
    "name": "ponytail-debt",
@@ -460,7 +690,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "ponytail",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "List marked shortcuts and what would trigger revisiting them",
+   "use_when": "planning the next objective",
+   "skip_when": "no shortcut comments"
   },
   {
    "name": "ponytail-gain",
@@ -483,7 +719,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "ponytail",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Show the author's benchmark figures",
+   "use_when": "curiosity; not our evidence",
+   "skip_when": "always in routing"
   },
   {
    "name": "ponytail-help",
@@ -506,7 +748,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "ponytail",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Command reference",
+   "use_when": "a person asks how to use it",
+   "skip_when": "always in routing"
   },
   {
    "name": "code-simplifier",
@@ -529,7 +777,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "simplify",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Clarity refactor that keeps behaviour",
+   "use_when": "explicit cleanup",
+   "skip_when": "ponytail-review already covers it"
   },
   {
    "name": "systematic-debugging",
@@ -552,7 +806,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "superpowers",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Reproduce and find the cause before fixing",
+   "use_when": "any failure",
+   "skip_when": "obvious typo"
   },
   {
    "name": "property-based-testing",
@@ -575,7 +835,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "testing",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Generated inputs against an invariant",
+   "use_when": "parsers, round trips",
+   "skip_when": "fixed examples suffice"
   },
   {
    "name": "mutation-testing",
@@ -598,7 +864,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "testing",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Change code and see whether tests notice",
+   "use_when": "judging a test suite",
+   "skip_when": "quick change"
   },
   {
    "name": "differential-review",
@@ -621,7 +893,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Security review of a diff with blast radius",
+   "use_when": "protected changes",
+   "skip_when": "docs only"
   },
   {
    "name": "post-patch-validation",
@@ -644,7 +922,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "testing",
+   "applies_to": "A,B",
+   "disposition": "retain",
+   "essence": "Show a fix against the original failure and its variants",
+   "use_when": "after a patch",
+   "skip_when": "feature work"
   },
   {
    "name": "canonical-evidence-audit",
@@ -667,7 +951,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Check provenance of research artifacts",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses review-exact-head"
   },
   {
    "name": "spec-to-code-compliance",
@@ -690,7 +980,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "testing",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Which requirements the code meets, breaks or lacks",
+   "use_when": "acceptance against a spec",
+   "skip_when": "no written spec"
   },
   {
    "name": "runtime-authority-boundary-review",
@@ -713,7 +1009,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": "Written for the trading repositories; its checks are carried by the stage skills in config/skills.json",
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "wp",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Keep paper and live trading apart",
+   "use_when": "trading repositories",
+   "skip_when": "JARVIS uses review-boundaries"
   },
   {
    "name": "security-review",
@@ -734,7 +1036,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Built-in review of pending changes",
+   "use_when": "authority, isolation, workers, CI",
+   "skip_when": "no such change"
   },
   {
    "name": "supply-chain-risk-auditor",
@@ -757,7 +1065,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Advisories, abandoned upstreams, install scripts",
+   "use_when": "new or updated dependency",
+   "skip_when": "no dependency change"
   },
   {
    "name": "secret-serialization",
@@ -780,7 +1094,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Find secrets that leak through repr, dumps or logs",
+   "use_when": "new credential field or logging",
+   "skip_when": "no secrets involved"
   },
   {
    "name": "gha-security-review",
@@ -803,7 +1123,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Exploit-minded review of GitHub workflows",
+   "use_when": "workflow change",
+   "skip_when": "no workflow change"
   },
   {
    "name": "semgrep",
@@ -826,7 +1152,13 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Pattern and taint scan",
+   "use_when": "scan requested or new parser of untrusted input",
+   "skip_when": "tool not installed"
   },
   {
    "name": "codeql",
@@ -849,7 +1181,2805 @@
    "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
    "measured_benefit": null,
    "limitations": null,
-   "rollback": "owner-managed; JARVIS never edits user-level skills"
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Deep dataflow scan",
+   "use_when": "periodic audit",
+   "skip_when": "every change"
+  },
+  {
+   "name": "awesome-design",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "e774b330b94e9cda9178c1d5e0717da6321b300ff31b6477775e4e7277add1dd",
+    "codex": "39f9de957027ee8a2a8e0d909bbef649fc15d4ce700b74b5f484e12f0c2aa418"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Design systems of known sites",
+   "use_when": "copying a look is asked",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "caveman",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/JuliusBrussee/caveman",
+   "revision": "35c0b3066f039a5e49f07faec2585270da15e37f (tag v5.1.0)",
+   "license": "Apache-2.0 (LICENSE); repository also carries LICENSE-MIT",
+   "digests": {
+    "claude-code": "6686227526fc5a28b9797c1ed1042f94b4da5a02890568ed4fe9ac988e14d49e",
+    "codex": "b249cad0bb5bb92a1c6f8011e4199ad4c236ca18ac1ff191de61ceb12fd16f7b"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "efficiency",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Terser replies that keep technical facts",
+   "use_when": "status chatter in long sessions",
+   "skip_when": "reports, reviews, acceptance, owner explanations"
+  },
+  {
+   "name": "cpw-migration-parity-review",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "e06df35f17f5b310f6168a17d1653a965bbb2f8d63dc656d6ddb883db09511a6",
+    "codex": "72ce89eac0a7188732dcba59b1eeacf57486c65bcfe97316518210443eb80e0f"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "other-project",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Another project's migration check",
+   "use_when": "only in that project",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "design-taste-frontend",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "ad86fc0ae92ecd09bd059b6b7863a3d6702c7b00f2b1e55592b50794f075645f",
+    "codex": "08936753b22f0754ac0568fc4ff36482f3aff0b8e922c9eb42a47c7d848a0967"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Landing page taste rules",
+   "use_when": "landing page",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "dimensional-analysis",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "1a9932bc5a1f611d7a29767ff2f141b1b23c0d19851fe5f1d7aebd2cdf74f3b7",
+    "codex": "88188540fed54d855f8a13f72ef1f058d728083c3f5b31d21b4093184fb11349"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "other-project",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Unit tracking in financial code",
+   "use_when": "arithmetic-heavy code",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "financial-invariant-check",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "cd457aba9a96ee71cae3913f130499696c09416a3eedb650de7c9a4054cdd60a",
+    "codex": "d5e06f95ff84482cbf47def3b3979e79ab1b9c88291f7a7d6052e40cbfaf5557"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "other-project",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Money arithmetic checks",
+   "use_when": "trading code",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "find-bugs",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/getsentry/skills",
+   "revision": "d18b7aa8ba878354e5c348310230e652f7690f9c",
+   "license": "Apache-2.0",
+   "digests": {
+    "claude-code": "8b69c8e4fa58a6d4656327963eef3b8a26f4b09e90fcb0cbe5268b94582e9156",
+    "codex": "78f1ea72a395628655a55059ea1ce0809182b630c85d71c1249ee162b59e6bcd"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Bug hunt over local changes",
+   "use_when": "never beside ponytail-review",
+   "skip_when": "duplicate"
+  },
+  {
+   "name": "find-skills",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/vercel-labs/skills",
+   "revision": "cf40f6eb937e8ec9212250622e95d59b276f6802",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "35c5a4c98e3b397cccd76d32043acec276052f4243526211ea0607bb7134c18d",
+    "codex": "74838823673924c1e88c0ef7df5d8d22b3d1ce5f14bc90b575b45aa7a477cb5d"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "skills",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Search public skill lists",
+   "use_when": "a real gap",
+   "skip_when": "route.py --discover covers what is installed"
+  },
+  {
+   "name": "fp-check",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "445f2540568c76d12dfa317ac3976716b28bba1539ea19c73ed92c503c2c112f",
+    "codex": "b0e8a9efdd1c1210da181538a607b87a49cd993443fb8cdf4cefedc82e6ed0cf"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Prove a suspected bug real or false",
+   "use_when": "disputed finding",
+   "skip_when": "discovery"
+  },
+  {
+   "name": "hermes-alpha-reuse-check",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "6fd866b28579a9e199010e8136c803cb139dcf31fdf7c235ee4457a15b1c9087",
+    "codex": "77e53d9a1e5e48a48104d313898ccd38108a2b53d5284cf0d6c7fcf81f26fc4d"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "other-project",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Another project's reuse check",
+   "use_when": "only in that project",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "high-end-visual-design",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "0b845b775ff9cd153d768b5ebfc6aaf45e404b70f2ca12803835ff93e6890611",
+    "codex": "b996cb1f592d6d05184539de8332350d08090ed429ce00530b8af725c42785dc"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Agency styling rules",
+   "use_when": "marketing page",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "image-to-code",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "dc4eb27c9394da4f044b1f8bb36b2d4ce6798a9df54daec9affc16f88426691f",
+    "codex": "421f49ca0b41b120e1b756d9a75c0edbc006c5b7678197d0884ad4397d92bc29"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Generate an image, then build it",
+   "use_when": "visual site on Codex",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "impeccable",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "d38792836264af915d9c2ca33bede790fbc64a6fe27b878e931b3b8babdd3d8b",
+    "codex": "7fc03e92d34ef013e277c9207df79585cb9755e60b54132332d9f855ce995050"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Frontend design and critique commands",
+   "use_when": "a JARVIS UI appears",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "modern-python",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "dc32dbf618e894e96af3d9288bd6d97664745b79417a16e097edd4ed96dca7e3",
+    "codex": "a80725a159ea610a75072a2543ca3d42fa9a4a57c6ae9e0b2230b8171b659d79"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "python",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "uv, ruff, ty project setup",
+   "use_when": "new Python project",
+   "skip_when": "JARVIS is stdlib only"
+  },
+  {
+   "name": "openai-docs",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/openai/skills",
+   "revision": "49f948faa9258a0c61caceaf225e179651397431",
+   "license": "Apache-2.0 (LICENSE.txt)",
+   "digests": {
+    "claude-code": "08bc4105cab0f2afc88f8fbafe734eeb76673abda29c0b195dca42b25e85e3f3"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "docs",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Official OpenAI documentation route",
+   "use_when": "OpenAI or Codex API work",
+   "skip_when": "other libraries"
+  },
+  {
+   "name": "playwright-cli",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "07ae67abce70ecca934584b8b96bab20d26d2a45bf1e297bc071c439a8344cf3",
+    "codex": "07ae67abce70ecca934584b8b96bab20d26d2a45bf1e297bc071c439a8344cf3"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "browser",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Drive a browser from the command line",
+   "use_when": "end-to-end UI check",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "redesign-existing-projects",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "0ea6bf252953cafc6a6a49b07a39fef795d4a478ef2639677bd2cbdbdb1609f6",
+    "codex": "b0a02958d9559039c6d80c5ffbb22ce23c74acb971480f5063dbe63cdb4d649a"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Upgrade an existing site",
+   "use_when": "redesign asked",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "review-agent",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/openai/codex",
+   "revision": "8eb11e410dab255ba2cb9ab4545b73e4805a3e1a",
+   "license": "Apache-2.0",
+   "digests": {
+    "claude-code": "6378f3b360db450beae584845f4f766ba7024fc7f931564c1384f73a9d1a3fae"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "review",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read-only defect-first review when another agent delegates one",
+   "use_when": "second reader",
+   "skip_when": "same context as the maker"
+  },
+  {
+   "name": "sarif-parsing",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "85a36d5573c2d5b2a938d50c4cd35dfa04509e1018da25341736fac1d8a31ae5",
+    "codex": "0b41a448726b474685b286189604312ed68d8cce93487b9bdd418196ff85e5bc"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read scanner output",
+   "use_when": "a scan produced SARIF",
+   "skip_when": "no scan"
+  },
+  {
+   "name": "second-opinion",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "98971267a438ae319c3d8a3b678c9fc9d8ea66108e0cc34d49aaf08e93b0b561",
+    "codex": "31a2445792ab96eb5c2daa8009c7408f2691b5d17fcdaec1b7dd519873f84149"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "review",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Ask another model to review",
+   "use_when": "high-risk disagreement",
+   "skip_when": "routine"
+  },
+  {
+   "name": "sentry-security-review",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/getsentry/skills",
+   "revision": "d18b7aa8ba878354e5c348310230e652f7690f9c",
+   "license": "Apache-2.0",
+   "digests": {
+    "claude-code": "6dcb1f6afa94a52b7a3538e5e5464d3d6e19ff5754bd188dfae2af23d5779680",
+    "codex": "be115cccea6025b4d8781a6b66be534c1a7c6bcf453edeb3fc1e07e7da6c9bb3"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Confidence-scored security review",
+   "use_when": "second method on a finding",
+   "skip_when": "security-review already ran"
+  },
+  {
+   "name": "sharp-edges",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "1fa4a74e843c168d7300efebd136a775b623009e9e1cb041dee7479490b9f5d3",
+    "codex": "73bf648d79106f1b8295dff563db3f62c85748643bf151407c1d2d044c06051f"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Spot APIs and settings that invite misuse",
+   "use_when": "new configuration surface",
+   "skip_when": "internal helper"
+  },
+  {
+   "name": "skill-creator",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/anthropics/skills",
+   "revision": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+   "license": "Apache-2.0 (LICENSE.txt in skill dir)",
+   "digests": {
+    "claude-code": "5f91bce1bd84f4221eb066e051cb01262468fa84483263037dfde5d4f4cf4a88"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "claude-code"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "skills",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Create and evaluate skills",
+   "use_when": "new skill needed",
+   "skip_when": "adopting an existing one"
+  },
+  {
+   "name": "speckit-checklist",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/github/spec-kit",
+   "revision": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "67d7c9e5f01e9cbe0b1d91fdc6650c403edd1456f13cbd474fe22a0e2f1a6c06",
+    "codex": "cf52ecabed854ce8fd0c9e3f59fd4fdd5a43c1c48d002577c34b2eee54f5a658"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "archive",
+   "essence": "Extra checklist",
+   "use_when": "asked for",
+   "skip_when": "duplicates acceptance"
+  },
+  {
+   "name": "speckit-clarify",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/github/spec-kit",
+   "revision": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "d4da426a008ec011c55aa334160cc8a4f43d09ec11a9bb5979cc898cd6c3b71e",
+    "codex": "1a9d6092490851522079538af8c2ae3e2a7d5457ee7b59cba5a557e4582216ef"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Ask about gaps in a spec",
+   "use_when": "ambiguous spec",
+   "skip_when": "owner already decided"
+  },
+  {
+   "name": "speckit-converge",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/github/spec-kit",
+   "revision": "902ee5facce8791560e8e5a5eafbe9dee37cd2ea",
+   "license": "MIT",
+   "digests": {
+    "claude-code": "a16204460c597d3ab9f997ae36315bc472c572040c9e89489db24e6aadfdaecc",
+    "codex": "716a3958044908919723a2a9b74a75cc16cd8fd77dccafdae73f31a0afa1cfbf"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "spec-kit",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Compare code with artifacts and append remaining work",
+   "use_when": "resuming a half-built objective",
+   "skip_when": "Hermes holds the tasks"
+  },
+  {
+   "name": "trailmark",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "216fa24231886d9df0195a032147ddd5c33ea8067c8ec5c3249eea1745a95be5",
+    "codex": "70623ffa79d733e194dacbe42c54a91de51efe8cb40d670be24225d80ea53784"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "archive",
+   "essence": "Code graph for large audits",
+   "use_when": "large unfamiliar code",
+   "skip_when": "this repository's size"
+  },
+  {
+   "name": "ui-data-truth-check",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "claude-code": "44f8bf03e9a27b033d23aa2b3d2cd47f3e281374d3f7ea36b9df756d44ff3965",
+    "codex": "384e3f1324d0c880e8d3ecfbb5b72f5ca6ee93d873bfeaa33e34658c371d9dbc"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "other-project",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Dashboard data truth",
+   "use_when": "trading dashboards",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "variant-analysis",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/trailofbits/skills",
+   "revision": "442fc9d6c89b1e937e6f7a477e7071ea75fcbea4",
+   "license": "CC-BY-SA-4.0 (attribution + share-alike; unmodified copy, attribution kept in PROVENANCE.json)",
+   "digests": {
+    "claude-code": "ad99014edaec8568ace82f42e92372251a3021e91827d9e97d7b3aeee1d48aa9",
+    "codex": "d4ec372ed1105e4fd082ecd5b3f5b64e960e3499c2aa63e17267702daf43cf92"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Search for siblings of a found bug",
+   "use_when": "after a real defect",
+   "skip_when": "no defect"
+  },
+  {
+   "name": "vercel-react-best-practices",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/vercel-labs/agent-skills",
+   "revision": "063bee94c3f4df8453406c830b0a7df0f2860278",
+   "license": "MIT (per upstream README)",
+   "digests": {
+    "claude-code": "d876972146f75bc2d6e470442741aeb10c7455e052010fe0f5e19dc852bc07eb",
+    "codex": "e6ba54ffbfa9727d0847905dd250e803f03217d98643e6e85ca30d3735101231"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "React performance rules",
+   "use_when": "React code",
+   "skip_when": "no React"
+  },
+  {
+   "name": "web-design-guidelines",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/vercel-labs/agent-skills",
+   "revision": "063bee94c3f4df8453406c830b0a7df0f2860278",
+   "license": "MIT (per upstream README)",
+   "digests": {
+    "claude-code": "0e1afc8cfb3d78a53e8cf395daf13cca533b4d29da36aae3f1999d81d0218971",
+    "codex": "1b97809c452b157727ec3389c0d96063d68692af43e9d7a32c561d2622bf4c8b"
+   },
+   "hosts_match": false,
+   "supported_runtimes": [
+    "claude-code",
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Accessibility and UX checklist",
+   "use_when": "reviewing UI",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "apple-design",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "833785b2e607b111da98e0f23ca6b20ee3648384eb2b0875c397d13b4489a4b0"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Apple-style pages",
+   "use_when": "that style is asked",
+   "skip_when": "JARVIS has no UI"
+  },
+  {
+   "name": "context7-mcp",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "upstash/context7",
+   "revision": "b289978345e11765b8e84b1875c701c222ccfee3",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "03479b5729ec4b1c5c4b91dd31912e07fa33fef1eef87c66b5c3d79904865d34"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "context7",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Codex instruction for when and how to call Context7",
+   "use_when": "Codex library questions",
+   "skip_when": "Claude Code, which uses the server directly"
+  },
+  {
+   "name": "freellmapi",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "tashfeenahmed/freellmapi",
+   "revision": "7d1c04b6c0f0a6d772b943b91fe00b65f3a399e9",
+   "license": "MIT",
+   "digests": {
+    "codex": "4cfb323dc0d3a419e85ae20ea965d970d38ff6f20b6824191671896680cdd043"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "free-models",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Older user-level Codex adapter",
+   "use_when": "prefer python -m jarvis.delegate",
+   "skip_when": "any JARVIS work"
+  },
+  {
+   "name": "frontend-design",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d43ace63d22e3502ab5c53b63138dafd0431ed5fd2fa63320285c8167ab27de6"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "design",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Design direction for new UI",
+   "use_when": "new interface",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "insecure-defaults",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "unrecorded",
+   "revision": "unrecorded",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9cb008e17efc8fdcfec634f6a304f66b29ed77692600a4ee8ece67d96423c0ef"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "security",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "The same audit for Codex",
+   "use_when": "configuration review",
+   "skip_when": "no settings"
+  },
+  {
+   "name": "microsoft-code-reference",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/anthropics/claude-plugins-official",
+   "revision": "caa3d670bf2814171dba4f7346ece5080964021e",
+   "license": "see plugin",
+   "digests": {
+    "codex": "2fc582e33d5089fcefbc245c6098f863953ba5d277943b6abed7daa837c9ed8e"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "docs",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Verify Microsoft SDK calls",
+   "use_when": "Microsoft SDK code",
+   "skip_when": "none used here"
+  },
+  {
+   "name": "microsoft-docs",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/anthropics/claude-plugins-official",
+   "revision": "caa3d670bf2814171dba4f7346ece5080964021e",
+   "license": "see plugin",
+   "digests": {
+    "codex": "c66a1f4a2955212361ecbefef6e213edfacd32a71c50b0b9333202f945e858b2"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "docs",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Official Microsoft documentation",
+   "use_when": "Windows, PowerShell, Azure",
+   "skip_when": "other vendors"
+  },
+  {
+   "name": "microsoft-skill-creator",
+   "group": "other",
+   "status": "installed",
+   "scope": "user",
+   "source": "https://github.com/anthropics/claude-plugins-official",
+   "revision": "caa3d670bf2814171dba4f7346ece5080964021e",
+   "license": "see plugin",
+   "digests": {
+    "codex": "02d8310ac9a24fa02aa0a2f5516f4b8e482e31e02307665b12d2b96e644d862d"
+   },
+   "hosts_match": true,
+   "supported_runtimes": [
+    "codex"
+   ],
+   "activation": "Loaded by the host only when its description matches the task",
+   "verification": "files present and hashed; host execution is recorded separately in docs/VERIFICATION_LEDGER.md",
+   "measured_benefit": null,
+   "limitations": null,
+   "rollback": "owner-managed; JARVIS never edits user-level skills",
+   "family": "docs",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Build skills from Microsoft docs",
+   "use_when": "not needed",
+   "skip_when": "always"
+  },
+  {
+   "name": "artifact-template-analytics-dashboard",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9477bfb6dc5b81f2ccaa00a8d4395faba5f236fcd10f3c385b89c6b4c747858c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: analytics dashboard",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-business-review",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "5a4378af0c735a16a468bfb8950f42f0af648654a0ef662ea76c8b97eb60ee7f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: business review",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-design-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e474114d1e7821907e55539a022bba00a596c2c9231808c94eb73e4725ff3afe"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: design report",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-experiment-analysis",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f647b9e7aab429f37b8ba95e84444ced5c0d193900f81b21215c9d6244cc98e0"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: experiment analysis",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-financial-budget",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "545a7d7d84eb510712bc439db48750a6bb8a6c3cb28bde706b3968642778a762"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: financial budget",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-investment-committee-memo",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ebb21a03a23a577e908db548a18cad9a63a70df52956c0edd731af5835adbcd3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: investment committee memo",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-legal-memorandum",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "8e158b9448378d0b0da56ecaa60ee18b90571dc3d39c5096f46303d2a37cf6e8"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: legal memorandum",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-market-trends-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "04b3e56c8537edfcea88d70aca2ced1ef51ea9406d1498076b439d51fcaf1810"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: market trends report",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-minimal-letterhead",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "dc7b9f9f180c7777dca5241dcebb39d5522fd3da3d1a60f59cc4dc4ab23f1c76"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: minimal letterhead",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-operating-calendar",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b404955d1b131698ce1ef2c6b9880f37c23be9e7eb5a161fbad7186cdb66e221"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: operating calendar",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-operating-review",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c97b2e0f11c4a1d044bf74c41746adbf14f57d89404a339a6f54453078ddbd07"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: operating review",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-project-kickoff",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "7f19d9c97025790eebe9308e5c7d6abee93a9c2ced9e89950aa24e2223e1c1ad"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: project kickoff",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-project-tracker",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "cecf2937a72803a98af640a7dab545c1b4b5ac125d2d38061e789bb62b216f50"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: project tracker",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-sales-pipeline",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "fde1f21b18e2c45018c6397dfb2411f91ea084161d247f63ee6d942f8f13d093"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: sales pipeline",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-simple-dark-mode",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "73d349f6a194dd72ca4a441985827cde662361c2980447fd5ddd6d9b1eccf174"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: simple dark mode",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-simple-light-mode",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "35d29bd588309457c8eb71510fe49ce4cbd90507759fc9620eb6025a81335d10"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: simple light mode",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-strategy-memorandum",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "0ef7149d12e4a177c3f954ccd27f9ae24a6b73f08eb88e45f5a3904e208f4c59"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: strategy memorandum",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-system-design",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "5286a1309325193b1dc10c6dab6b87656dceb8b0a5c1036aecf751868bee60ef"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready document layout: system design",
+   "use_when": "the owner asks for that document",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-team-alignment",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "530787a4f5721e4fc3f6fad741d6fb2df56098eaf3a8d922f01d8da0c41bb564"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready presentation layout: team alignment",
+   "use_when": "the owner asks for that presentation",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "artifact-template-three-statement-forecast",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/openai-templates",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "7730b6da5ba8af7fe519c21371cb608c74523bed1b29b5a591aee5705018f7bd"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "office-templates",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "A ready spreadsheet layout: three statement forecast",
+   "use_when": "the owner asks for that spreadsheet",
+   "skip_when": "JARVIS work; no overlap with any engineering skill"
+  },
+  {
+   "name": "catalyst-calendar",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "2a4cafb2bfecae846f42a59f2a5843b69ab7e0647e724b959d3e6382844f3b17"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Dated events for listed companies",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "cloud-desktop",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b35168da253a1b76ce86cea90f314cbb99c36ac15a63d20a20700dd9787b7665"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Drive apps in a cloud browser and desktop",
+   "use_when": "Codex Cloud UI testing",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "company-tearsheet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "374a0701a3137c1451922d24f6e3eee3e5c9d87ed95cab2589830c919207d94d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "One-page issuer summary with sources",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "comps-valuation",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9a7e332479e8a74f4b54e8c15941f806cbeb2f67b7dd266db8184285e7a9dc26"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Peer multiple valuation",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "computer-use",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-bundled/computer-use",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d8c8b9aa354d69a7c5958d4fb352154f80e6543a36246558ff0810e45f047b4f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Control Windows applications",
+   "use_when": "the owner asks to operate an app",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "create-pet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f5fe4f1ab001610035f3d5f183b47466f3e1ff70013ab1ece408f6a828f29971"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Make a pet",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "create-statusline",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "18b32e127ce44ff652eacf7da013854ff4be37e77f8f0f8e1601208d15004e46"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Build a Codex status line",
+   "use_when": "the owner wants one",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "dcf-model-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4d9c2234e96b1a2bcf620339a00e8068947a8cc6465c08d340ed535f364d9f96"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Discounted cash flow workbook",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "deck-report-qc",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f91f5992658ba212537ba982ba83e4aeed341b7b516c09ba87fce8fa275612c1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "First-pass check of research decks",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "documents",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/documents",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "44a710018458f71d856a7dd94b119a60f14bb06b2312234d648268d08d47e2de"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read, create and redline Word files",
+   "use_when": "the deliverable is .docx",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "earnings-deep-dive",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4a43f604b52ba63b8f0bdf37120ed3e5782db7b713faa5cb6d2ba9a2bec04f7c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Analysis after results",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "earnings-preview",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "a2a5a35abb273f38d86c2af01f54a7b329fb3f1798cb11c32ba2cbc63dd0120f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Expectations before results",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "economic-impact-report",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "26989bbf4bc46a36efb20718d85b8109de4831a72dcb2bf56e0b1dc96173f500"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Effect of an event or policy on companies",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "equity-model-update",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "4699ed2c7d35d9ed0d0ae6ae40b25b7eaf0a1b3a0bfec0b73485fd04868d146d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Update a company model from sources",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "event-driven-analyzer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ed6e89478081d4596b9fe5254dea7aae4678c0df6ac517daa74f415448d368a7"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Paths and payoffs of dated events",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "excel-live-control",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/spreadsheets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "b105d2c5cfea9c5e297b9eab26c5df914a065e5e79b05a8bab978c02dca0ab81"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Drive an open Excel workbook",
+   "use_when": "the owner asks for live editing",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "financials-normalizer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "11b49865bcf98d1f84f54e8f21e4c788f97a5882d555058fbd62ef12b33244c1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Put reported financials on one basis",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "generate-audio",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/audiogen",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e9454177ce1e12ad6e651902068e44b4340f69714f8b79800f7c0f28a446ad30"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "media",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Generate sounds and speech",
+   "use_when": "audio is wanted",
+   "skip_when": "JARVIS engineering"
+  },
+  {
+   "name": "gh-address-comments",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d44e6772540efbe268362385b1aca86560b1b42add0f55acc0848ebdfb2037db"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Work through actionable review comments",
+   "use_when": "review feedback in a Codex session",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "gh-fix-ci",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "d8fa80950db1880ecc8eebabc5bf79c10d214e1b217d40cad7e7318d10130e48"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Debug failing GitHub Actions checks",
+   "use_when": "a red check with no systematic-debugging available",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "github",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "889e2769524efe947fd2afc3e6a1b8c090bbec81dac336a22a398cf2106c4301"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Triage repositories, pull requests and issues through a connector",
+   "use_when": "a Codex session without gh",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "idea-generation",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "214f73cad5d05e168413aa340a0dd19fb3a2c810985b8e31ad8b2f4fe755225f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Screen research candidates",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "imagegen",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1876e138079d6ad9f1931463769924c2b8315e20a1250ba5b4e31426a3e5f111"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Generate or edit bitmap images",
+   "use_when": "a document or UI needs a picture",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "initiating-coverage",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "fa900ef49fc5d12026ee0fcc4b19a02530131ea8eae6b543d1e720e4643d0aea"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "First full report on a company",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "iphone-ipad-apps-and-games",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9e749facc4bb0c84afba1d3487c18d6a57a7a61339d825c3e953f5cfb6230b76"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Build and try an iOS app",
+   "use_when": "an iOS app is wanted",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "long-short-pitch",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "251617c76e5225b74fb2dab0f56ae1fd111d12aa81d3bd119a3c5fe77d537b99"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Trade pitch document",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "maintain-space",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9370b3e69dcc50a2001a0b8b78e0dc11e8799bd801f61c3d9acef9b9618e3ce0"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Refresh Pages from new evidence",
+   "use_when": "the owner asks",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "manage-schedules",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9a4dc7dc16febb4ea22fcd47dd913ab792d6dbdc8ed6eb53213fdd8570b22f90"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Review schedules on a Space",
+   "use_when": "the owner asks; it must not become a second scheduler",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "match-settings-to-the-task",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "69f4157065855cb7aac808d163651745722262bd46a67d64ab67b43ab9bd38f2"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Change Codex's own settings to fit a task",
+   "use_when": "the owner asks; never unattended, it changes authority",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "meeting-prep",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e8e91fdb029dd881bf8ce5f4066a1bb9c33e0256e9ede880a801d7cc385d7dba"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Brief before an investor meeting",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "memo-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "294d22c8dccc91f3a3032f3195f79ba0fb789a2bbd9610a1d75e7380e6cc387b"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Formal investment memo",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "model-audit-tieout",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f854cbed4c99665793b6e614063185e853b43cca3ae6a143e2472f23444dd3e3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Check a financial model",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "organize-space",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c40c900941a7326141c629fbd7b9a5e8eb129db99218d4f99d9ffb63c1e3730c"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Reorganise a ChatGPT Space",
+   "use_when": "the owner asks",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "page-comments",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f9f48258e95691ae97cf0d1862cdc9a3aae606cfd23750889b8a4df0d6c9d57e"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Answer comments on a Page",
+   "use_when": "a Page comment starts the task",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "pdf",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/pdf",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "bc7ad78f3ae4d818d1f11180f7d7ae1d1167d87696e6306ee17fb07b5505aa74"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Read, create and check PDF files",
+   "use_when": "the deliverable or input is a PDF",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "pets",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c84f3b8df8e6714572b731c879e831def0ef464b28ca00617c76ee3003a73585"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Manage animated pets",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "plan",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-bundled/plan",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e3170bd531254e88555cc8d0574e3d755f478d25cbf8c4b300a5cead1da1cea5"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "planning",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Ask focused questions and write a plan",
+   "use_when": "the owner asks Codex to plan",
+   "skip_when": "JARVIS: plan-dependent-steps and Spec-Kit cover it"
+  },
+  {
+   "name": "plugin-management",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/plugin-management",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "df9f64494890eace9ec0a8b566001900588a4a87297a0dc33336d1b7e83cf0a1"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "plugins",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Use the plugin management tools",
+   "use_when": "the owner manages Codex plugins",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "portfolio-risk-management",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "c199cf0c966b2c4186c90cc9a04c1c6e150884f562bd1a3bb53495f73e94b18d"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Position sizes and hedges",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "presentations",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/presentations",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "bf574f4b393113af3b240443a23a9a4dae5cbd8148bb1dddc2553aaeba18b036"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Create and edit slide decks",
+   "use_when": "a deck is asked for",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "public-equity-investing",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "280193339ff4af54686aa2e30cde546dd0b68a4e865711e05de7ca3ec7c16e2a"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Router for the equity research set",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "runtime",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/cloud-environment",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "3bb20f8c04d2571e5b40eb5866f88737b3d4433ccf6d12acf990a2d2096b495b"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "desktop",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Codex Cloud settings and troubleshooting",
+   "use_when": "Codex Cloud misbehaves",
+   "skip_when": "JARVIS; these reach the desktop or a browser, so keep them out of unattended runs"
+  },
+  {
+   "name": "scenario-sensitivity-generator",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "3ea8b4f0cd56d28ed27edeed201906f99f5ab89a981ad79a351b264426c8670f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Scenarios and sensitivities",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "sites",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/sites",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1ba4c666a1fdc067e8a1d04a80788d827936e7178a80b64f9e1e789ed59e0903"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "sites",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Build and publish a website",
+   "use_when": "the owner asks for a site; publishing needs approval",
+   "skip_when": "JARVIS has no website"
+  },
+  {
+   "name": "sites-remix",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/sites",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "65685e498da9a6d1e1797517dfcdcfa16345232988381288ee452a4111997205"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "sites",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Copy a built site into a new one",
+   "use_when": "a Sites project exists",
+   "skip_when": "JARVIS has no website"
+  },
+  {
+   "name": "skill-installer",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle codex-system",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "ef0de37bd206330e9dac676f7ee4cc5985961925207968e157a23f949659660f"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "codex-system",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Install Codex skills from a list or repository",
+   "use_when": "only after ADOPT LOOP admission",
+   "skip_when": "unattended workers"
+  },
+  {
+   "name": "spreadsheets",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/spreadsheets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "e7ee78d56fe27ed71e94f0b818f28d7fa5a7cae7ccfb4aeb900f0d7fbf19e4bf"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Create and analyse workbooks",
+   "use_when": "a spreadsheet is the input or output",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "template-creator",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-primary-runtime/template-creator",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "0b8521fea41be7da687d49a5abd067f6e5f44cf2eaeb9903dcaf7b34ee819bf6"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "documents",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Turn a file into a reusable template skill",
+   "use_when": "a repeated document format",
+   "skip_when": "JARVIS code and Markdown work"
+  },
+  {
+   "name": "thesis-tracker",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "aa2335761bc60519b4aa41b3ebb94c7b29f83cc31437ec442619fa2461fc9c07"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Track an investment thesis",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "three-statement-model-builder",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "6438a85c992075b82f2898e6fde22b8442901314e9751d65d5065cedab68b580"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Linked financial statement model",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "update-pet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/work-pets",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "1e1ba043dc02ef77607ded35ed0db943ee465a75cf2f45f0973c4e326a8299f3"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pets",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Fix a pet",
+   "use_when": "entertainment only",
+   "skip_when": "all engineering"
+  },
+  {
+   "name": "user-context",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/public-equity-investing",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "f8f127c68d80691c65eaec3bf22810ee01af910f9e5f294b696176bf4ff8a040"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "public-equity",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Stores the user's preferences for these workflows",
+   "use_when": "the owner's finance work, outside JARVIS",
+   "skip_when": "JARVIS: no financial authority is imported"
+  },
+  {
+   "name": "video-understanding",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/video-tool",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "efcc3025ec3ad62832151763e7f42195b0808dc3db50a1280b939c6fa265fdaf"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "media",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Analyse a video",
+   "use_when": "a video is the input",
+   "skip_when": "JARVIS engineering"
+  },
+  {
+   "name": "visualize",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/visualize",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "9faaceff4504b238cf9d2b8abe70f6a6505c14ec00d9e080e0fb8b0e7765faed"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "visual",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Make charts and small interactive views",
+   "use_when": "numbers are hard to read as text",
+   "skip_when": "when a table or sentence is enough"
+  },
+  {
+   "name": "write-page",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated-remote/pages",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "05ec649af802a12dc5579f88c21a675ba8e5c9deb4dda4bec55b27b27ce0387e"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "pages",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Create or edit ChatGPT Pages",
+   "use_when": "the owner uses Pages",
+   "skip_when": "JARVIS keeps documents in Git"
+  },
+  {
+   "name": "yeet",
+   "group": "bundled",
+   "status": "installed",
+   "scope": "user",
+   "source": "codex bundle openai-curated/github",
+   "revision": "ships with the host",
+   "license": "unrecorded",
+   "digests": {
+    "codex": "636240d0a8190d529d90ff551b5c15a4440e7c0dfa7018b7d1481ae18ceeace9"
+   },
+   "supported_runtimes": [
+    "codex"
+   ],
+   "rollback": "turn the plugin off in the host; owner-managed",
+   "family": "github",
+   "applies_to": "A",
+   "disposition": "replace",
+   "essence": "Commit, push and open a pull request in one go",
+   "use_when": "only when the owner asks for exactly that; it skips independent review",
+   "skip_when": "JARVIS: gh, the Claude GitHub tools and the project rules already do this"
+  },
+  {
+   "name": "context7",
+   "group": "routing",
+   "status": "configured",
+   "family": "context7",
+   "applies_to": "A",
+   "disposition": "integrate",
+   "essence": "Current library documentation by search, then a narrow query",
+   "use_when": "unfamiliar or version-bound API",
+   "skip_when": "standard behaviour you can check locally"
   },
   {
    "name": "ruff",
@@ -868,7 +3998,13 @@
    "activation": "Admission check on every use",
    "verification": "tests/e2e/test_capability.py",
    "measured_benefit": "8/8 seeded defects vs 5/8 pyflakes and 1/8 syntax check",
-   "rollback": "python -m jarvis.capability disable ruff"
+   "rollback": "python -m jarvis.capability disable ruff",
+   "family": "runtime",
+   "applies_to": "B",
+   "disposition": "retain",
+   "essence": "Admitted linter, 8 of 8 seeded defects",
+   "use_when": "every worker head",
+   "skip_when": "non-Python"
   },
   {
    "name": "Microsoft SkillOpt",
@@ -877,7 +4013,13 @@
    "source": "https://github.com/microsoft/SkillOpt",
    "revision": "db2f42741334c0c045e46323be31c9e877d72722",
    "license": "MIT",
-   "limitations": "Its gate works offline on our fixture but also accepts an edit that widens authority, so it may only propose. Needs a holdout of accepted objectives."
+   "limitations": "Its gate works offline on our fixture but also accepts an edit that widens authority, so it may only propose. Needs a holdout of accepted objectives.",
+   "family": "optimisers",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Propose skill edits and gate them on scores",
+   "use_when": "a holdout of accepted objectives exists",
+   "skip_when": "as an authority to edit skills"
   },
   {
    "name": "Microsoft TokenEconomizer",
@@ -886,7 +4028,13 @@
    "source": "https://github.com/microsoft/TokenEconomizer",
    "revision": "7cdeb264383e9600445b1d86a6d5a4304a540ead",
    "license": "MIT",
-   "limitations": "On our fixture it would switch off skills in repositories whose sessions do not read them, and its loop guard cannot tell failures apart that differ only in numbers. Workers also ignore user plugins by design."
+   "limitations": "On our fixture it would switch off skills in repositories whose sessions do not read them, and its loop guard cannot tell failures apart that differ only in numbers. Workers also ignore user plugins by design.",
+   "family": "optimisers",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Find unused skills and repeated failures",
+   "use_when": "a large session history",
+   "skip_when": "its switch-off advice unverified"
   },
   {
    "name": "Addy Osmani agent-skills",
@@ -895,7 +4043,13 @@
    "source": "https://github.com/addyosmani/agent-skills",
    "revision": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
    "license": "MIT",
-   "limitations": "Overlaps installed testing and review skills; adopt one at a time on a measured gap."
+   "limitations": "Overlaps installed testing and review skills; adopt one at a time on a measured gap.",
+   "family": "methods",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Engineering lifecycle skills",
+   "use_when": "one measured gap",
+   "skip_when": "whole pack"
   },
   {
    "name": "Compound Engineering",
@@ -904,7 +4058,13 @@
    "source": "https://github.com/EveryInc/compound-engineering-plugin",
    "revision": "0352f7cf2ca479365503629f964d7b67432e6375",
    "license": "MIT",
-   "limitations": "Its reusable-lesson pattern is implemented as gateway knowledge records; the plugin would add a second workflow."
+   "limitations": "Its reusable-lesson pattern is implemented as gateway knowledge records; the plugin would add a second workflow.",
+   "family": "methods",
+   "applies_to": "B",
+   "disposition": "archive",
+   "essence": "Turn lessons into reusable notes",
+   "use_when": "already done by gateway knowledge",
+   "skip_when": "second workflow"
   },
   {
    "name": "Superpowers",
@@ -913,7 +4073,139 @@
    "source": "https://github.com/obra/superpowers",
    "revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
    "license": "MIT",
-   "limitations": "Supplied to Claude Code sessions by the host app, not installed or pinned by JARVIS."
+   "limitations": "The whole pack is not installed or pinned. Its systematic-debugging and verification-before-completion skills are, as standalone copies with the pack's hooks left out.",
+   "family": "superpowers",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Workflow pack: brainstorm, plan, test-first, subagents, review",
+   "use_when": "adopt one skill at a time on a measured gap",
+   "skip_when": "whole pack duplicates objective-delivery and Spec-Kit"
+  },
+  {
+   "name": "Composio",
+   "group": "evaluated",
+   "status": "deferred",
+   "source": "https://github.com/ComposioHQ/composio",
+   "revision": "not pinned",
+   "license": "unrecorded",
+   "limitations": "Hosted connector gateway. Not installed on any host. Needs an account and gives a third party OAuth access to other apps, so it waits for a named app JARVIS must reach and the owner's consent.",
+   "family": "connectors",
+   "applies_to": "none",
+   "disposition": "benchmark",
+   "essence": "Gateway to many app APIs with hosted OAuth",
+   "use_when": "a named external app has no native connector",
+   "skip_when": "Git, GitHub and local work"
+  },
+  {
+   "name": "Apify Store",
+   "group": "evaluated",
+   "status": "deferred",
+   "source": "https://github.com/apify/apify-mcp-server",
+   "revision": "not pinned",
+   "license": "unrecorded",
+   "limitations": "Hosted web-data actors, paid by use. Not installed. No objective needs scraping yet.",
+   "family": "connectors",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Ready-made web scrapers",
+   "use_when": "a scraping objective",
+   "skip_when": "documentation lookup"
+  },
+  {
+   "name": "insecure-defaults-audit",
+   "group": "runtime",
+   "status": "installed",
+   "limitations": "a skill in the owner's native Hermes install",
+   "family": "security",
+   "applies_to": "B",
+   "disposition": "retain",
+   "essence": "Fail-open and default-credential audit, Hermes copy",
+   "use_when": "configuration review in Hermes",
+   "skip_when": "code without settings"
+  },
+  {
+   "name": "context7 MCP server",
+   "group": "mcp",
+   "status": "configured",
+   "limitations": "project .mcp.json for Claude Code (waits for a one-time approval); user config for Codex",
+   "family": "context7",
+   "applies_to": "A",
+   "disposition": "integrate",
+   "essence": "Two tools: resolve a library, query its docs",
+   "use_when": "see context7",
+   "skip_when": "private text in queries"
+  },
+  {
+   "name": "microsoft-docs plugin 0.3.1",
+   "group": "plugin",
+   "status": "installed",
+   "limitations": "Claude Code user scope, connected",
+   "family": "docs",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Microsoft Learn search and fetch",
+   "use_when": "Windows, PowerShell",
+   "skip_when": "other vendors"
+  },
+  {
+   "name": "frontend-design plugin 1.1.1",
+   "group": "plugin",
+   "status": "installed",
+   "limitations": "Claude Code user scope",
+   "family": "design",
+   "applies_to": "A",
+   "disposition": "retain",
+   "essence": "Design direction skill",
+   "use_when": "new UI",
+   "skip_when": "no UI"
+  },
+  {
+   "name": "apple-design plugin 1.0.0",
+   "group": "plugin",
+   "status": "installed",
+   "limitations": "Claude Code user scope",
+   "family": "design",
+   "applies_to": "none",
+   "disposition": "archive",
+   "essence": "Apple-style design",
+   "use_when": "that style is asked",
+   "skip_when": "JARVIS"
+  },
+  {
+   "name": "Codex bundled plugins",
+   "group": "plugin",
+   "status": "installed",
+   "limitations": "documents, pdf, spreadsheets, presentations, browser, chrome, computer use; computer use stays reachable in a read-only sandbox, so pass --ignore-user-config to unattended runs",
+   "family": "codex",
+   "applies_to": "A",
+   "disposition": "benchmark",
+   "essence": "Office files, browser and computer control",
+   "use_when": "the owner asks for one",
+   "skip_when": "unattended or read-only runs"
+  },
+  {
+   "name": "Hermes bundled skills",
+   "group": "runtime",
+   "status": "installed",
+   "limitations": "in the gateway image under /opt/hermes/skills and optional-skills; JARVIS workers do not use them, they get config/skills.json only",
+   "family": "hermes",
+   "applies_to": "B",
+   "disposition": "benchmark",
+   "essence": "Skills shipped inside Hermes",
+   "use_when": "a measured gap in JARVIS routing",
+   "skip_when": "workers, until admitted one by one"
+  },
+  {
+   "name": "Codex CLI 0.142.0 (global)",
+   "group": "tool",
+   "status": "outdated",
+   "limitations": "refuses the configured model; the pinned tools/workers 0.180.0 runs it",
+   "family": "codex",
+   "applies_to": "none",
+   "disposition": "replace",
+   "essence": "Old global command line",
+   "use_when": "never",
+   "skip_when": "use the pinned worker CLI"
   }
  ]
 }

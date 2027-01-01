@@ -1,1 +1,34 @@
-{"permissions":{"allow":["Bash(python -m unittest discover -s tests -v)","Bash(git status *)","Bash(git diff *)","Bash(git log *)"]}}
+{
+ "permissions": {
+  "allow": [
+   "Bash(python -m unittest discover -s tests -v)",
+   "Bash(git status *)",
+   "Bash(git diff *)",
+   "Bash(git log *)"
+  ]
+ },
+ "hooks": {
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python \"$CLAUDE_PROJECT_DIR/scripts/route.py\" --hook",
+      "timeout": 15
+     }
+    ]
+   }
+  ],
+  "Stop": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "python \"$CLAUDE_PROJECT_DIR/scripts/route.py\" --stop",
+      "timeout": 30
+     }
+    ]
+   }
+  ]
+ }
+}

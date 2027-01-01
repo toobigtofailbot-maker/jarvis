@@ -1,0 +1,7 @@
+{
+ "date": "2027-01-01",
+ "how": "curl of the official page, byte count",
+ "claude_cli_reference_md": 53377,
+ "sqlite_fts5_html": 215586,
+ "lines_of_cli_reference_naming_--strict-mcp-config": 675
+}
