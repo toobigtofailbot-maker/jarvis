@@ -26,39 +26,15 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core fonts-wqy-zenhei
       - run: "pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock"
       - run: python tools/discovery/test_media.py
-  # Temporary: measurements for the pull request. Removed before merge.
-  bench:
+  # Temporary: which commits and files the secret scan flags (values redacted).
+  leaks:
     if: github.event_name == 'push'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, ubuntu-24.04]
-        what: [vision]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    env:
-      WORK: ${{ github.workspace }}/../bench
-      PYTHONUTF8: "1"
-      HF_HOME: ${{ github.workspace }}/../bench/hf
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: "3.11"}
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core fonts-wqy-zenhei
-      - run: "pip install --require-hashes --only-binary :all: -r tools/discovery/requirements.lock"
-      - if: matrix.what == 'vision'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$WORK/llama-dist"
-          pattern=$([ "$RUNNER_OS" = Windows ] && echo '*bin-win-cpu-x64.zip' || echo '*bin-ubuntu-x64.tar.gz')
-          gh release download b13849 -R ggml-org/llama.cpp -p "$pattern" -D "$WORK/dl"
-          cd "$WORK/llama-dist"
-          if [ "$RUNNER_OS" = Windows ]; then 7z x -y ../dl/*.zip > /dev/null; else tar xzf ../dl/*.tar.gz; fi
-      - run: python tools/discovery/bench_ci.py ${{ matrix.what }} "${{ env.WORK }}"
-      - if: matrix.what == 'vision'
-        shell: bash
-        run: JARVIS_MEDIA_MODELS="$WORK/models" JARVIS_MEDIA_SPEECH="$WORK/spoken.wav" python tools/discovery/test_media.py
+        with: {persist-credentials: false, fetch-depth: 0}
+      - run: >-
+          docker run --rm --network none -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
+          git /repo --redact --no-banner --ignore-gitleaks-allow -v --exit-code 0
