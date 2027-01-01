@@ -1,0 +1,92 @@
+"""Matched comparison: the same model answers each task with and without one skill; the answer is run offline.
+
+python run.py context7|ponytail <out.json> [repeats]
+Needs the CODEX variable (a codex executable signed in with a subscription) and the image skill-bench:local
+(Dockerfile beside this file). Generated code runs only in that image with no network.
+"""
+import concurrent.futures as cf, json, os, pathlib, re, subprocess, sys, tempfile, time
+
+from tasks import CONTEXT7, PONYTAIL
+
+HERE = pathlib.Path(__file__).resolve().parent
+# The account's apps (GitHub among them) and plugins arrive even with --ignore-user-config; no arm may have them.
+OFF = ("apps", "plugins", "remote_plugin", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
+       "in_app_browser", "image_generation", "multi_agent", "shell_tool")
+SKILL = HERE.parents[2] / ".agents/skills/ponytail/SKILL.md"
+ASK = "Write one complete Python {what}. Reply with only the code, in one ```python block. Do not run commands.\n\n"
+
+
+def prompt(suite, task, arm):
+    if suite == "context7":
+        text = ASK.format(what="script") + CONTEXT7[task][0] + " The script must print exactly that and nothing else."
+        if arm == "with":
+            text += " Before writing, look the API up with the context7 tools."
+    else:
+        text = ASK.format(what="module (definitions only, no demo)") + PONYTAIL[task][0]
+        if arm == "with":
+            text = "Follow this skill while you write.\n\n" + SKILL.read_text(encoding="utf-8") + "\n\n" + text
+    return text
+
+
+def offline(code):
+    r = subprocess.run(["docker", "run", "--rm", "-i", "--network", "none", "--cap-drop", "ALL", "--security-opt",
+                        "no-new-privileges", "--memory", "1g", "--pids-limit", "200", "--entrypoint", "/venv/bin/python",
+                        "skill-bench:local", "-"], input=code.encode(), capture_output=True, timeout=120)
+    return r.returncode, r.stdout.decode(errors="replace").strip(), r.stderr.decode(errors="replace").strip()
+
+
+def one(suite, task, arm, n, logs):
+    cmd = [os.environ["CODEX"], "exec", "--json", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only",
+           "--skip-git-repo-check", "-c", 'approval_policy="never"', "-c", 'windows.sandbox="elevated"',
+           "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="medium"']
+    cmd += [x for name in OFF for x in ("--disable", name)]
+    if suite == "context7" and arm == "with":
+        cmd += ["-c", 'mcp_servers.context7.url="https://mcp.context7.com/mcp"',
+                "-c", 'mcp_servers.context7.default_tools_approval_mode="approve"']
+    row = {"suite": suite, "task": task, "arm": arm, "repeat": n}
+    with tempfile.TemporaryDirectory() as empty:
+        start = time.time()
+        r = subprocess.run([*cmd, "-"], input=prompt(suite, task, arm).encode(), capture_output=True, cwd=empty, timeout=600)
+        row["seconds"] = round(time.time() - start, 1)
+    (logs / f"{suite}-{task}-{arm}-{n}.jsonl").write_bytes(r.stdout)
+    events = [json.loads(x) for x in r.stdout.decode(errors="replace").splitlines() if x.startswith("{")]
+    items = [e["item"] for e in events if e.get("type") == "item.completed"]
+    usage = [e["usage"] for e in events if e.get("type") == "turn.completed"]
+    said = [i["text"] for i in items if i["type"] == "agent_message"]
+    row |= {"usage": usage[-1] if usage else None,
+            "context7_calls": sum(i["type"] == "mcp_tool_call" and i.get("server") == "context7" and i.get("status") == "completed"
+                                  for i in items),
+            "other_tool_calls": sum(i["type"] in ("command_execution", "web_search") or
+                                    i["type"] == "mcp_tool_call" and i.get("server") != "context7" for i in items)}   # should be 0
+    block = re.search(r"```(?:python)?\n(.*?)```", said[-1] if said else "", re.S)
+    if not block:
+        return row | {"passed": None, "error": "no answer"}       # the run failed, not the code
+    code = block[1]
+    (logs / f"{suite}-{task}-{arm}-{n}.py").write_text(code, encoding="utf-8")
+    exit_code, out, err = offline(code if suite == "context7" else code + "\n\n" + PONYTAIL[task][1])
+    passed = exit_code == 0 and (suite != "context7" or out == CONTEXT7[task][1])
+    row |= {"passed": passed, "code_lines": sum(bool(x.strip()) and not x.strip().startswith("#") for x in code.splitlines())}
+    if not passed:
+        row["error"] = (err.splitlines() or [f"printed {out[:120]!r}"])[-1][:200]
+    return row
+
+
+def main():
+    suite, out, repeats = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    logs = pathlib.Path(tempfile.gettempdir()) / f"skill-bench-{suite}"     # transcripts stay outside the repository
+    logs.mkdir(exist_ok=True)
+    names = CONTEXT7 if suite == "context7" else PONYTAIL
+    work = [(suite, t, a, n) for n in range(repeats) for t in names for a in ("without", "with")]
+    with cf.ThreadPoolExecutor(3) as pool:
+        rows = list(pool.map(lambda w: one(*w, logs), work))
+    out.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8", newline="\n")
+    for arm in ("without", "with"):
+        got = [r for r in rows if r["arm"] == arm and r["passed"] is not None]
+        tok = [r["usage"] for r in got if r["usage"]]
+        print(arm, f"passed {sum(r['passed'] for r in got)}/{len(got)}",
+              {k: sum(u.get(k, 0) for u in tok) for k in ("input_tokens", "cached_input_tokens", "output_tokens")},
+              "seconds", round(sum(r["seconds"] for r in got)), "lines", sum(r.get("code_lines", 0) for r in got))
+
+
+if __name__ == "__main__":
+    main()
