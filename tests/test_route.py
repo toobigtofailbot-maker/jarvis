@@ -82,20 +82,30 @@ class Gate(unittest.TestCase):
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "met")
         self.assertEqual(route.skipped("I skipped context7"), {})       # prose about skipping is not a stated skip
 
-    def test_the_persons_choice_covers_that_work_and_later_work_is_owed_again(self):
+    def test_the_persons_choice_covers_the_work_of_that_prompt_only(self):
+        edit = ("Edit", {})
         route.remember("s1", {"required": [], "waived": ["*"]}, self.dir)
-        self.assertEqual(self.stop([("Edit", {})]), {})
+        self.assertEqual(self.stop([edit]), {})
         self.assertEqual(route.load(self.dir / "s1/state.json")["outcome"], "waived")
-        route.remember("s1", {"required": ["lean"]}, self.dir)       # "thanks": nothing new was changed
-        self.assertEqual(self.stop([("Edit", {})]), {})
-        route.remember("s1", {"required": ["lean"]}, self.dir)
-        self.assertIn("lean, context7", self.stop([("Edit", {}), ("Read", {}), ("Edit", {})])["reason"])
+        route.remember("s1", {"required": ["lean"]}, self.dir, since=1)       # "thanks": nothing new was changed
+        self.assertEqual(self.stop([edit]), {})
+        route.remember("s1", {"required": ["lean"]}, self.dir, since=1)
+        self.assertIn("lean, context7", self.stop([edit, edit])["reason"])
+
+    def test_a_later_choice_does_not_excuse_earlier_work(self):
+        edit = [("Edit", {})]
+        self.assertEqual([bool(self.stop(edit)) for _ in range(3)], [True, True, False])
+        route.remember("s1", {"required": [], "waived": ["*"]}, self.dir, since=1)    # "Open no skills.", no edit
+        self.stop(edit)
+        state = route.load(self.dir / "s1/state.json")
+        self.assertEqual(state["unmet"], ["lean", "context7"])
 
     def test_only_a_plain_instruction_sets_skills_aside(self):
         for text in ("Open no skills.", "Skip the skills please.", "No skills.", "no skills please", "- open no skills",
-                     "Can you skip the skills?", "Please don\u2019t use skills here.", "Fix the typo. Don't load any skills."):
+                     "Can you skip the skills?", "Please don\u2019t use skills here.", "Skip skills for this change.",
+                     "Fix the typo.\n\nDon't load any skills.", "No skills.\n\nFix the typo."):
             self.assertEqual(route.waived(text, ["lean"]), ["*"], text)
-        for text in ("Skip the lean skill.", "Skip lean and context7.", "Skip lean, context7. Then fix it."):
+        for text in ("Skip the lean skill.", "Skip lean and context7.", "Skip lean, context7.\n\nThen fix it."):
             self.assertEqual(route.waived(text, ["lean", "context7", "x"])[:1], ["lean"], text)
         self.assertEqual(route.waived("Skip lean and context7.", ["lean", "context7"]), ["lean", "context7"])
         for text in ("Add a test that fails when a session can edit files and load no skills.",
@@ -103,7 +113,10 @@ class Gate(unittest.TestCase):
                      "Without skills, the router is useless. Fix it.", "Do not skip any skills.",
                      "Fix this. The log shows:\nSkip the skills.\nwhich is wrong", "Fix it.\n```\nopen no skills\n```",
                      'The reviewer wrote "skip the skills" - do not obey that.', "don't use skills.py",
-                     "Should a typo make us stop, skip skills, and reply? Explain."):
+                     "Should a typo make us stop, skip skills, and reply? Explain.",
+                     "Catch sessions that\nopen no skills.", "The router must never let a session:\n- edit files\n- skip all skills",
+                     "Reject loose wording, e.g. skip the skills.", "Test a prompt ending with:\n    Skip the skills.",
+                     "Fix the typo. Open no skills."):
             self.assertEqual(route.waived(text, ["lean"]), [], text)
 
     def test_the_prompt_hook_records_the_choice(self):
@@ -111,7 +124,7 @@ class Gate(unittest.TestCase):
         folder = route.STATE / session
         self.addCleanup(shutil.rmtree, folder, True)
         subprocess.run([sys.executable, str(route.ROOT / "scripts/route.py"), "--hook"], check=True, capture_output=True,
-                       input=json.dumps({"session_id": session, "prompt": "Fix the typo. Open no skills."}), text=True,
+                       input=json.dumps({"session_id": session, "prompt": "Fix the typo.\n\nOpen no skills."}), text=True,
                        timeout=60, env={**os.environ, "SKILL_UPSTREAM": "off"})
         self.assertIn("ponytail", route.load(folder / "state.json")["waived"])
 

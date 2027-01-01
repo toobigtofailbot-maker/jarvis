@@ -23,14 +23,14 @@ CHECK_AGE, RETRY_AGE = 7 * 86400, 86400     # a source is asked weekly, an unrea
 CHECK_AT_ONCE, CHECK_SECONDS = 3, 5         # well inside the hook's own time limit
 EDITS = ("Edit", "Write", "NotebookEdit", "apply_patch")
 BLOCKS = 2
-# Only a whole sentence that is the instruction, first or last in the prompt, sets a required skill aside. A miss
-# only means the session is sent back; a wrong match would switch enforcement off, so nothing looser counts.
+# Only a paragraph that is the instruction and nothing else, the first or last of the prompt, sets a required skill
+# aside. A miss only means the session is sent back; a wrong match would switch enforcement off, so nothing looser counts.
 SKILL = r"(?:the )?[a-z0-9][a-z0-9-]*(?: skill)?"
 ASIDE = re.compile(r"(?:(?:please|can you|could you),? )?(?:"
                    r"(?P<all>(?:open |load |use )?no skills|skip (?:all )?(?:the |your )?skills"
                    r"|(?:do not|don't) (?:open|load|use) (?:any )?skills?(?: here)?)"
                    rf"|(?:skip|(?:do not|don't) (?:open|load|use)) (?P<names>{SKILL}(?:(?:, and |, | and ){SKILL})*))"
-                   r"(?:,? please| for this(?: one)?| this time)*[.!?]?", re.I)
+                   r"(?:,? please| for this(?: one| task| change)?| this time)*[.!?]?", re.I)
 # Context7 as a configured server, or as a claude.ai connector, which logs an opaque id for a name.
 CONTEXT7 = re.compile(r"(?:context7[\w-]*?|[0-9a-f]{8}-[0-9a-f-]{27})__query-docs")
 HOME = pathlib.Path.home()
@@ -90,11 +90,11 @@ def route(text, table, have, host="claude"):
 
 def waived(text, required):
     """The required skills this prompt sets aside: "*" for all of them, else the ones it names."""
-    text = re.sub(r"(?s)```.*?(?:```|$)", " code. ", text.replace("\u2019", "'"))
-    sentences = [re.sub(r"^[-*] +", "", x.strip()) for x in re.split(r"(?<=[.!?])\s+|\n", text) if x.strip()]
+    text = re.sub(r"(?s)```.*?(?:```|$)", "code", text.replace("\u2019", "'").replace("\r\n", "\n"))
+    paragraphs = [x for x in re.split(r"\n[ \t]*\n", text) if x.strip()]
     names = set()
-    for sentence in sentences[:1] + sentences[-1:]:
-        match = ASIDE.fullmatch(sentence)
+    for paragraph in paragraphs[:1] + paragraphs[-1:]:
+        match = ASIDE.fullmatch(re.sub(r"^[-*] +", "", paragraph.strip()))
         if not match:
             continue
         if match["all"]:
@@ -349,12 +349,13 @@ def _owed(session, folder=STATE):
     return load(path)["required"] if path.is_file() else []
 
 
-def remember(session, result, folder=STATE):
+def remember(session, result, folder=STATE, since=0):
     """Add what this prompt's route requires to what the session already owes, less what the person set aside."""
     path = _state(session, folder)
     state = load(path) if path.is_file() else {"required": [], "blocks": 0}
     state["required"] = list(dict.fromkeys(state["required"] + result["required"]))
     state["blocks"] = 0                     # a new prompt is a new chance to finish properly
+    state["since"] = since                  # where this prompt starts in the session log
     aside = result.get("waived", [])                      # this prompt's own choice; the last one does not carry over
     state["waived"] = state["required"] if "*" in aside else [n for n in state["required"] if n in aside]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -392,13 +393,16 @@ def gate(payload, known, folder=STATE):
     if any(kind == "mcp" and CONTEXT7.fullmatch(name) for kind, name, _ in found):
         opened.add("context7")
     reasons = {**state.get("reasons", {}), **skipped(payload.get("last_assistant_message"))}
-    # What the person set aside stays excused: edits up to here are not charged to a later prompt.
-    excused = {**state.get("excused", {}), **{n: len(events) for n in state.get("waived", [])}}
-    owed = [n for n in state["required"] if edits and edits[-1] >= excused.get(n, 0)]
+    # The person's choice excuses the edits made for the prompt that said it: no earlier ones, no later ones.
+    excused = [x for x in state.get("excused", []) if x[0] != state.get("since", 0)]
+    if state.get("waived"):
+        excused.append([state.get("since", 0), len(events), state["waived"]])
+    covered = {n: [i for i in edits if any(a <= i < b and n in names for a, b, names in excused)] for n in state["required"]}
+    owed = [n for n in state["required"] if len(covered[n]) < len(edits)]
     unmet = [n for n in owed if n not in opened]
     block = bool(unmet) and state["blocks"] < BLOCKS
     state["blocks"] += block
-    left = changed and bool(set(excused) - opened)
+    left = any(covered[n] and n not in opened for n in state["required"])
     state.update(changed=changed, opened=sorted(opened), reasons=reasons, unmet=unmet, excused=excused,
                  outcome="unverifiable" if not events else "sent back" if block else "unmet" if unmet
                          else "waived" if left else "met",
@@ -428,8 +432,11 @@ def main(argv):
         have = installed(host)
         result = route(payload.get("prompt", ""), table, have, host)
         result["waived"] = waived(payload.get("prompt", ""), _owed(payload.get("session_id")) + result["required"])
-        remember(payload.get("session_id"), result)
-        print(brief(result, table))
+        log = payload.get("transcript_path")
+        since = sum(1 for _ in _json_lines(log)) if log and pathlib.Path(log).is_file() else 0
+        remember(payload.get("session_id"), result, since=since)
+        aside = result["waived"]
+        print(brief({**result, "required": [n for n in result["required"] if "*" not in aside and n not in aside]}, table))
         new = unknown(have, manifest)
         if new:
             print(f"{len(new)} installed skills are not assessed yet: {', '.join(new[:5])}. "
