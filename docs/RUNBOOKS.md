@@ -17,7 +17,7 @@ Needs: a second host, and an [age](https://github.com/FiloSottile/age) key pair 
 
 ## Independent watchdog (B12)
 Needs: a second machine or a hosted monitor, and one notification channel chosen by the owner.
-1. Every minute, from outside the host over SSH forwarding, turn `/healthz` into one observation line and feed `python -m jarvis.watchdog` (built by objective `health-watchdog`).
+1. Every minute, from outside the host over SSH forwarding, turn `/healthz` into one observation line and feed `python -m jarvis.watchdog` (the work of objective `health-watchdog`, which is not accepted and not in this repository's `main`).
 2. Send its output lines to the channel. The monitor must also report its own silence, for example with a dead-man's-switch service.
 3. Proof: stop the gateway, hang a worker, and stop the monitor; each is announced once, and recovery once.
 
@@ -28,5 +28,5 @@ Needs: the owner signing in with the official `claude auth login`, as an OS user
 3. Proof: `auth status` shows a subscription login, and maker and checker receipts name different providers.
 
 ## Branch protection (B03)
-GitHub offers it for private repositories on paid plans only. With one: require the checks `unit`, `runtime` and `secrets`, one approval, and no force pushes on `main`. Until then only the habit of merging reviewed pull requests protects `main`.
-Proof: a direct push to `main` is refused.
+Done on 2026-12-31, when the repository became public: an active GitHub ruleset on `main` without bypass asks for a pull request, squash merge, the up-to-date checks `unit`, `runtime` and `secrets`, and resolved threads. It refuses direct and force pushes.
+Left: it asks for no approval, because maker and reviewer use the same GitHub account. With a second account, require one approval.

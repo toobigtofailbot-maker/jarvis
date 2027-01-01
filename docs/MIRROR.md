@@ -24,6 +24,10 @@ Get hosted checks running on day one with a trivial change, and do the hostile r
 | Expected | Actual | Lesson, and where it now lives |
 |---|---|---|
 | Repair rounds converge | Two objectives were not accepted. Every round found a new, rarer defect, in the end a delay of 2000.0000000000001 ms rounded down to a 2000 ms limit | A "must fix" should name a situation that can happen in the described use. Proposed for the next objective; not changed during the measured runs |
+| A reviewer stops when the contract is met | 9 of the first 27 rejections were about ever rarer terminal escape sequences, in two objectives that wrote the same filter twice | A shared, trusted text cleaner would remove the whole class. Proposed for the next objective |
+| Continuing a blocked step keeps its work | It starts again from the last accepted work, so paid-for repairs were lost; an objective does keep them | Proposed: a step keeps its last head too, with a test |
+| The isolation check is quick | It once took longer than its limit after a crash, and the runner stopped with an error | A timeout there now pauses the runner; tested against the old code |
+| Hidden tests and the reviewer agree | The lead's hidden tests passed on the last heads of all four runs while the reviewer still found real, rare defects | A hidden test pass is never reported as acceptance |
 | The comparison of several steps with one worker gives an answer | Neither run was accepted, and the brief wants the first part accepted before the second is built, which one worker cannot show | Before a comparison, check the brief for criteria that one side cannot meet |
 | The harness tests are reliable | Killing a process group is not immediate, so a test failed at random, and a worker then loosened that test | The runner waits until the processes are gone. Running the original tests against the change exposed the loosening |
 | A daily job cap paces the work | The subscription window filled first | The runner reads the real quota before every job and pauses at 95% |

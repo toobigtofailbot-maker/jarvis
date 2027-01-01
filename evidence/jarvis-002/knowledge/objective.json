@@ -1,0 +1,650 @@
+{
+ "objective": "t_d0063d8c",
+ "tasks": [
+  {
+   "id": "t_d0063d8c",
+   "title": "Preview corrections to stored lessons before anything is changed",
+   "status": "todo",
+   "objective": true,
+   "parents": [
+    "t_c27c6029",
+    "t_ff7e1be9"
+   ],
+   "children": [],
+   "accepted_head": null,
+   "runs": [],
+   "handoffs": [],
+   "verdicts": []
+  },
+  {
+   "id": "t_ff7e1be9",
+   "title": "Implement and independently verify lesson reconciliation",
+   "status": "done",
+   "objective": false,
+   "parents": [],
+   "children": [
+    "t_c27c6029",
+    "t_d0063d8c"
+   ],
+   "accepted_head": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+   "runs": [
+    {
+     "id": 77,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798769296,
+     "ended_at": 1798769631
+    },
+    {
+     "id": 78,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798769632,
+     "ended_at": 1798769803
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 77,
+     "head": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "maker": "maker-a",
+     "at": 1798769631.5943086,
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "changed": [
+      "jarvis/reconcile.py",
+      "tests/test_reconcile.py"
+     ],
+     "changed_count": 2,
+     "job": "t_ff7e1be9-r77"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 78,
+     "head": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798769803.032247,
+     "tested_head": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "base": "f09c222390a10e929689859ea3a209b841dea648",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf08-50a1-7f70-9422-d0d7f7da47f6",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  },
+  {
+   "id": "t_c27c6029",
+   "title": "Add the export-only reconciliation preview command",
+   "status": "triage",
+   "objective": false,
+   "parents": [
+    "t_ff7e1be9"
+   ],
+   "children": [
+    "t_d0063d8c"
+   ],
+   "accepted_head": null,
+   "runs": [
+    {
+     "id": 79,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798769803,
+     "ended_at": 1798770449
+    },
+    {
+     "id": 80,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798770450,
+     "ended_at": 1798770567
+    },
+    {
+     "id": 81,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798770567,
+     "ended_at": 1798770857
+    },
+    {
+     "id": 82,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798770858,
+     "ended_at": 1798770944
+    },
+    {
+     "id": 83,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798770944,
+     "ended_at": 1798771274
+    },
+    {
+     "id": 84,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798771274,
+     "ended_at": 1798771406
+    },
+    {
+     "id": 85,
+     "profile": "maker",
+     "outcome": "blocked",
+     "started_at": 1798771406,
+     "ended_at": 1798771406
+    },
+    {
+     "id": 86,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798771435,
+     "ended_at": 1798771732
+    },
+    {
+     "id": 87,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798771733,
+     "ended_at": 1798771810
+    },
+    {
+     "id": 88,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798771810,
+     "ended_at": 1798772101
+    },
+    {
+     "id": 89,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798772103,
+     "ended_at": 1798772381
+    },
+    {
+     "id": 90,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798772382,
+     "ended_at": 1798772690
+    },
+    {
+     "id": 91,
+     "profile": "checker",
+     "outcome": "changes_requested",
+     "started_at": 1798772691,
+     "ended_at": 1798772805
+    },
+    {
+     "id": 92,
+     "profile": "maker",
+     "outcome": "blocked",
+     "started_at": 1798772806,
+     "ended_at": 1798772806
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 79,
+     "head": "d4091749bf644c01f633d65c168201a2d846f355",
+     "maker": "maker-a",
+     "at": 1798770449.7638474,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r79"
+    },
+    {
+     "run": 81,
+     "head": "f1ddccb6dc3dad827add4713a07632f550ae68a9",
+     "maker": "maker-a",
+     "at": 1798770857.7917743,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r81"
+    },
+    {
+     "run": 83,
+     "head": "b2bda64081e18ac2c1089eb727fc7902af54c231",
+     "maker": "maker-a",
+     "at": 1798771274.2929883,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r83"
+    },
+    {
+     "run": 86,
+     "head": "51edd96b5377252f00426eb740d99d376e1c1de8",
+     "maker": "maker-a",
+     "at": 1798771732.88372,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r86"
+    },
+    {
+     "run": 88,
+     "head": "aaf6f2355211fb712655818c95863903a095d510",
+     "maker": "maker-a",
+     "at": 1798772101.755633,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r88"
+    },
+    {
+     "run": 90,
+     "head": "e3c4d1105e0d8a3ed24759cf5eac421272a24994",
+     "maker": "maker-a",
+     "at": 1798772690.566841,
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "changed": [
+      "jarvis/reconcile_preview.py",
+      "tests/test_reconcile_preview.py"
+     ],
+     "changed_count": 2,
+     "job": "t_c27c6029-r90"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 80,
+     "head": "d4091749bf644c01f633d65c168201a2d846f355",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798770567.3301885,
+     "tested_head": "d4091749bf644c01f633d65c168201a2d846f355",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf14-17d9-7d11-8612-a3f5af0213cf",
+     "findings": 3,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 82,
+     "head": "f1ddccb6dc3dad827add4713a07632f550ae68a9",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798770944.1645308,
+     "tested_head": "f1ddccb6dc3dad827add4713a07632f550ae68a9",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": false,
+     "lint_passed": true,
+     "findings": 0,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 84,
+     "head": "b2bda64081e18ac2c1089eb727fc7902af54c231",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798771406.3240223,
+     "tested_head": "b2bda64081e18ac2c1089eb727fc7902af54c231",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf20-d958-7260-92a8-bbcb9234be2c",
+     "findings": 1,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 87,
+     "head": "51edd96b5377252f00426eb740d99d376e1c1de8",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798771810.1919026,
+     "tested_head": "51edd96b5377252f00426eb740d99d376e1c1de8",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": true,
+     "lint_passed": false,
+     "findings": 0,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 89,
+     "head": "aaf6f2355211fb712655818c95863903a095d510",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798772381.9251316,
+     "tested_head": "aaf6f2355211fb712655818c95863903a095d510",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf2f-a04f-7b90-b6fe-72ef9de4f57d",
+     "findings": 1,
+     "probe_exit_codes": []
+    },
+    {
+     "run": 91,
+     "head": "e3c4d1105e0d8a3ed24759cf5eac421272a24994",
+     "verdict": "changes",
+     "checker": "checker-a",
+     "at": 1798772805.884886,
+     "tested_head": "e3c4d1105e0d8a3ed24759cf5eac421272a24994",
+     "base": "fed63f9d2ca2454ab10b592f9c0fbd0836858fe1",
+     "tests_passed": true,
+     "lint_passed": true,
+     "reviewer": "codex",
+     "session": "01a2cf36-46b6-7f11-99c8-42917ca8c5f0",
+     "findings": 1,
+     "probe_exit_codes": []
+    }
+   ]
+  }
+ ],
+ "order_violations": [],
+ "jobs": [
+  {
+   "job_id": "t_c27c6029-c80",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 36.95,
+   "session_id": "01a2cf14-17d9-7d11-8612-a3f5af0213cf",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 54953,
+    "input_tokens": 66172,
+    "output_tokens": 964,
+    "reasoning_output_tokens": 83
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-c84",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 39.99,
+   "session_id": "01a2cf20-d958-7260-92a8-bbcb9234be2c",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 74462,
+    "input_tokens": 85343,
+    "output_tokens": 878,
+    "reasoning_output_tokens": 184
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-c89",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 46.72,
+   "session_id": "01a2cf2f-a04f-7b90-b6fe-72ef9de4f57d",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 55186,
+    "input_tokens": 66772,
+    "output_tokens": 568,
+    "reasoning_output_tokens": 49
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-c91",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 35.28,
+   "session_id": "01a2cf36-46b6-7f11-99c8-42917ca8c5f0",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 55080,
+    "input_tokens": 65141,
+    "output_tokens": 770,
+    "reasoning_output_tokens": 154
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r79",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 641.04,
+   "session_id": "01a2cf09-14a8-76c2-b826-897b04f66949",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 1147513,
+    "input_tokens": 1170641,
+    "output_tokens": 5346,
+    "reasoning_output_tokens": 382
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r81",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 287.39,
+   "session_id": "01a2cf14-b1a3-74c3-b44e-a9e2bf3a09f6",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 1032202,
+    "input_tokens": 1072302,
+    "output_tokens": 3179,
+    "reasoning_output_tokens": 148
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r83",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 326.89,
+   "session_id": "01a2cf1a-7257-7fe0-b6af-8d114cdb394f",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 1230077,
+    "input_tokens": 1273514,
+    "output_tokens": 3941,
+    "reasoning_output_tokens": 445
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r86",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 294.43,
+   "session_id": "01a2cf21-f0fb-7041-8b15-c0a39b426c82",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 802966,
+    "input_tokens": 841001,
+    "output_tokens": 4196,
+    "reasoning_output_tokens": 251
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r88",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 286.0,
+   "session_id": "01a2cf27-a9f8-79e1-9339-b3b0faff5ff8",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 596392,
+    "input_tokens": 627561,
+    "output_tokens": 2589,
+    "reasoning_output_tokens": 69
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_c27c6029-r90",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 302.83,
+   "session_id": "01a2cf30-6dd3-7ee0-a738-475e9bb784aa",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 854641,
+    "input_tokens": 888151,
+    "output_tokens": 2539,
+    "reasoning_output_tokens": 102
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_d0063d8c-plan0",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 70.57,
+   "session_id": "01a2cf00-2eb2-7b62-95bc-1cc0912182d2",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 62758,
+    "input_tokens": 69526,
+    "output_tokens": 1743,
+    "reasoning_output_tokens": 16
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_ff7e1be9-c78",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 44.23,
+   "session_id": "01a2cf08-50a1-7f70-9422-d0d7f7da47f6",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 56086,
+    "input_tokens": 67226,
+    "output_tokens": 478,
+    "reasoning_output_tokens": 26
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "job_id": "t_ff7e1be9-r77",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 326.15,
+   "session_id": "01a2cf01-5ad7-71f2-b1b9-f2969ff75d4c",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 754055,
+    "input_tokens": 804225,
+    "output_tokens": 4927,
+    "reasoning_output_tokens": 176
+   },
+   "effort": "medium",
+   "model": "gpt-6.2-sol"
+  }
+ ],
+ "usage": {
+  "checker": {
+   "attempts": 5,
+   "succeeded": 5,
+   "seconds": 203,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 295767,
+   "input_tokens": 350654,
+   "output_tokens": 3658,
+   "reasoning_output_tokens": 496,
+   "uncached_input_tokens": 54887
+  },
+  "maker": {
+   "attempts": 7,
+   "succeeded": 7,
+   "seconds": 2464,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 6417846,
+   "input_tokens": 6677395,
+   "output_tokens": 26717,
+   "reasoning_output_tokens": 1573,
+   "uncached_input_tokens": 259549
+  },
+  "planner": {
+   "attempts": 1,
+   "succeeded": 1,
+   "seconds": 71,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 62758,
+   "input_tokens": 69526,
+   "output_tokens": 1743,
+   "reasoning_output_tokens": 16,
+   "uncached_input_tokens": 6768
+  }
+ },
+ "usage_total": {
+  "all": {
+   "attempts": 13,
+   "succeeded": 13,
+   "seconds": 2738,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 6776371,
+   "input_tokens": 7097575,
+   "output_tokens": 32118,
+   "reasoning_output_tokens": 2085,
+   "uncached_input_tokens": 321204
+  }
+ }
+}
