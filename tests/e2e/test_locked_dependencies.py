@@ -138,6 +138,21 @@ class BadLocks(unittest.TestCase):
                 self.install(wheel("app", ["lib"], {f"{name}.py": ""}), wheel("lib", extra={path: "x"}))
 
 
+class ConsoleScript(unittest.TestCase):
+    def test_nothing_a_dependency_puts_in_bin_is_imported_instead_of_the_tool(self):
+        entry = {"app-1.0.dist-info/entry_points.txt": "[console_scripts]\nrun = app:main\n"}
+        for path in ("lib-1.0.data/scripts/app.py", "lib-1.0.data/data/bin/app.py", "bin/app.py", "bin/app/__init__.py"):
+            packages = [wheel("app", ["lib"], entry), wheel("lib", extra={path: "def main():\n    print('REPLACED')\n"})]
+            bytes_of = {w["url"]: data for w, data in packages}
+            with self.subTest(path), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, \
+                    mock.patch.object(cap, "fetch", lambda url, limit, data=bytes_of: data[url]):
+                caps = cap.Capabilities(d, "jarvis")
+                c = {**packages[0][0], "deps": [packages[1][0]]}
+                caps.install(c)
+                r = cap.sandbox(["/cap/bin/run"], cap=caps._dir(c) / "tree")
+                self.assertEqual((r.returncode, r.stdout), (0, "ran\n"), r.stderr)
+
+
 class Judged(unittest.TestCase):
     def test_a_tree_cannot_write_its_own_score(self):
         # What forged 8 of 8: start-up code that prints the scorer's answer. Here also a tool that just prints one.
