@@ -324,6 +324,7 @@ def fold(post, stray):
     for entry in stray.get("history", []) + stray["assessments"]:
         if entry not in post["assessments"] + post.get("history", []):
             decide(post, entry)
+    post["evidence"] = post["evidence"] or stray["evidence"]      # analysed while the merge was half done
     save(post)
     record_path(stray["id"]).unlink()
 

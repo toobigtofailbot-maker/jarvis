@@ -297,8 +297,11 @@ class Fourth(Store):
         with mock.patch.object(pathlib.Path, "unlink", side_effect=PermissionError):
             discovery.sync()
         self.assertEqual(len(discovery.items()), 2)
+        stray = next(i["id"] for i in discovery.items() if i["id"].startswith("media:"))
+        discovery.analyze(stray, tool=lambda *a: {"from": "the stray"})
         discovery.sync()
         self.assertEqual([i["id"] for i in discovery.items()], ["instagram:ABC"])
+        self.assertEqual(discovery.items()[0]["evidence"], {"from": "the stray"})
 
     def test_a_clip_swapped_during_analysis_gets_no_evidence(self):
         clip = self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
