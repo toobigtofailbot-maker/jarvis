@@ -380,7 +380,7 @@ class FromThePhone(Store):
     def test_a_text_belongs_only_to_the_video_in_its_own_folder(self):
         self.clip("x", REEL)
         self.file("media/x.mov", b"\0\0\0\x18ftypother")
-        self.file("media/x.txt", "https://www.instagram.com/reel/other1/")
+        self.file("media/x.TXT", "https://WWW.INSTAGRAM.COM/reel/other1/?igsh=secret")
         discovery.sync()
         ends = {i["id"]: pathlib.Path(i["media"]["path"]).parent.name for i in discovery.items()}
         self.assertEqual(ends, {"instagram:AbC_123-x": "inbox", "instagram:other1": "media"})
@@ -411,16 +411,28 @@ class LinkFirst(Store):
     def test_the_picture_pass_adds_to_the_evidence_and_replaces_nothing(self):
         self.file("media/a.mp4", b"\0\0\0\x18ftypa")
         discovery.sync()
-        discovery.analyze(tool=lambda path, out: {"screen_text": [{"t": 0, "text": "kept"}], "failures": {"visual": "none"}})
+        def first(path, out):
+            out.mkdir(parents=True)
+            (out / "frame.jpg").write_bytes(b"first")
+            return {"screen_text": [{"t": 0, "text": "kept"}], "failures": {"visual": "none"}}
+
+        def picture(path, out, models):
+            for old in out.glob("*") if out.is_dir() else []:      # the real extractor clears its folder
+                old.unlink()
+            return later
+
+        discovery.analyze(tool=first)
         [item] = discovery.items()
         later = {"visual": "a terminal", "screen_text": [], "failures": {"speech": "no model here"}}
-        discovery.analyze(item["id"], tool=lambda path, out, models: later, visual=True)
+        discovery.analyze(item["id"], tool=picture, visual=True)
+        self.assertEqual([f.read_bytes() for f in self.home.glob("evidence/*/frame.jpg")], [b"first"])
         evidence = discovery.load(item["id"])["evidence"]
         self.assertEqual((evidence["visual"], evidence["screen_text"][0]["text"], evidence["failures"]), ("a terminal", "kept", {}))
         with self.assertRaises(ValueError):
             discovery.analyze(visual=True)
-        timed_out = lambda path, out, models: {"failures": {"visual": "timeout"}}
-        self.assertIn(item["id"], discovery.analyze(item["id"], tool=timed_out, visual=True)["failed"])
+        for nothing in ({"failures": {"visual": "timeout"}}, {"visual": [None]}, {"visual": {"description": " "}}, {"failures": None}):
+            empty = lambda path, out, models: nothing
+            self.assertIn(item["id"], discovery.analyze(item["id"], tool=empty, visual=True)["failed"])
         self.assertEqual(discovery.load(item["id"])["evidence"]["visual"], "a terminal")
 
     def test_the_picture_pass_waits_for_the_first_one_and_odd_output_is_harmless(self):
@@ -428,7 +440,7 @@ class LinkFirst(Store):
         discovery.sync()
         [item] = discovery.items()
         self.assertIn(item["id"], discovery.analyze(item["id"], tool=None, visual=True)["failed"])
-        discovery.analyze(tool=lambda path, out: {"screen_text": [None, 5], "speech": {"segments": [{"text": " "}]}})
+        discovery.analyze(tool=lambda path, out: {"screen_text": [None, 5], "speech": {"segments": [{"text": " "}, {"text": True}]}})
         self.assertTrue(discovery.basis(discovery.load(item["id"])).endswith("was not seen"))
 
     def test_install_options_are_never_listed(self):

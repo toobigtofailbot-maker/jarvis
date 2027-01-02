@@ -131,7 +131,7 @@ def locked():
 
 def unshare(text):
     """Sharing parameters identify the sharer."""
-    return re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", text)
+    return re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", text, flags=re.IGNORECASE)
 
 
 def capture(row, source="manual"):
@@ -425,8 +425,8 @@ def sync():
 
     inbox, media = each("inbox"), each("media")
     clips = [p for p in inbox if p.suffix.lower() in MEDIA] + media      # the phone may save both to the inbox
-    texts = {p for p in inbox + media if p.suffix.lower() == ".txt"}
-    beside = {c: t for c in clips if c.suffix.lower() in MEDIA and (t := c.with_suffix(".txt")) in texts}      # same folder
+    texts = {(p.parent, p.stem): p for p in inbox + media if p.suffix.lower() == ".txt"}      # x.TXT counts too
+    beside = {c: texts[c.parent, c.stem] for c in clips if c.suffix.lower() in MEDIA and (c.parent, c.stem) in texts}
     for path in inbox:
         if path in clips or path in beside.values():
             continue
@@ -528,8 +528,9 @@ def media_tool(path, out, models="models"):
     written = out / "evidence.json"
     result = json.loads(written.read_text(encoding="utf-8")) if written.is_file() else {}
     if r.returncode:
-        why = result.get("failures", {}).get("input") or (r.stderr.strip().splitlines() or ["no message"])[-1]
-        raise ValueError("analysis failed: " + why[:300])
+        failures = result.get("failures") if isinstance(result, dict) else None
+        why = (failures.get("input") if isinstance(failures, dict) else None) or (r.stderr.strip().splitlines() or ["no message"])[-1]
+        raise ValueError("analysis failed: " + str(why)[:300])
     return result
 
 
@@ -541,12 +542,13 @@ def tidy(evidence):
     """The extractor's answer is model output: keep only the shapes the rest of this file reads."""
     if not isinstance(evidence, dict):
         raise ValueError("the analysis did not return a record")
-    worded = lambda rows: [r for r in rows if isinstance(r, dict) and str(r.get("text") or "").strip()] if isinstance(rows, list) else []
+    worded = lambda rows: [r for r in rows if isinstance(r, dict) and isinstance(r.get("text"), str) and r["text"].strip()] if isinstance(rows, list) else []
     speech = evidence.get("speech") if isinstance(evidence.get("speech"), dict) else {}
     seen = evidence.get("visual")
+    said = seen.get("description") if isinstance(seen, dict) else seen      # the extractor returns a description
     shaped = {"speech": {**speech, "segments": worded(speech.get("segments"))},
               "screen_text": [r for r in worded(evidence.get("screen_text")) if not BUTTONS.fullmatch(str(r["text"]))],
-              "visual": seen if isinstance(seen, (str, dict, list)) and seen else None,
+              "visual": seen if isinstance(said, str) and said.strip() else None,
               "failures": evidence.get("failures") if isinstance(evidence.get("failures"), dict) else {}}
     return {**evidence, **{k: v for k, v in shaped.items() if k in evidence}}
 
@@ -663,7 +665,7 @@ def leads(item):
     said += [str(x.get("text", "")) for x in ((evidence.get("speech") or {}).get("segments") or []) + (evidence.get("screen_text") or [])]
     text = "\n".join(said)
     found = re.findall(r"(?i)\bgithub\.com/[\w.-]+/[\w-]+(?:\.[\w-]+)*", text)
-    found += re.findall(r"(?i)\b(?:pip|npm|winget|brew|cargo) (?:install|add|i) (?:(?:-g|-U|-e|--id) )?@?[a-z][\w./-]*[\w]", text)
+    found += re.findall(r"(?i)\b(?:pip|npm|winget|brew|cargo) (?:install|add|i) (?:(?:-g|-U|--id) )?@?[a-z][\w./-]*[\w]", text)
     return list(dict.fromkeys(found))[:20]
 
 
