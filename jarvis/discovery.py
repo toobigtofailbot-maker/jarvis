@@ -62,6 +62,8 @@ def canonical_url(raw):
         raise ValueError("expected a plain HTTPS address without credentials")
     name = p.hostname.rstrip(".")
     # A share link names a token, not the post, so it is kept as an ordinary address without its parameters.
+    if name not in INSTAGRAM and p.fragment.startswith(("/", "!")):      # the part after '#' names the page there
+        raise ValueError("an address that depends on the part after '#' cannot be kept safely")
     if name in INSTAGRAM and not p.path.startswith("/share/"):
         m = POST.fullmatch(p.path)
         if not m:
@@ -129,9 +131,22 @@ def locked():
         yield
 
 
+# A comma or a second scheme ends an address, so two pasted together are two.
+LINK = re.compile(r"(?i)https?://(?:(?!https?://)[^\s,<>\"])+")
+
+
+def bare(link):
+    """An address as it may sit inside a note: no sign-in, no sharing or token parameters."""
+    p = urllib.parse.urlsplit(link)
+    name = (p.hostname or "").rstrip(".")
+    video = name in ("youtube.com", "www.youtube.com")
+    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(p.query) if video and k in ("v", "list")])
+    return urllib.parse.urlunsplit((p.scheme, p.netloc.rsplit("@", 1)[-1], p.path, query, ""))
+
+
 def unshare(text):
-    """Sharing parameters identify the sharer."""
-    return re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", text, flags=re.IGNORECASE)
+    """Sharing parameters identify the sharer, and others may be tokens."""
+    return LINK.sub(lambda m: bare(m[0]), text)
 
 
 def capture(row, source="manual"):
@@ -139,7 +154,7 @@ def capture(row, source="manual"):
     if not isinstance(row, dict):
         raise ValueError("expected an object")
     url, text = clean(row.get("url"), 4096), clean(row.get("text"))
-    if not url and (found := re.search(r"https://\S+", text)):      # a share sheet sends "caption https://..."
+    if not url and (found := LINK.search(text)):      # a share sheet sends "caption https://..."
         url, text = found[0], (text[:found.start()] + text[found.end():]).strip()
     note = clean(row.get("note"))
     # Sharing parameters identify the sharer. They do not belong in notes or ideas either.
@@ -187,8 +202,9 @@ def rows(path):
         data = json.loads(body)
         data = data.get("items", data) if isinstance(data, dict) else data
         return data if isinstance(data, list) else [data]
-    links = re.findall(r"https://\S+", body)
-    return [{"url": link, "note": body} for link in links] if len(links) > 1 else [{"text": body}]
+    links = LINK.findall(body)
+    words = LINK.sub("", body).strip(" ,\n")      # one post's record does not carry another's address
+    return [{"url": link, "note": words} for link in links] if len(links) > 1 else [{"text": body}]
 
 
 def unmangle(text):
@@ -391,22 +407,24 @@ def add_clip(path, words, errors):
 
     `words` is None when the text beside it could not be read."""
     where = f"{path.parent.name}/{path.name}"
-    linked, found = None, re.findall(r"(?i)https://\S+", words or "")
+    linked, found = None, LINK.findall(words or "")
     if words is None:
         linked = ""
-        errors.append(f"{where}: the text beside it could not be read, so it was not joined")
-    elif len(found) == 1:
-        try:
-            linked = capture({"url": found[0], "note": words.replace(found[0], "").strip()}, "iphone")[0]
-        except ValueError:
-            linked = ""
-            errors.append(f"{where}: the link beside it was refused")
+        errors.append(f"{where}: the text beside it could not be read or fits several files, so it was not joined")
     elif found:
         linked = ""      # the file name must not decide what the owner's links left open
-        errors.append(f"{where}: several links beside it, so it was not joined")
+        try:
+            if len({canonical_url(link)[0] for link in found}) > 1:
+                errors.append(f"{where}: several links beside it, so it was not joined")
+            else:
+                linked = capture({"url": found[0], "note": LINK.sub("", words).strip(" ,\n")}, "iphone")[0]
+        except ValueError:
+            errors.append(f"{where}: a link beside it was refused, so it was not joined")
     item_id, new = add_media(path, linked=linked)
     # Words whose links were not followed stay in their file only: a record could later carry them to the wrong post.
-    if (words or "").strip() and linked is None:
+    sha = (load(item_id).get("media") or {}).get("sha256")
+    alone = sum((i.get("media") or {}).get("sha256") == sha for i in items()) == 1      # else whose words are they?
+    if (words or "").strip() and linked is None and alone:
         put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None,
                                   "note": unshare(clean(words)), "topic": None, "saved_at": None, "event_id": None})
     return new
@@ -457,11 +475,12 @@ def sync():
                     errors.append(f"exports/{path.name}: {lost} entries or files could not be read")
             except Exception as e:
                 errors.append(f"exports/{path.name}: {type(e).__name__}")
+    shared = collections.Counter(beside.values())
     for path in clips:
         if path in beside.values():
             continue
         try:
-            words = read(beside[path]) if path in beside else ""
+            words = None if path in beside and shared[beside[path]] > 1 else read(beside[path]) if path in beside else ""
         except Exception:
             words = None
         try:
@@ -588,6 +607,13 @@ def analyze(item_id=None, tool=media_tool, visual=False):
                 item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
                 if item["media"]["sha256"] != sha:
                     raise ValueError("the media was replaced during analysis")
+                if kept := item["evidence"]:      # the same file: a run that failed at a part must not erase it
+                    for part in ("speech", "screen_text", "visual"):
+                        now_read = evidence.get(part)
+                        if part == "speech":
+                            now_read = (now_read or {}).get("segments")
+                        if not now_read and kept.get(part):
+                            evidence[part] = kept[part]
                 if visual:      # that folder holds the picture model only, so nothing else is taken from it
                     kept = item["evidence"]
                     failures = {k: v for k, v in (kept.get("failures") or {}).items() if k != "visual"}

@@ -481,6 +481,42 @@ class LinkFirst(Store):
         self.assertEqual(discovery.leads(discovery.load(item_id)), ["npm i -g tsx"])
 
 
+class Addresses(Store):
+    def test_tokens_and_sign_ins_never_stay_in_a_note(self):
+        discovery.capture({"url": REEL, "note": "see https://u:pw@example.org/a?token=SECRET#x http://instagram.com/p/Z/?igsh=SECRET"})
+        stored = json.dumps(discovery.items())
+        self.assertNotIn("SECRET", stored)
+        self.assertNotIn("pw@", stored)
+
+    def test_two_links_however_written_join_nothing(self):
+        for name, words in (("a", "https://instagram.com/p/AAA/?igsh=x,https://instagram.com/p/BBB/"),
+                            ("b", "https://instagram.com/p/AAA/ http://instagram.com/p/BBB/")):
+            self.file(f"inbox/{name}.mov", b"\0\0\0\x18ftyp" + name.encode())
+            self.file(f"inbox/{name}.txt", words)
+        self.assertEqual(len(discovery.sync()["errors"]), 2)
+        self.assertFalse(any(i.get("media") for i in discovery.items() if i["id"].startswith("instagram:")))
+
+    def test_one_text_for_two_files_joins_neither(self):
+        self.file("inbox/x.mov", b"\0\0\0\x18ftypmov")
+        self.file("inbox/x.jpg", b"\xff\xd8jpg")
+        self.file("inbox/x.txt", REEL)
+        self.assertEqual(len(discovery.sync()["errors"]), 2)
+        self.assertEqual([i["kind"] for i in discovery.items()], ["media", "media"])
+
+    def test_pages_told_apart_after_the_hash_are_not_merged(self):
+        with self.assertRaises(ValueError):
+            discovery.capture({"url": "https://example.org/#/item/one"})
+
+    def test_a_failed_second_run_keeps_what_was_read(self):
+        self.file("media/a.mp4", b"\0\0\0\x18ftypa")
+        discovery.sync()
+        discovery.analyze(tool=lambda path, out: {"screen_text": [{"t": 0, "text": "kept"}], "visual": "a terminal"})
+        [item] = discovery.items()
+        discovery.analyze(item["id"], tool=lambda path, out: {"screen_text": None, "failures": {"speech": "timeout"}})
+        evidence = discovery.load(item["id"])["evidence"]
+        self.assertEqual((evidence["screen_text"][0]["text"], evidence["visual"]), ("kept", "a terminal"))
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})
