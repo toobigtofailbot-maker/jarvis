@@ -70,7 +70,7 @@ def canonical_url(raw):
         return f"instagram:{code}", f"https://www.instagram.com/{kind}/{code}/"
     query = [] if name in INSTAGRAM else urllib.parse.parse_qsl(p.query, keep_blank_values=True)
     # Only parameters that name the thing are kept. Anything else may carry a token.
-    keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k == "v"]
+    keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k in ("v", "list")]
     if name not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
         raise ValueError("remove the part after '?' first: it may carry a private token")
     host = f"[{name}]" if ":" in name else name
@@ -113,6 +113,20 @@ def write(path, text):
 
 def save(item):
     write(record_path(item["id"]), json.dumps(item, ensure_ascii=False, indent=1))
+
+
+@contextlib.contextmanager
+def locked():
+    """One command changes records at a time. The system releases the lock if a command dies."""
+    with open(pathlib.Path(tempfile.gettempdir()) / f"jarvis-discovery-{digest(str(home()))[:16]}.lock", "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)      # waits about 10 s, then refuses
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def capture(row, source="manual"):
@@ -212,8 +226,11 @@ def export_collections(data):
             media = [v for v in entry.get("label_values") or [] if v.get("title") == "Media"]
             urls = [labelled({"label_values": post.get("dict")}, "URL") if isinstance(post, dict) else ""
                     for group in media for post in group.get("dict") or []]
-            if name := unmangle(labelled(entry, "Name")):
+            name = unmangle(labelled(entry, "Name"))
+            if name:
                 yield name, str(entry.get("fbid") or ""), urls
+            elif urls:
+                yield None      # a collection that cannot be named is reported, not dropped in silence
         except (AttributeError, TypeError):
             yield None
 
@@ -229,7 +246,7 @@ def export_files(path, stats):
             raise ValueError("export too large")
         try:
             found[name].append(json.loads(body()))
-        except (ValueError, RecursionError, RuntimeError, zipfile.BadZipFile):
+        except Exception:      # a damaged member (zlib, encryption, nesting) does not cost the others
             stats["unreadable_files"] += 1
 
     if path.suffix.lower() == ".zip":
@@ -300,6 +317,17 @@ def file_sha(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def fold(post, stray):
+    """Move a stand-alone media record into its post, with all it holds. Safe to repeat after a failed delete."""
+    known = {s["key"] for s in post["seen"]}
+    post["seen"] += [s for s in stray["seen"] if s["key"] not in known]
+    for entry in stray.get("history", []) + stray["assessments"]:
+        if entry not in post["assessments"] + post.get("history", []):
+            decide(post, entry)
+    save(post)
+    record_path(stray["id"]).unlink()
+
+
 def add_media(path, item_id=None):
     """Attach a media file to an item, matched by post code in the file name, or make it its own item."""
     if path.suffix.lower() not in MEDIA or path.is_symlink() or not path.is_file():
@@ -316,20 +344,21 @@ def add_media(path, item_id=None):
         put(target, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None,
                                   "note": f"file: {path.name}", "topic": None, "saved_at": None, "event_id": sha[:24]})
 
-    if held := next((i for i in existing if (i.get("media") or {}).get("sha256") == sha), None):
+    same = [i for i in existing if (i.get("media") or {}).get("sha256") == sha]
+    if owner := next((i for i in same if not i["id"].startswith("media:")), None):
+        for stray in [i for i in same if i["id"].startswith("media:")]:      # left by an interrupted merge
+            fold(owner, stray)
+        same = [i for i in same if not i["id"].startswith("media:")]
+    if held := next(iter(same), None):
         if post and not post.get("media"):      # the post arrived after the file, or two posts share one file
             post.update(media=here, evidence=held["evidence"])
-            if held["id"].startswith("media:"):      # the stand-alone record moves into the post, with all it holds
-                post["seen"] += held["seen"]
-                for entry in held.get("history", []) + held["assessments"]:
-                    decide(post, entry)
             save(post)
             if held["id"].startswith("media:"):
-                record_path(held["id"]).unlink()
+                fold(post, held)
             arrived(post["id"])
             return post["id"], True
         old = pathlib.Path(held["media"]["path"])
-        if str(old) != here["path"] and (not old.is_file() or file_sha(old) != sha):      # renamed or moved
+        if str(old) != here["path"] and (not inside(old) or not old.is_file() or file_sha(old) != sha):      # renamed or moved
             held["media"] = here
             save(held)
         arrived(held["id"])
@@ -350,6 +379,11 @@ def add_media(path, item_id=None):
 def sync():
     """Read the three folders. Safe to run again: nothing is moved or deleted and nothing is counted twice."""
     report, errors = collections.Counter(), []
+    if not home().is_dir():
+        raise ValueError("the private folder was not found: check iCloud Drive or JARVIS_DISCOVERY_HOME")
+    for folder in ("inbox", "media", "exports"):
+        if inside(home() / folder):
+            (home() / folder).mkdir(exist_ok=True)
 
     def each(folder):
         found = sorted(p for p in (home() / folder).glob("*") if not p.name.startswith("."))
@@ -412,7 +446,11 @@ def tree_of(p):
         p.kill()
         raise OSError("the extractor could not be put under control")
 
+    taskkill = pathlib.Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32/taskkill.exe"
+
     def stop():
+        if p.poll() is None:      # also reaches anything started before the job took hold
+            subprocess.run([str(taskkill), "/T", "/F", "/PID", str(p.pid)], capture_output=True)
         k.TerminateJobObject(job, 1)
         k.CloseHandle(job)
     return stop
@@ -464,11 +502,14 @@ def analyze(item_id=None, tool=media_tool):
             if file_sha(path) != sha:
                 raise ValueError("the media file changed since it was added")
             evidence = scrub(tool(path, out))
-            item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
-            if item["media"]["sha256"] != sha:
-                raise ValueError("the media was replaced during analysis")
-            item["evidence"] = evidence
-            save(item)
+            if file_sha(path) != sha:
+                raise ValueError("the media file changed during analysis")
+            with locked():
+                item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
+                if item["media"]["sha256"] != sha:
+                    raise ValueError("the media was replaced during analysis")
+                item["evidence"] = evidence
+                save(item)
             done.append(item["id"])
             if lost := item["evidence"].get("failures"):
                 partial[item["id"]] = lost       # analyze ID again once the cause is fixed
@@ -570,21 +611,23 @@ def main(argv=None):
     args = p.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     try:
-        if args.cmd == "add":
-            item_id, new = capture({"url": args.url, "text": args.idea, "collection": args.collection,
-                                    "topic": args.topic, "note": args.note})
-            out = {"id": item_id, "new": new}
-        elif args.cmd == "assess":
-            if any((d / ".git").exists() for d in args.file.resolve().parents):
-                raise ValueError("keep decision files in the private folder, not in a Git checkout")
-            out = assess(args.id, json.loads(read(args.file)))
-        elif args.cmd == "show":
-            out = load(args.id) if args.id else {k: v for k, v in summary().items() if k != "candidates"}
-        elif args.cmd == "digest":
-            print(report(), end="")
-            return 0
-        else:
-            out = sync() if args.cmd == "sync" else analyze(args.id)
+        guard = locked() if args.cmd in ("add", "sync", "assess") else contextlib.nullcontext()
+        with guard:
+            if args.cmd == "add":
+                item_id, new = capture({"url": args.url, "text": args.idea, "collection": args.collection,
+                                        "topic": args.topic, "note": args.note})
+                out = {"id": item_id, "new": new}
+            elif args.cmd == "assess":
+                if any((d / ".git").exists() for d in args.file.resolve().parents):
+                    raise ValueError("keep decision files in the private folder, not in a Git checkout")
+                out = assess(args.id, json.loads(read(args.file)))
+            elif args.cmd == "show":
+                out = load(args.id) if args.id else {k: v for k, v in summary().items() if k != "candidates"}
+            elif args.cmd == "digest":
+                print(report(), end="")
+                return 0
+            else:
+                out = sync() if args.cmd == "sync" else analyze(args.id)
     except (ValueError, OSError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2

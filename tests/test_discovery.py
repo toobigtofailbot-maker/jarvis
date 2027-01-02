@@ -280,6 +280,38 @@ class Third(Store):
         self.assertEqual((result["from_exports"], len(result["errors"])), (1, 1))
 
 
+class Fourth(Store):
+    def test_playlists_nameless_collections_damaged_members_and_a_missing_folder(self):
+        a, b = (discovery.canonical_url(f"https://www.youtube.com/playlist?list={n}")[0] for n in ("PLa", "PLb"))
+        self.assertNotEqual(a, b)
+        self.file("exports/e/saved_collections.json", json.dumps([{"label_values": [
+            {"title": "Media", "dict": [{"dict": [{"label": "URL", "href": REEL}]}]}]}]))
+        self.assertEqual(len(discovery.sync()["errors"]), 1)
+        with mock.patch.dict(os.environ, {"JARVIS_DISCOVERY_HOME": str(self.home / "nowhere")}), self.assertRaises(ValueError):
+            discovery.sync()
+
+    def test_an_interrupted_merge_is_finished_by_the_next_sync(self):
+        clip = self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
+        discovery.sync()
+        discovery.capture({"url": "https://www.instagram.com/p/ABC/"})
+        with mock.patch.object(pathlib.Path, "unlink", side_effect=PermissionError):
+            discovery.sync()
+        self.assertEqual(len(discovery.items()), 2)
+        discovery.sync()
+        self.assertEqual([i["id"] for i in discovery.items()], ["instagram:ABC"])
+
+    def test_a_clip_swapped_during_analysis_gets_no_evidence(self):
+        clip = self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
+        discovery.sync()
+        result = discovery.analyze(tool=lambda *a: clip.write_bytes(b"swapped") and {"ok": 1})
+        self.assertEqual((result["analyzed"], len(result["failed"])), ([], 1))
+
+    def test_the_command_line_writes_under_the_lock(self):
+        with mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())):
+            self.assertEqual(discovery.main(["add", "--idea", "one"]), 0)
+            self.assertEqual(discovery.main(["sync"]), 0)
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})
