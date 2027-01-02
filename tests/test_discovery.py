@@ -345,6 +345,47 @@ class LinkOnly(Store):
         self.assertNotIn("Nothing to go on yet", discovery.report())
 
 
+class FromThePhone(Store):
+    def clip(self, name, words=None):
+        self.file(f"inbox/{name}.mov", b"\0\0\0\x18ftyp" + name.encode())
+        if words is not None:
+            self.file(f"inbox/{name}.txt", words)
+
+    def test_a_video_and_the_link_saved_beside_it_are_one_record(self):
+        discovery.capture({"url": REEL})
+        self.clip("20270101-1200", "ScreenRecording\n" + REEL + "?igsh=x")
+        for _ in range(2):
+            self.assertEqual(discovery.sync()["errors"], [])
+        [item] = discovery.items()
+        self.assertEqual(item["id"], "instagram:AbC_123-x")
+        self.assertTrue(item["media"]["path"].endswith(".mov"))
+
+    def test_without_a_link_nothing_is_joined_and_the_words_are_kept(self):
+        discovery.capture({"url": REEL})
+        self.clip("a", "the subtitle tool")
+        self.clip("b", REEL + " https://www.instagram.com/reel/other1/")
+        self.assertEqual(len(discovery.sync()["errors"]), 1)
+        found = {i["id"]: i for i in discovery.items()}
+        self.assertEqual(sorted(i.split(":")[0] for i in found), ["instagram", "media", "media"])
+        self.assertIsNone(found["instagram:AbC_123-x"].get("media"))
+        self.assertTrue(any("the subtitle tool" in (s["note"] or "") for i in found.values() for s in i["seen"]))
+
+    def test_sharing_the_video_again_with_the_link_joins_it(self):
+        self.clip("a")
+        discovery.sync()
+        self.clip("a", REEL)
+        discovery.sync()
+        self.assertEqual([i["id"] for i in discovery.items()], ["instagram:AbC_123-x"])
+
+    def test_buttons_are_left_out_of_the_screen_text(self):
+        self.clip("a")
+        discovery.sync()
+        seen = ["Follow", "12.3K", "pip install faster-whisper", "4"]
+        discovery.analyze(tool=lambda path, out: {"screen_text": [{"t": 0, "text": t} for t in seen]})
+        [item] = discovery.items()
+        self.assertEqual([l["text"] for l in item["evidence"]["screen_text"]], ["pip install faster-whisper", "4"])
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})

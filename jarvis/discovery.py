@@ -329,7 +329,7 @@ def fold(post, stray):
     record_path(stray["id"]).unlink()
 
 
-def add_media(path, item_id=None):
+def add_media(path, item_id=None, linked=None):
     """Attach a media file to an item, matched by post code in the file name, or make it its own item."""
     if path.suffix.lower() not in MEDIA or path.is_symlink() or not path.is_file():
         raise ValueError("not a supported media file")
@@ -338,7 +338,7 @@ def add_media(path, item_id=None):
     # The whole post code, and the longest one that fits: ABC is not a match for ABC123.mp4.
     named = [i for i in existing if i["id"].startswith("instagram:")
              and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_-])", path.stem)]
-    post = max(named, key=lambda i: len(i["id"]), default=None)
+    post = load(linked) if linked else max(named, key=lambda i: len(i["id"]), default=None)
     here = {"path": str(path.resolve()), "sha256": sha}
 
     def arrived(target):        # every file name the material came in under stays on record
@@ -363,7 +363,7 @@ def add_media(path, item_id=None):
             held["media"] = here
             save(held)
         arrived(held["id"])
-        return None, False
+        return held["id"], False
     if not item_id and post:
         # A second file for the same post is kept on its own, never swapped in over an analysed one.
         busy = post.get("media") and (post["evidence"] or post["assessments"] or (post["media"]["path"] != here["path"]
@@ -375,6 +375,23 @@ def add_media(path, item_id=None):
     item["media"], item["evidence"] = here, None
     save(item)
     return item_id, True
+
+
+def add_clip(path, words, errors):
+    """A video and the words saved beside it. One link in them joins the two; nothing is ever guessed."""
+    linked, found = None, re.findall(r"https://\S+", words)
+    if len(found) == 1:
+        try:
+            linked = capture({"text": words}, "iphone")[0]
+        except ValueError:
+            errors.append(f"{path.parent.name}/{path.name}: the link beside it was refused")
+    elif found:
+        errors.append(f"{path.parent.name}/{path.name}: several links beside it, so none was joined")
+    item_id, new = add_media(path, linked=linked)
+    if words.strip() and not linked:
+        put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None, "note": clean(words),
+                                  "topic": None, "saved_at": None, "event_id": None})
+    return new
 
 
 def sync():
@@ -391,7 +408,13 @@ def sync():
         errors.extend(f"{folder}/{p.name}: points outside the private folder" for p in found if not inside(p))
         return [p for p in found if inside(p)]
 
-    for path in each("inbox"):
+    inbox, media = each("inbox"), each("media")
+    clips = [p for p in inbox if p.suffix.lower() in MEDIA] + media      # the phone may save both to the inbox
+    stems = {p.stem for p in clips if p.suffix.lower() in MEDIA}
+    beside = {p.stem: p for p in inbox + media if p.suffix.lower() == ".txt" and p.stem in stems}
+    for path in inbox:
+        if path in clips or path in beside.values():
+            continue
         try:
             if not path.is_file() or path.suffix.lower() not in (".json", ".txt", ".csv"):
                 raise ValueError("unsupported inbox file")
@@ -415,9 +438,12 @@ def sync():
                     errors.append(f"exports/{path.name}: {lost} entries or files could not be read")
             except Exception as e:
                 errors.append(f"exports/{path.name}: {type(e).__name__}")
-    for path in each("media"):
+    for path in clips:
+        if path in beside.values():
+            continue
         try:
-            report["media_added"] += add_media(path)[1]
+            words = read(beside[path.stem]) if path.stem in beside else ""
+            report["media_added"] += add_clip(path, words, errors)
         except Exception:
             errors.append(f"media/{path.name}: refused")
     result = {"at": now(), **report, "errors": errors}
@@ -489,6 +515,10 @@ def media_tool(path, out):
     return result
 
 
+# Instagram's own buttons and counts, which a screen recording puts over the picture.
+BUTTONS = re.compile(r"(?i)\s*(reels|follow|following|like|comment|share|send|save|remix|for you|\d[\d.,]*\s?[km])\s*")
+
+
 def analyze(item_id=None, tool=media_tool):
     done, failed, partial = [], {}, {}
     chosen = [load(item_id)] if item_id else [i for i in items() if i.get("media") and not i["evidence"]]
@@ -503,6 +533,8 @@ def analyze(item_id=None, tool=media_tool):
             if file_sha(path) != sha:
                 raise ValueError("the media file changed since it was added")
             evidence = scrub(tool(path, out))
+            if lines := evidence.get("screen_text"):
+                evidence["screen_text"] = [l for l in lines if not BUTTONS.fullmatch(str(l.get("text", "")))]
             if file_sha(path) != sha:
                 raise ValueError("the media file changed during analysis")
             with locked():
