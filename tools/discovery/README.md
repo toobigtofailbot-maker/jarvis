@@ -4,7 +4,7 @@ Runs on the owner's computer. Private data stays in one folder outside Git (defa
 | Folder or file | What goes in |
 |---|---|
 | `inbox/` | `.txt`, `.json` or `.csv` captures, from the [iPhone shortcuts](IPHONE.md) or by hand; a video here counts as media |
-| `media/` | Videos, audio or screenshots the owner supplies. A post code in the file name, or one link in a `.txt` of the same name, attaches it to that post |
+| `media/` | Videos, audio or screenshots the owner supplies. A post code in the file name, or one link in a `.txt` of the same name in the same folder, attaches it to that post |
 | `exports/` | The Instagram export (`.zip` or unpacked), JSON format |
 | `routes.json` | Optional: `{"collection name": "project"}`. Anything else stays `unmapped` |
 | `records/`, `evidence/`, `imports/`, `DIGEST.md` | Written by the tool |
@@ -33,7 +33,7 @@ python -m jarvis.discovery digest
 Nothing downloads from Instagram. Meta's [oEmbed](https://developers.facebook.com/docs/instagram-platform/oembed/) returns only embed code and allows no other use of it; [Business Discovery](BUSINESS_DISCOVERY.md) finds a professional account's post only by the creator's username, and is not set up (checked 2027-01-01). So a link is researched from its note or its export caption, the tool names written there are listed by `digest`, with public searches that never quote them, and the digest says the content was not seen.
 
 ## Install the media tools once
-`media.py` and `requirements.lock` arrive with the video-analysis pull request (pull request 20). Until then `analyze` reports a failure.\n\nThe visual description is optional and slow (6 to 8 minutes a clip in that pull request's measurements; over the 15-minute limit on a later run here). It lives in `visual-models/vlm/`, outside the ordinary pass, and runs only with `analyze ID --visual`.
+`media.py` and `requirements.lock` arrive with the video-analysis pull request (pull request 20). Until then `analyze` reports a failure.\n\nThe visual description is optional and slow (6 to 8 minutes a clip in that pull request's measurements; over the 15-minute limit on a later run here). It lives in `visual-models/vlm/`, outside the ordinary pass, and runs only with `analyze ID --visual`, after an ordinary `analyze`. The two-pass handling is tested with a stand-in, not yet with the real models.
 
 A separate environment beside the checkout (`../discovery-env`, or `JARVIS_DISCOVERY_ENV`). The JARVIS runtime stays standard library only.
 ```

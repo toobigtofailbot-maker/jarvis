@@ -129,6 +129,11 @@ def locked():
         yield
 
 
+def unshare(text):
+    """Sharing parameters identify the sharer."""
+    return re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", text)
+
+
 def capture(row, source="manual"):
     """Store one capture. The same thing twice is one item; each different way it arrived is kept."""
     if not isinstance(row, dict):
@@ -138,7 +143,7 @@ def capture(row, source="manual"):
         url, text = found[0], (text[:found.start()] + text[found.end():]).strip()
     note = clean(row.get("note"))
     # Sharing parameters identify the sharer. They do not belong in notes or ideas either.
-    note, text = (re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", t) for t in (note, text))
+    note, text = unshare(note), unshare(text)
     if url:
         item_id, value = canonical_url(url)
         kind, payload, note = "url", {"url": value}, "\n".join(filter(None, (note, text)))
@@ -330,7 +335,9 @@ def fold(post, stray):
 
 
 def add_media(path, item_id=None, linked=None):
-    """Attach a media file to an item, matched by post code in the file name, or make it its own item."""
+    """Attach a media file to an item, matched by post code in the file name, or make it its own item.
+
+    `linked` names the post instead; an empty string means join nothing."""
     if path.suffix.lower() not in MEDIA or path.is_symlink() or not path.is_file():
         raise ValueError("not a supported media file")
     sha = file_sha(path)
@@ -338,7 +345,7 @@ def add_media(path, item_id=None, linked=None):
     # The whole post code, and the longest one that fits: ABC is not a match for ABC123.mp4.
     named = [i for i in existing if i["id"].startswith("instagram:")
              and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_-])", path.stem)]
-    post = load(linked) if linked else max(named, key=lambda i: len(i["id"]), default=None)
+    post = max(named, key=lambda i: len(i["id"]), default=None) if linked is None else load(linked) if linked else None
     here = {"path": str(path.resolve()), "sha256": sha}
 
     def arrived(target):        # every file name the material came in under stays on record
@@ -378,19 +385,27 @@ def add_media(path, item_id=None, linked=None):
 
 
 def add_clip(path, words, errors):
-    """A video and the words saved beside it. One link in them joins the two; nothing is ever guessed."""
-    linked, found = None, re.findall(r"https://\S+", words)
-    if len(found) == 1:
+    """A video and the words saved beside it. One link in them joins the two; nothing is ever guessed.
+
+    `words` is None when the text beside it could not be read."""
+    where = f"{path.parent.name}/{path.name}"
+    linked, found = None, re.findall(r"https://\S+", words or "")
+    if words is None:
+        linked = ""
+        errors.append(f"{where}: the text beside it could not be read, so it was not joined")
+    elif len(found) == 1:
         try:
             linked = capture({"text": words}, "iphone")[0]
         except ValueError:
-            errors.append(f"{path.parent.name}/{path.name}: the link beside it was refused")
+            linked = ""
+            errors.append(f"{where}: the link beside it was refused")
     elif found:
-        errors.append(f"{path.parent.name}/{path.name}: several links beside it, so none was joined")
+        linked = ""      # the file name must not decide what the owner's links left open
+        errors.append(f"{where}: several links beside it, so it was not joined")
     item_id, new = add_media(path, linked=linked)
-    if words.strip() and not linked:
-        put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None, "note": clean(words),
-                                  "topic": None, "saved_at": None, "event_id": None})
+    if (words or "").strip() and not linked:
+        put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None,
+                                  "note": unshare(clean(words)), "topic": None, "saved_at": None, "event_id": None})
     return new
 
 
@@ -410,8 +425,8 @@ def sync():
 
     inbox, media = each("inbox"), each("media")
     clips = [p for p in inbox if p.suffix.lower() in MEDIA] + media      # the phone may save both to the inbox
-    stems = {p.stem for p in clips if p.suffix.lower() in MEDIA}
-    beside = {p.stem: p for p in inbox + media if p.suffix.lower() == ".txt" and p.stem in stems}
+    texts = {p for p in inbox + media if p.suffix.lower() == ".txt"}
+    beside = {c: t for c in clips if c.suffix.lower() in MEDIA and (t := c.with_suffix(".txt")) in texts}      # same folder
     for path in inbox:
         if path in clips or path in beside.values():
             continue
@@ -442,10 +457,13 @@ def sync():
         if path in beside.values():
             continue
         try:
-            words = read(beside[path.stem]) if path.stem in beside else ""
+            words = read(beside[path]) if path in beside else ""
+        except Exception:
+            words = None
+        try:
             report["media_added"] += add_clip(path, words, errors)
         except Exception:
-            errors.append(f"media/{path.name}: refused")
+            errors.append(f"{path.parent.name}/{path.name}: refused")
     result = {"at": now(), **report, "errors": errors}
     write(home() / "last-sync.json", json.dumps(result, ensure_ascii=False, indent=1))
     return result
@@ -519,6 +537,20 @@ def media_tool(path, out, models="models"):
 BUTTONS = re.compile(r"(?i)\s*(reels|follow|following|like|comment|share|send|save|remix|for you|\d[\d.,]*\s?[km])\s*")
 
 
+def tidy(evidence):
+    """The extractor's answer is model output: keep only the shapes the rest of this file reads."""
+    if not isinstance(evidence, dict):
+        raise ValueError("the analysis did not return a record")
+    worded = lambda rows: [r for r in rows if isinstance(r, dict) and str(r.get("text") or "").strip()] if isinstance(rows, list) else []
+    speech = evidence.get("speech") if isinstance(evidence.get("speech"), dict) else {}
+    seen = evidence.get("visual")
+    shaped = {"speech": {**speech, "segments": worded(speech.get("segments"))},
+              "screen_text": [r for r in worded(evidence.get("screen_text")) if not BUTTONS.fullmatch(str(r["text"]))],
+              "visual": seen if isinstance(seen, (str, dict, list)) and seen else None,
+              "failures": evidence.get("failures") if isinstance(evidence.get("failures"), dict) else {}}
+    return {**evidence, **{k: v for k, v in shaped.items() if k in evidence}}
+
+
 def analyze(item_id=None, tool=media_tool, visual=False):
     """Speech and on-screen text first. The picture model is slow, so it runs for one named item, only when asked."""
     if visual and not item_id:
@@ -535,19 +567,25 @@ def analyze(item_id=None, tool=media_tool, visual=False):
                 raise ValueError("the media or evidence path points outside the private folder")
             if file_sha(path) != sha:
                 raise ValueError("the media file changed since it was added")
-            evidence = scrub(tool(path, out, "visual-models") if visual else tool(path, out))
-            if lines := evidence.get("screen_text"):
-                evidence["screen_text"] = [l for l in lines if not BUTTONS.fullmatch(str(l.get("text", "")))]
+            if visual:
+                if not item["evidence"]:
+                    raise ValueError("analyze it without --visual first")
+                out = out.with_name(out.name + "-visual")      # the first pass's files stay as they are
+                if not inside(out):
+                    raise ValueError("the evidence path points outside the private folder")
+            evidence = tidy(scrub(tool(path, out, "visual-models") if visual else tool(path, out)))
+            if visual and not evidence.get("visual"):
+                raise ValueError("no picture description: " + str((evidence.get("failures") or {}).get("visual") or "empty")[:300])
             if file_sha(path) != sha:
                 raise ValueError("the media file changed during analysis")
             with locked():
                 item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
                 if item["media"]["sha256"] != sha:
                     raise ValueError("the media was replaced during analysis")
-                if visual and (kept := item["evidence"]):      # that folder holds the picture model only
+                if visual:      # that folder holds the picture model only, so nothing else is taken from it
+                    kept = item["evidence"]
                     failures = {k: v for k, v in (kept.get("failures") or {}).items() if k != "visual"}
-                    failures.update({k: v for k, v in (evidence.get("failures") or {}).items() if k == "visual"})
-                    evidence = {**kept, "visual": evidence.get("visual"), "failures": failures}
+                    evidence = {**kept, "visual": evidence["visual"], "failures": failures}
                 item["evidence"] = evidence
                 save(item)
             done.append(item["id"])
@@ -625,7 +663,7 @@ def leads(item):
     said += [str(x.get("text", "")) for x in ((evidence.get("speech") or {}).get("segments") or []) + (evidence.get("screen_text") or [])]
     text = "\n".join(said)
     found = re.findall(r"(?i)\bgithub\.com/[\w.-]+/[\w-]+(?:\.[\w-]+)*", text)
-    found += re.findall(r"(?i)\b(?:pip|npm|winget|brew|cargo) (?:install|add|i) (?:-\S+ )*@?[a-z][\w./-]*[\w]", text)
+    found += re.findall(r"(?i)\b(?:pip|npm|winget|brew|cargo) (?:install|add|i) (?:(?:-g|-U|-e|--id) )?@?[a-z][\w./-]*[\w]", text)
     return list(dict.fromkeys(found))[:20]
 
 

@@ -370,6 +370,21 @@ class FromThePhone(Store):
         self.assertIsNone(found["instagram:AbC_123-x"].get("media"))
         self.assertTrue(any("the subtitle tool" in (s["note"] or "") for i in found.values() for s in i["seen"]))
 
+    def test_two_links_keep_even_a_matching_file_name_apart_and_lose_their_tokens(self):
+        discovery.capture({"url": REEL})
+        self.clip("AbC_123-x", REEL + "?igsh=secret https://www.instagram.com/reel/other1/?igsh=secret")
+        discovery.sync()
+        self.assertIsNone(discovery.load("instagram:AbC_123-x").get("media"))
+        self.assertNotIn("igsh", json.dumps(discovery.items()))
+
+    def test_a_text_belongs_only_to_the_video_in_its_own_folder(self):
+        self.clip("x", REEL)
+        self.file("media/x.mov", b"\0\0\0\x18ftypother")
+        self.file("media/x.txt", "https://www.instagram.com/reel/other1/")
+        discovery.sync()
+        ends = {i["id"]: pathlib.Path(i["media"]["path"]).parent.name for i in discovery.items()}
+        self.assertEqual(ends, {"instagram:AbC_123-x": "inbox", "instagram:other1": "media"})
+
     def test_sharing_the_video_again_with_the_link_joins_it(self):
         self.clip("a")
         discovery.sync()
@@ -404,6 +419,21 @@ class LinkFirst(Store):
         self.assertEqual((evidence["visual"], evidence["screen_text"][0]["text"], evidence["failures"]), ("a terminal", "kept", {}))
         with self.assertRaises(ValueError):
             discovery.analyze(visual=True)
+        timed_out = lambda path, out, models: {"failures": {"visual": "timeout"}}
+        self.assertIn(item["id"], discovery.analyze(item["id"], tool=timed_out, visual=True)["failed"])
+        self.assertEqual(discovery.load(item["id"])["evidence"]["visual"], "a terminal")
+
+    def test_the_picture_pass_waits_for_the_first_one_and_odd_output_is_harmless(self):
+        self.file("media/a.mp4", b"\0\0\0\x18ftypa")
+        discovery.sync()
+        [item] = discovery.items()
+        self.assertIn(item["id"], discovery.analyze(item["id"], tool=None, visual=True)["failed"])
+        discovery.analyze(tool=lambda path, out: {"screen_text": [None, 5], "speech": {"segments": [{"text": " "}]}})
+        self.assertTrue(discovery.basis(discovery.load(item["id"])).endswith("was not seen"))
+
+    def test_install_options_are_never_listed(self):
+        item_id, _ = discovery.capture({"url": REEL, "text": "pip install --index-url=https://u:pw@host/x thing. npm i -g tsx"})
+        self.assertEqual(discovery.leads(discovery.load(item_id)), ["npm i -g tsx"])
 
 
 class Decide(Store):
