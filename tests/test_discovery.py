@@ -386,6 +386,26 @@ class FromThePhone(Store):
         self.assertEqual([l["text"] for l in item["evidence"]["screen_text"]], ["pip install faster-whisper", "4"])
 
 
+class LinkFirst(Store):
+    def test_written_names_are_listed_for_research_without_any_media(self):
+        item_id, _ = discovery.capture({"text": "try github.com/SYSTRAN/faster-whisper, pip install faster-whisper. " + REEL})
+        self.assertEqual(discovery.leads(discovery.load(item_id)),
+                         ["github.com/SYSTRAN/faster-whisper", "pip install faster-whisper"])
+        self.assertIn("## Named in what you sent, not yet researched", discovery.report())
+
+    def test_the_picture_pass_adds_to_the_evidence_and_replaces_nothing(self):
+        self.file("media/a.mp4", b"\0\0\0\x18ftypa")
+        discovery.sync()
+        discovery.analyze(tool=lambda path, out: {"screen_text": [{"t": 0, "text": "kept"}], "failures": {"visual": "none"}})
+        [item] = discovery.items()
+        later = {"visual": "a terminal", "screen_text": [], "failures": {"speech": "no model here"}}
+        discovery.analyze(item["id"], tool=lambda path, out, models: later, visual=True)
+        evidence = discovery.load(item["id"])["evidence"]
+        self.assertEqual((evidence["visual"], evidence["screen_text"][0]["text"], evidence["failures"]), ("a terminal", "kept", {}))
+        with self.assertRaises(ValueError):
+            discovery.analyze(visual=True)
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})

@@ -496,7 +496,7 @@ def run_tree(cmd, timeout, env):
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
-def media_tool(path, out):
+def media_tool(path, out, models="models"):
     """Decoding untrusted media happens in a separate process with its own pinned libraries and no downloads."""
     env = pathlib.Path(os.environ.get("JARVIS_DISCOVERY_ENV") or ROOT.parent / "discovery-env")
     python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -505,7 +505,7 @@ def media_tool(path, out):
     (out / "evidence.json").unlink(missing_ok=True)      # never read an earlier run's answer
     keep = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA") if k in os.environ}
     # Longer than the extractor's own 1800 s limit, so this only fires when that one did not.
-    r = run_tree([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / "models")],
+    r = run_tree([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / models)],
                  2000, {**keep, "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
     written = out / "evidence.json"
     result = json.loads(written.read_text(encoding="utf-8")) if written.is_file() else {}
@@ -519,7 +519,10 @@ def media_tool(path, out):
 BUTTONS = re.compile(r"(?i)\s*(reels|follow|following|like|comment|share|send|save|remix|for you|\d[\d.,]*\s?[km])\s*")
 
 
-def analyze(item_id=None, tool=media_tool):
+def analyze(item_id=None, tool=media_tool, visual=False):
+    """Speech and on-screen text first. The picture model is slow, so it runs for one named item, only when asked."""
+    if visual and not item_id:
+        raise ValueError("name the item: the visual pass is for one that speech and text did not explain")
     done, failed, partial = [], {}, {}
     chosen = [load(item_id)] if item_id else [i for i in items() if i.get("media") and not i["evidence"]]
     for item in chosen:
@@ -532,7 +535,7 @@ def analyze(item_id=None, tool=media_tool):
                 raise ValueError("the media or evidence path points outside the private folder")
             if file_sha(path) != sha:
                 raise ValueError("the media file changed since it was added")
-            evidence = scrub(tool(path, out))
+            evidence = scrub(tool(path, out, "visual-models") if visual else tool(path, out))
             if lines := evidence.get("screen_text"):
                 evidence["screen_text"] = [l for l in lines if not BUTTONS.fullmatch(str(l.get("text", "")))]
             if file_sha(path) != sha:
@@ -541,6 +544,10 @@ def analyze(item_id=None, tool=media_tool):
                 item = load(item["id"])         # analysis is slow: keep what arrived in the meantime
                 if item["media"]["sha256"] != sha:
                     raise ValueError("the media was replaced during analysis")
+                if visual and (kept := item["evidence"]):      # that folder holds the picture model only
+                    failures = {k: v for k, v in (kept.get("failures") or {}).items() if k != "visual"}
+                    failures.update({k: v for k, v in (evidence.get("failures") or {}).items() if k == "visual"})
+                    evidence = {**kept, "visual": evidence.get("visual"), "failures": failures}
                 item["evidence"] = evidence
                 save(item)
             done.append(item["id"])
@@ -610,6 +617,18 @@ def summary():
             "waiting_for_decision": [i["id"] for i in all_items if not i["assessments"]]}
 
 
+def leads(item):
+    """Public names worth researching that are written out. A tool only spoken of by name is left to the researcher."""
+    evidence = item.get("evidence") or {}
+    said = [s.get("note") or "" for s in item["seen"] if s["source"] != "media-folder"]
+    said += [item["payload"].get("text") or ""]
+    said += [str(x.get("text", "")) for x in ((evidence.get("speech") or {}).get("segments") or []) + (evidence.get("screen_text") or [])]
+    text = "\n".join(said)
+    found = re.findall(r"(?i)\bgithub\.com/[\w.-]+/[\w-]+(?:\.[\w-]+)*", text)
+    found += re.findall(r"(?i)\b(?:pip|npm|winget|brew|cargo) (?:install|add|i) (?:-\S+ )*@?[a-z][\w./-]*[\w]", text)
+    return list(dict.fromkeys(found))[:20]
+
+
 def basis(item):
     """What a decision could actually rest on, so a bare link is never read as a watched video."""
     evidence = item.get("evidence") or {}
@@ -637,6 +656,10 @@ def report():
     if bare:
         out += ["## Nothing to go on yet: share these again with a line about them"]
         out += [f"- {line(i['payload'].get('url') or i['id'])}" for i in bare] + [""]
+    waiting = [(i, leads(i)) for i in everything.values() if not i["assessments"]]
+    if any(found for _, found in waiting):
+        out += ["## Named in what you sent, not yet researched"]
+        out += [f"- {line(i['id'])}: {line(', '.join(found))}" for i, found in waiting if found] + [""]
     for name, found in sorted(s["candidates"].items()):
         out.append(f"## {line(name)}")
         for item_id, a in found:
@@ -656,7 +679,9 @@ def main(argv=None):
     for name in ("idea", "collection", "topic", "note"):
         add.add_argument("--" + name)
     sub.add_parser("sync")
-    sub.add_parser("analyze").add_argument("id", nargs="?")
+    an = sub.add_parser("analyze")
+    an.add_argument("id", nargs="?")
+    an.add_argument("--visual", action="store_true")
     a = sub.add_parser("assess")
     a.add_argument("id")
     a.add_argument("file", type=pathlib.Path)
@@ -681,7 +706,7 @@ def main(argv=None):
                 print(report(), end="")
                 return 0
             else:
-                out = sync() if args.cmd == "sync" else analyze(args.id)
+                out = sync() if args.cmd == "sync" else analyze(args.id, visual=args.visual)
     except (ValueError, OSError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
