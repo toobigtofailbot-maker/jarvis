@@ -96,7 +96,7 @@ class CLI(unittest.TestCase):
         default = Path(report.__file__).resolve().parents[1] / ".state/tokens/operator-a"
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.directory.name)
-        self.client.return_value.call.side_effect = [{"tasks": []}, {"knowledge": []}]
+        self.client.return_value.call.side_effect = [{"tasks": []}, {"knowledge": []}, {"records": []}]
         with patch.object(Path, "read_text", autospec=True, return_value=self.token) as read:
             self.assertEqual(report.main([]), 0)
         self.assertEqual(read.call_args.args[0], default)
@@ -112,20 +112,24 @@ class CLI(unittest.TestCase):
             {"status": "ready", "title": "Start " + self.token},
             {"status": "done", "title": "Finish", "accepted_head": "123456789"},
             {"knowledge": [{"lesson": self.token}]},
+            {"records": [{"id": "l-1", "title": "Wrong now", "status": "disputed"}, {"id": "l-2", "title": "Fine", "status": "verified"}],
+             "resolved": [{"id": "o-3", "title": "Repaired"}]},
         ]
         url = "http://localhost:9000"
         self.assertEqual(report.main(["--url", url, "--token-file", str(self.path)]), 0)
         self.client.assert_called_once_with(url, self.token)
         self.assertEqual(self.client.return_value.call.call_args_list,
-                         [call("tasks"), call("tasks/a"), call("tasks/b"), call("tasks/c"), call("knowledge")])
+                         [call("tasks"), call("tasks/a"), call("tasks/b"), call("tasks/c"), call("knowledge"), call("memory")])
         self.assertEqual(self.stdout.getvalue(), """## Needs you
 - Wait ([redacted])
+- Wrong now (memory l-1 was found wrong: correct, verify or delete it)
 
 ## In progress
 - Start [redacted] (ready)
 
 ## Accepted
 - Finish (1234567)
+- Repaired (memory o-3: a checker no longer finds this fault; verify it to reopen)
 
 ## Lessons
 - [redacted]
@@ -136,7 +140,7 @@ class CLI(unittest.TestCase):
         self.client.return_value.call.side_effect = [
             {"tasks": [{"id": "a", "status": "ready"}]},
             {"status": "ready", "title": "Café 工程"},
-            {"knowledge": []},
+            {"knowledge": []}, {"records": []},
         ]
         output = BytesIO()
         with TextIOWrapper(output, encoding="cp1252", errors="strict", newline="\n") as stream:

@@ -1,11 +1,11 @@
 """Objective to accepted commit: real Hermes, real containers and Git, scripted (not model) worker."""
-import pathlib, subprocess, sys, tempfile, time, unittest, uuid
+import contextlib, io, pathlib, subprocess, sys, tempfile, time, unittest, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import stack
 from unittest import mock
-from jarvis import capability, runner, skills, worker
+from jarvis import capability, improve, recall, runner, skills, worker
 from jarvis.client import Client, GatewayError
 from jarvis.capability import LOCK, Capabilities, load_need
 import json, os
@@ -24,7 +24,7 @@ def registry(repo):
     row = {"version": "1", "source": "this repository", "license": "project", "project": "jarvis", "status": "active",
            "when": {"always": True}, "purpose": "keep changes small"}
     return [{**row, "id": "tidy", "roles": ["maker"], "digest": capability.tree_digest(repo / skills.FOLDER / "tidy")},
-            {**row, "id": "stale", "roles": ["checker"], "digest": "0" * 64}]
+            {**row, "id": "stale", "roles": ["checker"], "digest": "0" * 64, "when": {"match": "."}}]
 
 
 def build(url, state, repo, marks, name="runner"):
@@ -45,6 +45,7 @@ class Objective(unittest.TestCase):
         stack.compose(cls.state, "up", "-d", "--wait", "gateway", capture_output=True, **cls.opts)
         cls.url = "http://" + stack.compose(cls.state, "port", "gateway", "8787", capture_output=True, text=True, **cls.opts).stdout.strip()
         cls.api = {r: Client(cls.url, (cls.state / f"tokens/{r}-a").read_text()) for r in ("ingress", "maker", "operator")}
+        cls.api["owner"] = Client(cls.url, (cls.state / "tokens/owner").read_text())
         for c in json.loads(LOCK.read_text(encoding="utf-8")):
             Capabilities(cls.state, "jarvis").restore(c, load_need(c["need"]))
 
@@ -80,6 +81,12 @@ class Objective(unittest.TestCase):
         with self.assertRaises(runner.Paused):
             self.r.run()
         self.assertEqual(self.task(root)["status"], "triage")       # quota exhaustion costs nothing
+        self.r.close()
+        self.start()
+        with mock.patch.object(self.r, "project", "unknown"), self.assertRaisesRegex(runner.Paused, "no contract"):
+            self.r.run()
+        self.assertEqual(self.task(root)["status"], "triage")
+        self.assertFalse((self.r.jobs / f"{root}-plan0/a2").exists())
         self.assertEqual(self.r.run(), "idle")
         done = self.task(root)
         one, two = sorted(done["parents"], key=lambda t: self.task(t)["title"])
@@ -151,6 +158,127 @@ class Objective(unittest.TestCase):
         got = self.task(root)
         self.assertEqual((got["status"], self.outcomes(root)[-2:]), ("done", ["review_requested", "completed"]))
         self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", got["accepted_head"]))
+
+    def test_0_unblocking_a_step_keeps_its_work_and_the_feedback(self):
+        t, real = self.submit("slow change"), self.r.verify
+        (self.marks / "slow").touch()
+        with mock.patch.object(self.r, "verify", lambda *a: (["Tests fail on this commit"], {})):
+            self.r.run()
+        self.assertEqual(self.task(t)["status"], "blocked")
+        self.api["operator"].call(f"tasks/{t}/unblock", {})
+        heads, prompts = [], []
+
+        def job(client, provider, objective, job_id, prompt, cwd, mode, *a, **k):
+            if mode == "write":
+                heads.append(self.r.git("rev-parse", "HEAD", GIT_DIR=str(self.r.gitdir(pathlib.Path(cwd)))))
+                prompts.append(prompt(""))
+                (pathlib.Path(cwd) / "more.txt").write_text("x\n")
+            return original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
+        original = self.r.job
+        with mock.patch.object(self.r, "verify", real), mock.patch.object(self.r, "job", job):
+            self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.task(t)["status"], "done")
+        self.assertIn("slow.txt", self.r.git("ls-tree", "--name-only", heads[0]))
+        self.assertIn("FEEDBACK to resolve:\nTests fail", prompts[0])
+
+    def test_0_work_sent_back_only_because_tests_were_slow_is_checked_again_as_it_is(self):
+        (self.marks / "slow").touch()
+        real, calls = runner.sandbox, []
+
+        def sandbox(cmd, **k):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return real(cmd, **k)
+        t = self.submit("slow parcel")
+        with mock.patch.object(runner, "sandbox", sandbox):
+            self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.outcomes(t), ["review_requested", "changes_requested", "review_requested", "completed"])
+        other = self.submit("slow letter")        # after any other rejection, changing nothing is no answer
+        with mock.patch.object(self.r, "verify", lambda *a: (["Tests fail on this commit"], {})):
+            self.r.run()
+        self.assertIn("changed nothing", self.task(other)["runs"][-1]["summary"])
+
+    def test_0_the_verdict_follows_the_blocking_findings(self):
+        row = {"path": "x", "line": 1, "severity": "low", "problem": "p", "situation": "s"}
+        for title, verdict, blocking, status in (("one", "accept", False, "done"), ("two", "accept", True, "blocked"), ("three", "changes", False, "blocked")):
+            t = self.submit(f"double note {title}")
+            final = {"verdict": verdict, "summary": "s", "lesson": "", "probes": [], "known": [], "findings": [{**row, "blocking": blocking}]}
+
+            def job(client, provider, objective, job_id, prompt, cwd, mode, *a, final=final, original=self.r.job, **k):
+                r, used = original(client, provider, objective, job_id, prompt, cwd, mode, *a, **k)
+                return (r if mode == "write" else {**r, "final": final}), used
+            with mock.patch.object(self.r, "job", job), mock.patch.object(self.r, "verify", lambda *a: ([], {"tested_head": a[0], "tests_passed": True})):
+                self.r.run()
+            self.assertEqual(self.task(t)["status"], status, title)
+
+    def recall(self, *args, who="operator-a"):
+        out = io.StringIO()
+        out.reconfigure = lambda **k: None
+        with contextlib.redirect_stdout(out):
+            recall.main(["--url", self.url, "--state", str(self.state), "--as", who, *args])
+        return out.getvalue()
+
+    def test_3_what_one_run_learned_reaches_the_next_and_only_by_contract(self):
+        self.submit("slow note")
+        (self.marks / "slow").touch()
+        self.assertEqual(self.r.run(), "idle")
+        lesson = next(r for r in self.api["operator"].call("memory")["records"] if r["title"] == "tests live in tests/")
+        self.recall("add", "project", "The slow tests are allowed", "--source", "operator, 2027-01-01")        # private
+        t = self.submit("slow tests live where")
+        self.assertEqual(self.r.run(), "idle")
+        records = self.api["operator"].call(f"tasks/{t}/records")
+        for used in (records["handoffs"][0]["evidence"]["context"], records["verdicts"][0]["receipt"]["context"]):
+            self.assertEqual([r["id"] for r in used["records"]], [lesson["id"]])
+        prompt = json.loads(next(self.r.jobs.glob(f"{t}-r*/a1/job.json")).read_text(encoding="utf-8"))["prompt"]
+        self.assertIn("# 02_make - build one step", prompt)
+        self.assertIn(f"- [{lesson['id']}, learning, unconfirmed] tests live in tests/", prompt)
+        self.assertNotIn("allowed", prompt)
+
+    def test_3_no_contract_no_work(self):
+        t = self.submit("slow without a contract")
+        self.r.project = "unknown"
+        with self.assertRaisesRegex(runner.Paused, "no contract"):
+            self.r.run()
+        self.assertEqual((self.task(t)["status"], self.outcomes(t)), ("ready", ["reclaimed"]))
+
+    def test_3_memory_on_the_command_line(self):
+        rid = self.recall("add", "operational", "Deploys wait for the harbour master", "--source", "a test", "--open").split()[0]
+        self.assertIn(rid, self.recall("search", "who do deploys wait for"))
+        self.recall("correct", rid, "--revision", "1", "--title", "Deploys wait for nobody", "--reason", "changed")
+        self.assertIn("revision: 2", self.recall("show", rid))
+        self.recall("share", rid, "--project", "sandbox", "--reason", "same there", who="owner")
+        self.assertIn("Deploys wait for nobody", self.recall("search", "deploys", who="operator-b"))
+        with self.assertRaisesRegex(SystemExit, "404"):
+            self.recall("show", rid, who="operator-b")
+        with self.assertRaisesRegex(SystemExit, "Git repository"):
+            self.recall("export", str(self.repo / "new/memory"))
+        to = self.state / "export"
+        self.recall("export", str(to), who="owner")
+        self.assertIn(rid, (to / "projects/jarvis/operational/_index.md").read_text(encoding="utf-8"))
+        subprocess.run([sys.executable, "-I", str(to / "_tools/links.py")], check=True, capture_output=True)
+        self.recall("delete", rid, "--reason", "done")
+        self.assertNotIn("nobody", self.recall("list") + self.recall("list", who="operator-b"))
+
+    def test_3_a_confirmed_improvement_becomes_one_objective(self):
+        call = self.api["operator"].call
+        record = {"kind": "operational", "title": "slow arithmetic needs a note", "source": "a test", "tags": ["improvement"]}
+        r = call("memory", record)
+        self.assertIsNone(improve.submit_next(call))            # private: its text must not reach a worker
+        call("memory", {**record, "tier": "open"})
+        (self.marks / "slow").touch()
+        now = improve.submit_next(call)
+        self.assertEqual((now[0], now[2]), (r["id"], "triage"))
+        for n in range(3):      # some of these sort before the first
+            call("memory", {**record, "title": f"another gap, number {n}", "tier": "open"})
+        self.assertEqual(improve.submit_next(call), now)        # asking again submits nothing new, and one is open at a time
+        for other in call("memory")["records"]:
+            if other["title"].startswith("another gap"):
+                call(f"memory/{other['id']}/delete", {"reason": "only for this test"})
+        self.assertEqual(self.r.run(), "idle")
+        self.assertEqual(self.task(now[1])["status"], "done")
+        self.assertIsNone(improve.submit_next(call))
+        call(f"memory/{r['id']}/delete", {"reason": "only for this test"})
 
     def test_2_killed_runner_resumes_without_duplicate_work(self):
         t = self.submit("slow change")

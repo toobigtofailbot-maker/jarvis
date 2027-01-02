@@ -73,6 +73,10 @@ class Diagnostics(unittest.TestCase):
             "steps": {"done": 1, "total": 3}, "attempts": 8,
         }])
 
+    def test_triage_is_not_waiting(self):
+        snapshot = {"tasks": [task("a", status="triage"), task("b", status="triage", runs=[run("no budget")])]}
+        self.assertEqual([(e["cause"], e["detail"]) for e in diagnose(snapshot)["objectives"]], [("unplanned", ""), ("parked", "no budget")])
+
     def test_invalid_snapshot(self):
         for snapshot in (None, [], "tasks", {}, {"tasks": None}, {"tasks": {}}, {"tasks": ()}):
             with self.subTest(snapshot=snapshot), self.assertRaises(ValueError):
@@ -152,6 +156,14 @@ class Diagnostics(unittest.TestCase):
             with self.subTest(raw=raw):
                 entry, = diagnose({"tasks": [task(raw)]})["objectives"]
                 self.assertEqual(entry["id"], expected)
+
+    def test_redact_summaries_that_only_match_commit_after_cleaning(self):
+        commit = "0123456789abcdef" * 2 + "01234567"
+        for summary in (" " + commit, "\n" + commit, commit[:32] + "\x00" + commit[32:]):
+            with self.subTest(summary=summary):
+                snapshot = {"tasks": [task("o", status="blocked", runs=[run(summary)])]}
+                entry, = diagnose(snapshot)["objectives"]
+                self.assertEqual(entry["detail"], "[redacted]")
 
     def test_redaction_across_escapes_with_controls(self):
         for escape in ("\x1b(\x07B", "\x1b[3\x80;1m", "\x9b3\x80;1m"):
