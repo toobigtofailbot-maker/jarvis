@@ -425,8 +425,9 @@ def sync():
 
     inbox, media = each("inbox"), each("media")
     clips = [p for p in inbox if p.suffix.lower() in MEDIA] + media      # the phone may save both to the inbox
-    texts = {(p.parent, p.stem): p for p in inbox + media if p.suffix.lower() == ".txt"}      # x.TXT counts too
-    beside = {c: texts[c.parent, c.stem] for c in clips if c.suffix.lower() in MEDIA and (c.parent, c.stem) in texts}
+    named = lambda p: (p.parent, os.path.normcase(p.stem))      # as the file system compares names
+    texts = {named(p): p for p in inbox + media if p.suffix.lower() == ".txt"}      # x.TXT counts too
+    beside = {c: texts[named(c)] for c in clips if c.suffix.lower() in MEDIA and named(c) in texts}
     for path in inbox:
         if path in clips or path in beside.values():
             continue

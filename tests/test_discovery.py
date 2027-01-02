@@ -385,6 +385,13 @@ class FromThePhone(Store):
         ends = {i["id"]: pathlib.Path(i["media"]["path"]).parent.name for i in discovery.items()}
         self.assertEqual(ends, {"instagram:AbC_123-x": "inbox", "instagram:other1": "media"})
 
+    @unittest.skipUnless(os.name == "nt", "names differing only in case are one name on Windows")
+    def test_the_case_of_a_name_does_not_part_a_video_from_its_text(self):
+        self.file("inbox/CLIP.mov", b"\0\0\0\x18ftypclip")
+        self.file("inbox/clip.txt", REEL)
+        discovery.sync()
+        self.assertEqual([i["id"] for i in discovery.items()], ["instagram:AbC_123-x"])
+
     def test_sharing_the_video_again_with_the_link_joins_it(self):
         self.clip("a")
         discovery.sync()
