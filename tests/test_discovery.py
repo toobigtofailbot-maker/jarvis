@@ -503,6 +503,16 @@ class Addresses(Store):
         self.assertEqual(len(discovery.sync()["errors"]), 2)
         self.assertEqual([i["kind"] for i in discovery.items()], ["media", "media"])
 
+    def test_addresses_that_differ_in_what_names_the_page_stay_apart(self):
+        for url in ("https://mail.example.com/u/0/#inbox/abc", "https://mail.example.com/u/0/#inbox/def"):
+            with self.assertRaises(ValueError):
+                discovery.capture({"url": url})
+        a = discovery.capture({"url": "https://www.youtube.com/results?search_query=one"})[0]
+        b = discovery.capture({"url": "https://www.youtube.com/results?search_query=two"})[0]
+        c = discovery.capture({"text": "see https://maps.example.com/@51.5,-0.1,15z, and"})[0]
+        d = discovery.capture({"text": "see https://maps.example.com/@51.5,-0.9,15z"})[0]
+        self.assertEqual(len({a, b, c, d}), 4)
+
     def test_pages_told_apart_after_the_hash_are_not_merged(self):
         with self.assertRaises(ValueError):
             discovery.capture({"url": "https://example.org/#/item/one"})

@@ -62,7 +62,7 @@ def canonical_url(raw):
         raise ValueError("expected a plain HTTPS address without credentials")
     name = p.hostname.rstrip(".")
     # A share link names a token, not the post, so it is kept as an ordinary address without its parameters.
-    if name not in INSTAGRAM and p.fragment.startswith(("/", "!")):      # the part after '#' names the page there
+    if name not in INSTAGRAM and ("/" in p.fragment or "!" in p.fragment):      # the part after '#' names the page there
         raise ValueError("an address that depends on the part after '#' cannot be kept safely")
     if name in INSTAGRAM and not p.path.startswith("/share/"):
         m = POST.fullmatch(p.path)
@@ -72,8 +72,8 @@ def canonical_url(raw):
         return f"instagram:{code}", f"https://www.instagram.com/{kind}/{code}/"
     query = [] if name in INSTAGRAM else urllib.parse.parse_qsl(p.query, keep_blank_values=True)
     # Only parameters that name the thing are kept. Anything else may carry a token.
-    keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k in ("v", "list")]
-    if name not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
+    keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k in ("v", "list", "search_query")]
+    if any(not k.startswith("utm_") and (k, _) not in keep and k not in ("t", "si", "feature") for k, _ in query):
         raise ValueError("remove the part after '?' first: it may carry a private token")
     host = f"[{name}]" if ":" in name else name
     url = urllib.parse.urlunsplit(("https", host, p.path or "/", urllib.parse.urlencode(keep), ""))
@@ -132,7 +132,7 @@ def locked():
 
 
 # A comma or a second scheme ends an address, so two pasted together are two.
-LINK = re.compile(r"(?i)https?://(?:(?!https?://)[^\s,<>\"])+")
+LINK = re.compile(r"(?i)https?://(?:(?!https?://|,(?:\s|$|https?://))[^\s<>\"])+")
 
 
 def bare(link):
@@ -140,7 +140,7 @@ def bare(link):
     p = urllib.parse.urlsplit(link)
     name = (p.hostname or "").rstrip(".")
     video = name in ("youtube.com", "www.youtube.com")
-    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(p.query) if video and k in ("v", "list")])
+    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(p.query) if video and k in ("v", "list", "search_query")])
     return urllib.parse.urlunsplit((p.scheme, p.netloc.rsplit("@", 1)[-1], p.path, query, ""))
 
 
