@@ -358,6 +358,11 @@ def add_media(path, item_id=None, linked=None):
             fold(owner, stray)
         same = [i for i in same if not i["id"].startswith("media:")]
     if held := next(iter(same), None):
+        for holder in same:      # two posts may share one file: a rename or move must reach both
+            old = pathlib.Path(holder["media"]["path"])
+            if str(old) != here["path"] and (not inside(old) or not old.is_file() or file_sha(old) != sha):
+                holder["media"] = here
+                save(holder)
         if post and not post.get("media"):      # the post arrived after the file, or two posts share one file
             post.update(media=here, evidence=held["evidence"])
             save(post)
@@ -365,11 +370,6 @@ def add_media(path, item_id=None, linked=None):
                 fold(post, held)
             arrived(post["id"])
             return post["id"], True
-        for holder in same:      # two posts may share one file: a rename or move must reach both
-            old = pathlib.Path(holder["media"]["path"])
-            if str(old) != here["path"] and (not inside(old) or not old.is_file() or file_sha(old) != sha):
-                holder["media"] = here
-                save(holder)
         owner = next((i for i in same if post and i["id"] == post["id"]), held)
         arrived(owner["id"])
         return owner["id"], False
@@ -405,7 +405,8 @@ def add_clip(path, words, errors):
         linked = ""      # the file name must not decide what the owner's links left open
         errors.append(f"{where}: several links beside it, so it was not joined")
     item_id, new = add_media(path, linked=linked)
-    if (words or "").strip() and not linked:
+    # Words that named several posts are about none of them in particular; they stay in their file.
+    if (words or "").strip() and not linked and (linked is None or item_id.startswith("media:")):
         put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None,
                                   "note": unshare(clean(words)), "topic": None, "saved_at": None, "event_id": None})
     return new

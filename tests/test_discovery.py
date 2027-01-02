@@ -403,6 +403,13 @@ class FromThePhone(Store):
         held = {i["id"]: pathlib.Path(i["media"]["path"]).name for i in discovery.items() if i.get("media")}
         self.assertEqual(held, {"instagram:one11": "moved.mp4", "instagram:two22": "moved.mp4"})
 
+    def test_an_ambiguous_text_is_not_written_onto_a_post_that_already_holds_the_video(self):
+        self.clip("a", REEL)
+        discovery.sync()
+        self.file("inbox/a.txt", REEL + "one https://www.instagram.com/reel/other1/ SECONDTEXT")
+        self.assertEqual(len(discovery.sync()["errors"]), 1)
+        self.assertNotIn("SECONDTEXT", json.dumps(discovery.items()))
+
     def test_sharing_the_video_again_with_the_link_joins_it(self):
         self.clip("a")
         discovery.sync()
