@@ -12,3 +12,6 @@ Results are in `evidence/jarvis-003/`. The first two call a real model through t
 | `walk.py` | Can a fresh session find its way, before and after the ICM structure? | `walk.json` |
 | `retrieval.py` | Does memory find the right record? | `retrieval.json`; questions beside it |
 | `optimisers_real.py` | Would TokenEconomizer or SkillOpt have helped on our own past jobs? | `optimisers.json` |
+
+# Reel intake
+`reel_intake/` holds the test kit for the Instagram Messaging API trial; see its README.
