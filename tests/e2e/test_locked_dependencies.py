@@ -119,6 +119,24 @@ class BadLocks(unittest.TestCase):
         with self.assertRaisesRegex(cap.Denied, "runs when Python starts"):
             self.install(wheel("app", extra={"sitecustomize.py": ""}))
 
+    # What Python would load ahead of a single-file tool's own source.
+    def test_byte_code_is_refused_from_any_wheel(self):
+        for path in ("__pycache__/app.cpython-314.pyc", "__PyCache__/app.cpython-314.PYC", "app.pyc", "lib/__pycache__/x.txt",
+                     "lib-1.0.data/purelib/__pycache__/app.cpython-314.pyc", "lib-1.0.data/data/__pycache__/app.cpython-314.pyc"):
+            with self.subTest(path), self.assertRaisesRegex(cap.Denied, "byte code"):
+                self.install(wheel("app", ["lib"]), wheel("lib", extra={path: "x"}))
+        with self.assertRaisesRegex(cap.Denied, "byte code"):
+            self.install(wheel("app", extra={"__pycache__/app.cpython-314.pyc": "x"}))
+
+    def test_an_extension_or_package_cannot_take_a_single_file_modules_name(self):
+        # "one" stands for a tool such as mccabe: one file, no folder.
+        for path in ("one.cpython-314-x86_64-linux-gnu.so", "one.abi3.so", "one/__init__.py", "lib-1.0.data/platlib/one.so"):
+            with self.subTest(path), self.assertRaisesRegex(cap.Denied, "both supply one"):
+                self.install(wheel("app", ["lib"], {"one.py": ""}), wheel("lib", extra={path: "x"}))
+        for name, path in (("man", "man/__init__.py"), ("share", "share/__init__.cpython-314-x86_64-linux-gnu.so")):
+            with self.subTest(path), self.assertRaisesRegex(cap.Denied, "shared folder"):
+                self.install(wheel("app", ["lib"], {f"{name}.py": ""}), wheel("lib", extra={path: "x"}))
+
 
 class Judged(unittest.TestCase):
     def test_a_tree_cannot_write_its_own_score(self):

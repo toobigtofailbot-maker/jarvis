@@ -216,10 +216,17 @@ for i, wheel in enumerate(sorted(pathlib.Path("/tmp/w").glob("*.whl"))):
     names = set()
     for f in (p.relative_to(target) for p in target.rglob("*") if not p.is_dir()):
         top = f.parts[0].casefold()
-        shared = top in ("bin", "share", "include", "etc", "man")     # folders several packages may add files to
+        shared = len(f.parts) > 1 and top in ("bin", "share", "include", "etc", "man")     # folders several may add to
         module = top.split(".")[0]
         if f.suffix.casefold() == ".pth" or not shared and module in ("sitecustomize", "usercustomize"):
             sys.exit(f"{wheel.name} carries a file that runs when Python starts: {f}")
+        # Python runs cached byte code instead of the source beside it, whatever the source says.
+        if f.suffix.casefold() == ".pyc" or "__pycache__" in (x.casefold() for x in f.parts):
+            sys.exit(f"{wheel.name} carries compiled byte code: {f}")
+        # A shared folder stays a plain folder: neither a package itself nor a module of the same name beside it.
+        folders = ("bin", "share", "include", "etc", "man")
+        if shared and f.parts[1:] and f.parts[1].casefold().startswith("__init__.") or not shared and module in folders:
+            sys.exit(f"{wheel.name} makes a module out of a shared folder: {f}")
         if not shared and module in sys.stdlib_module_names:
             sys.exit(f"{wheel.name} would replace the standard library's {module}")
         # app.py, app/ and App.so are one import name; in a shared folder only the same file clashes.
