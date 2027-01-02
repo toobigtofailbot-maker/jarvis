@@ -546,7 +546,7 @@ def assess(item_id, body):
     entry = {"project": project, "candidate": clean(body["candidate"], 200).lower(), "disposition": decision,
              "reason": clean(body["reason"]), "claims": [{k: clean(c.get(k)) for k in ("claim", "status", "source")} for c in claims],
              "revisit": clean(body.get("revisit")) or None, "next_action": clean(body.get("next_action")) or None,
-             "tested": clean(body.get("tested")) or None, "at": now()}
+             "tested": clean(body.get("tested")) or None, "basis": basis(item), "at": now()}
     for current in item["assessments"]:
         if {**current, "at": None} == {**entry, "at": None}:      # the same decision again is not history
             return current
@@ -581,13 +581,15 @@ def summary():
 def basis(item):
     """What a decision could actually rest on, so a bare link is never read as a watched video."""
     evidence = item.get("evidence") or {}
-    noted = {s["source"] == "instagram-export" for s in item["seen"] if s["note"] and s["source"] != "media-folder"}
+    noted = {s["source"] == "instagram-export" for s in item["seen"] if s.get("note") and s["source"] != "media-folder"}
     have = [text for there, text in (
         (False in noted, "a note"), (True in noted, "the caption in the export"),
         (item["kind"] == "idea", "the idea itself"), ((evidence.get("speech") or {}).get("segments"), "speech"),
         (evidence.get("screen_text"), "on-screen text"), (evidence.get("visual"), "a description of the picture")) if there]
-    unseen = item["kind"] != "idea" and not evidence
-    return (", ".join(have) or "the address only") + ("; the content itself was not seen" if unseen else "")
+    speech = (evidence.get("speech") or {}).get("segments")      # a record of failures alone is not a sighting
+    unseen = item["kind"] != "idea" and not (speech or evidence.get("screen_text") or evidence.get("visual"))
+    nothing = "the address only" if item["kind"] == "url" else "nothing"
+    return (", ".join(have) or nothing) + ("; the content itself was not seen" if unseen else "")
 
 
 def report():
@@ -598,7 +600,8 @@ def report():
            f"Waiting for media: {len(s['waiting_for_media'])}. Waiting for analysis: {len(s['waiting_for_analysis'])}. "
            f"Waiting for a decision: {len(s['waiting_for_decision'])}.", ""]
     everything = {i["id"]: i for i in items()}
-    bare = [i for i in everything.values() if not i["assessments"] and basis(i).startswith("the address only")]
+    bare = [i for i in everything.values() if i["kind"] == "url" and not i.get("media") and not i["assessments"]
+            and basis(i).startswith("the address only")]
     if bare:
         out += ["## Nothing to go on yet: share these again with a line about them"]
         out += [f"- {line(i['payload'].get('url') or i['id'])}" for i in bare] + [""]
@@ -606,7 +609,7 @@ def report():
         out.append(f"## {line(name)}")
         for item_id, a in found:
             out.append(f"- {a['disposition']} for {a['project']} (from {item_id}): {line(a['reason'])}")
-            out.append(f"  - based on: {basis(everything[item_id])}")
+            out.append(f"  - based on: {a.get('basis') or 'not recorded'}")      # as it was when decided
             out += [f"  - next: {line(a['next_action'])}"] if a["next_action"] else []
     text = "\n".join(out) + "\n"
     write(home() / "DIGEST.md", text)

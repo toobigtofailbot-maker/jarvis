@@ -325,6 +325,25 @@ class LinkOnly(Store):
         self.assertIn("- https://www.instagram.com/reel/bare111/", text)
         self.assertNotIn("- https://www.instagram.com/reel/AbC_123-x/", text)
 
+    def test_evidence_that_arrives_later_does_not_rewrite_what_a_decision_rested_on(self):
+        noted, _ = discovery.capture({"text": "a tool for subtitles " + REEL})
+        discovery.assess(noted, {"project": "jarvis", "candidate": "a/b", "disposition": "REFERENCE", "reason": "r"})
+        item = discovery.load(noted)
+        item["evidence"] = {"failures": ["speech"]}
+        self.assertEqual(discovery.basis(item), "a note; the content itself was not seen")
+        item["evidence"] = {"speech": {"segments": [{"text": "hello"}]}}
+        discovery.save(item)
+        self.assertIn("based on: a note; the content itself was not seen", discovery.report())
+
+    def test_an_exported_caption_counts_and_a_file_is_not_asked_to_be_reshared(self):
+        discovery.put("instagram:cap1", "url", {"url": "https://www.instagram.com/p/cap1/"},
+                      {"source": "instagram-export", "collection": None, "collection_id": None, "note": "a caption"})
+        discovery.put("media:0000", "media", {}, {"source": "media-folder", "collection": None,
+                                                  "collection_id": None, "note": "clip.mp4"})
+        self.assertEqual(discovery.basis(discovery.load("instagram:cap1")),
+                         "the caption in the export; the content itself was not seen")
+        self.assertNotIn("Nothing to go on yet", discovery.report())
+
 
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
