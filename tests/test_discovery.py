@@ -392,6 +392,17 @@ class FromThePhone(Store):
         discovery.sync()
         self.assertEqual([i["id"] for i in discovery.items()], ["instagram:AbC_123-x"])
 
+    def test_renaming_a_file_two_posts_share_repairs_both(self):
+        for code in ("one11", "two22"):
+            self.file(f"media/{code}.mp4", b"\0\0\0\x18ftypsame")
+            discovery.capture({"url": f"https://www.instagram.com/reel/{code}/"})
+        discovery.sync()
+        (self.home / "media/one11.mp4").unlink()
+        (self.home / "media/two22.mp4").rename(self.home / "media/moved.mp4")
+        discovery.sync()
+        held = {i["id"]: pathlib.Path(i["media"]["path"]).name for i in discovery.items() if i.get("media")}
+        self.assertEqual(held, {"instagram:one11": "moved.mp4", "instagram:two22": "moved.mp4"})
+
     def test_sharing_the_video_again_with_the_link_joins_it(self):
         self.clip("a")
         discovery.sync()

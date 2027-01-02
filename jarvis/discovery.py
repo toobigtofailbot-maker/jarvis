@@ -365,12 +365,14 @@ def add_media(path, item_id=None, linked=None):
                 fold(post, held)
             arrived(post["id"])
             return post["id"], True
-        old = pathlib.Path(held["media"]["path"])
-        if str(old) != here["path"] and (not inside(old) or not old.is_file() or file_sha(old) != sha):      # renamed or moved
-            held["media"] = here
-            save(held)
-        arrived(held["id"])
-        return held["id"], False
+        for holder in same:      # two posts may share one file: a rename or move must reach both
+            old = pathlib.Path(holder["media"]["path"])
+            if str(old) != here["path"] and (not inside(old) or not old.is_file() or file_sha(old) != sha):
+                holder["media"] = here
+                save(holder)
+        owner = next((i for i in same if post and i["id"] == post["id"]), held)
+        arrived(owner["id"])
+        return owner["id"], False
     if not item_id and post:
         # A second file for the same post is kept on its own, never swapped in over an analysed one.
         busy = post.get("media") and (post["evidence"] or post["assessments"] or (post["media"]["path"] != here["path"]
