@@ -1,5 +1,6 @@
 {
   "jarvis": {
+    "key": "a",
     "data_classes": [
       "project-source"
     ],
@@ -12,6 +13,7 @@
     "max_cost_units": 0
   },
   "sandbox": {
+    "key": "b",
     "data_classes": [
       "project-source"
     ],

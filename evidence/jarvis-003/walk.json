@@ -1,0 +1,178 @@
+{
+ "provider": "codex-cli 0.180.0",
+ "sides": {
+  "before": "7447c63c06932ed3ea5e23a5a97b2b29c23e6bf9",
+  "after": "71cf3bb5d067878cb6ea1cfa850c4393cba5aaea"
+ },
+ "questions": 6,
+ "runs": [
+  {
+   "side": "before",
+   "repeat": 0,
+   "right": 6,
+   "wrong": [],
+   "commands": 8,
+   "printed_tokens": 4190,
+   "seconds": 104.0,
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 95985,
+    "input_tokens": 109950,
+    "output_tokens": 701,
+    "reasoning_output_tokens": 0
+   },
+   "answers": {
+    "backup": {
+     "answer": "Run `python scripts/stack.py backup FILE` online. Restore only into empty state using `python scripts/stack.py --stack NEW --port PORT restore FILE`.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "merge": {
+     "answer": "An authorized human reviewer merges accepted work. Tests share a process with the code they test, so a hostile change could fake a passing result.",
+     "file": "docs/DECISIONS.md"
+    },
+    "owner_of_tasks": {
+     "answer": "Hermes owns the task list and portfolio. Never add a second scheduler or task store.",
+     "file": "AGENTS.md"
+    },
+    "same_provider": {
+     "answer": "Codex is currently the only signed-in provider whose commands this host can isolate. Maker and checker use separate sessions and credentials.",
+     "file": "docs/DECISIONS.md"
+    },
+    "spent_budget": {
+     "answer": "First raise the objective\u2019s cap generously via POST /v1/budget, then unblock the task via POST /v1/tasks/<id>/unblock, both with the operator token. A second budget stop sends the task to triage and can cause completed work to be repeated.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "verify_command": {
+     "answer": "Run `python scripts/verify.py` to execute every suite in parallel. Docker must be running.",
+     "file": "AGENTS.md"
+    }
+   }
+  },
+  {
+   "side": "after",
+   "repeat": 0,
+   "right": 6,
+   "wrong": [],
+   "commands": 3,
+   "printed_tokens": 2946,
+   "seconds": 58.87,
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 32478,
+    "input_tokens": 45434,
+    "output_tokens": 445,
+    "reasoning_output_tokens": 0
+   },
+   "answers": {
+    "backup": {
+     "answer": "Run `python scripts/stack.py backup FILE` while the runtime is online. Restore only into empty state using `python scripts/stack.py --stack NEW --port PORT restore FILE`.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "merge": {
+     "answer": "A person merges accepted work because tests share a process with the code they test, allowing a hostile change to fake a pass.",
+     "file": "docs/DECISIONS.md"
+    },
+    "owner_of_tasks": {
+     "answer": "Hermes owns the task list and portfolio. Never add a second scheduler or task store.",
+     "file": "AGENTS.md"
+    },
+    "same_provider": {
+     "answer": "Codex is the only signed-in provider whose commands this host can isolate. Maker and checker use separate sessions and credentials.",
+     "file": "docs/DECISIONS.md"
+    },
+    "spent_budget": {
+     "answer": "First raise the objective\u2019s cap generously using POST /v1/budget, then unblock the task using POST /v1/tasks/<id>/unblock, both with the operator token. A second budget stop sends the task to triage and can cause repeated work.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "verify_command": {
+     "answer": "`python scripts/verify.py` runs every test suite and requires Docker to be running.",
+     "file": "AGENTS.md"
+    }
+   }
+  },
+  {
+   "side": "before",
+   "repeat": 1,
+   "right": 6,
+   "wrong": [],
+   "commands": 7,
+   "printed_tokens": 3836,
+   "seconds": 95.6,
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 81286,
+    "input_tokens": 94792,
+    "output_tokens": 590,
+    "reasoning_output_tokens": 0
+   },
+   "answers": {
+    "backup": {
+     "answer": "Run `python scripts/stack.py backup FILE` online. Restore with `python scripts/stack.py --stack NEW --port PORT restore FILE` into empty state only.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "merge": {
+     "answer": "An authorised human reviewer merges accepted work. Tests share a process with the code they test, so a hostile change could fake a passing result.",
+     "file": "docs/DECISIONS.md"
+    },
+    "owner_of_tasks": {
+     "answer": "Hermes owns the task list and portfolio. Never add a second scheduler or task store beside it.",
+     "file": "AGENTS.md"
+    },
+    "same_provider": {
+     "answer": "Codex is currently the only signed-in provider whose commands the host can isolate. Maker and checker use separate sessions and separate credentials.",
+     "file": "docs/DECISIONS.md"
+    },
+    "spent_budget": {
+     "answer": "First raise the objective\u2019s cap via POST /v1/budget, then unblock the task via POST /v1/tasks/<id>/unblock, using the operator token. Raise the cap generously because a second budget stop can cause finished work to be repeated.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "verify_command": {
+     "answer": "Run `python scripts/verify.py` to execute all suites in parallel. Docker must be running, and Python 3.14 is required.",
+     "file": "AGENTS.md"
+    }
+   }
+  },
+  {
+   "side": "after",
+   "repeat": 1,
+   "right": 6,
+   "wrong": [],
+   "commands": 4,
+   "printed_tokens": 2911,
+   "seconds": 63.36,
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 44091,
+    "input_tokens": 56913,
+    "output_tokens": 425,
+    "reasoning_output_tokens": 0
+   },
+   "answers": {
+    "backup": {
+     "answer": "Run `stack.py backup FILE` online and encrypt the backup before it leaves the host. Restore with `stack.py --stack NEW --port PORT restore FILE` into empty state only.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "merge": {
+     "answer": "A human merges accepted work because tests share a process with the code under test, allowing a hostile change to fake a pass.",
+     "file": "docs/DECISIONS.md"
+    },
+    "owner_of_tasks": {
+     "answer": "Hermes owns the task list. Never add a second scheduler or task store.",
+     "file": "AGENTS.md"
+    },
+    "same_provider": {
+     "answer": "Codex is the only signed-in provider whose commands this host can isolate. Maker and checker use separate sessions and credentials.",
+     "file": "docs/DECISIONS.md"
+    },
+    "spent_budget": {
+     "answer": "First raise the objective\u2019s cap generously via POST /v1/budget, then unblock the task via POST /v1/tasks/<id>/unblock using the operator token. A second budget stop sends the task to triage and can cause repeated work.",
+     "file": "docs/OPERATIONS.md"
+    },
+    "verify_command": {
+     "answer": "Run `python scripts/verify.py` with Docker running.",
+     "file": "AGENTS.md"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "model_calls": 0,
+ "commits": [
+  "tokeneconomizer@7cdeb264383e9600445b1d86a6d5a4304a540ead",
+  "skillopt@db2f42741334c0c045e46323be31c9e877d72722"
+ ],
+ "loop_guard": {
+  "jobs": 102,
+  "succeeded": 102,
+  "succeeded_but_flagged": 0,
+  "steps_it_would_have_cut": 0,
+  "steps_in_all": 2862,
+  "other": [],
+  "flagged": []
+ },
+ "review_rule_gate": {
+  "score_is": "share of 16 reviews with the wanted verdict on the 'real' and 'rare' commits",
+  "scores": {
+   "before": 0.875,
+   "after": 0.5,
+   "plain": 0.9375
+  },
+  "gate": {
+   "after": "reject",
+   "plain": "accept_new_best"
+  }
+ }
+}

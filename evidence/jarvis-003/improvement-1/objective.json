@@ -1,0 +1,258 @@
+{
+ "objective": "t_e846d7c0",
+ "tasks": [
+  {
+   "id": "t_e846d7c0",
+   "title": "jarvis/reconcile.py gives a different result when two corrections swap places",
+   "status": "done",
+   "objective": true,
+   "parents": [
+    "t_2e2ed99a"
+   ],
+   "children": [],
+   "accepted_head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+   "runs": [
+    {
+     "id": 3,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798789107,
+     "ended_at": 1798789111
+    },
+    {
+     "id": 4,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798789112,
+     "ended_at": 1798789437
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 3,
+     "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "maker": "maker-a",
+     "at": 1798789111.6244442,
+     "base": "fd17f4f637fdb83f688b891c6d2ffcb13032531f",
+     "changed": [
+      "jarvis/reconcile.py",
+      "tests/test_reconcile.py"
+     ],
+     "changed_count": 2,
+     "job": "t_e846d7c0-r3"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 4,
+     "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798789437.5107522,
+     "tested_head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "base": "fd17f4f637fdb83f688b891c6d2ffcb13032531f",
+     "tests_passed": true,
+     "lint_passed": true,
+     "original_tests_pass": true,
+     "altered_existing_tests": [
+      "tests/test_reconcile.py"
+     ],
+     "reviewer": "codex",
+     "session": "01a2d034-0f90-72a3-a617-134ce3daef66",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  },
+  {
+   "id": "t_2e2ed99a",
+   "title": "Make tied corrections independent of input order",
+   "status": "done",
+   "objective": false,
+   "parents": [],
+   "children": [
+    "t_e846d7c0"
+   ],
+   "accepted_head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+   "runs": [
+    {
+     "id": 1,
+     "profile": "maker",
+     "outcome": "review_requested",
+     "started_at": 1798788392,
+     "ended_at": 1798788659
+    },
+    {
+     "id": 2,
+     "profile": "checker",
+     "outcome": "completed",
+     "started_at": 1798788661,
+     "ended_at": 1798789106
+    }
+   ],
+   "handoffs": [
+    {
+     "run": 1,
+     "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "maker": "maker-a",
+     "at": 1798788659.9035904,
+     "base": "fd17f4f637fdb83f688b891c6d2ffcb13032531f",
+     "changed": [
+      "jarvis/reconcile.py",
+      "tests/test_reconcile.py"
+     ],
+     "changed_count": 2,
+     "job": "t_2e2ed99a-r1"
+    }
+   ],
+   "verdicts": [
+    {
+     "run": 2,
+     "head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "verdict": "accept",
+     "checker": "checker-a",
+     "at": 1798789106.8494713,
+     "tested_head": "e03b217eb308dceaf7ee843d26476ae5322cb09b",
+     "base": "fd17f4f637fdb83f688b891c6d2ffcb13032531f",
+     "tests_passed": true,
+     "lint_passed": true,
+     "original_tests_pass": true,
+     "altered_existing_tests": [
+      "tests/test_reconcile.py"
+     ],
+     "reviewer": "codex",
+     "session": "01a2d02e-ea9d-7ad3-87fd-b177af72d9bc",
+     "findings": 0,
+     "probe_exit_codes": []
+    }
+   ]
+  }
+ ],
+ "order_violations": [],
+ "jobs": [
+  {
+   "job_id": "t_2e2ed99a-c2",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 40.87,
+   "session_id": "01a2d02e-ea9d-7ad3-87fd-b177af72d9bc",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 37389,
+    "input_tokens": 54175,
+    "output_tokens": 394,
+    "reasoning_output_tokens": 11
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_2e2ed99a-r1",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 251.79,
+   "session_id": "01a2d024-dcca-77e2-b97d-8087d4df29c4",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 353450,
+    "input_tokens": 370632,
+    "output_tokens": 2188,
+    "reasoning_output_tokens": 77
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_e846d7c0-c4",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 34.8,
+   "session_id": "01a2d034-0f90-72a3-a617-134ce3daef66",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 40132,
+    "input_tokens": 57931,
+    "output_tokens": 428,
+    "reasoning_output_tokens": 6
+   },
+   "effort": "medium",
+   "model": null
+  },
+  {
+   "job_id": "t_e846d7c0-plan0",
+   "attempt": 1,
+   "provider": "codex",
+   "version": "codex-cli 0.180.0",
+   "state": "succeeded",
+   "duration_s": 37.28,
+   "session_id": "01a2d024-12e6-7651-9c12-1a7f18159098",
+   "usage": {
+    "cache_write_input_tokens": 0,
+    "cached_input_tokens": 21896,
+    "input_tokens": 36107,
+    "output_tokens": 435,
+    "reasoning_output_tokens": 0
+   },
+   "effort": "medium",
+   "model": null
+  }
+ ],
+ "usage": {
+  "checker": {
+   "attempts": 2,
+   "succeeded": 2,
+   "seconds": 76,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 77521,
+   "input_tokens": 112106,
+   "output_tokens": 822,
+   "reasoning_output_tokens": 17,
+   "uncached_input_tokens": 34585
+  },
+  "maker": {
+   "attempts": 1,
+   "succeeded": 1,
+   "seconds": 252,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 353450,
+   "input_tokens": 370632,
+   "output_tokens": 2188,
+   "reasoning_output_tokens": 77,
+   "uncached_input_tokens": 17182
+  },
+  "planner": {
+   "attempts": 1,
+   "succeeded": 1,
+   "seconds": 37,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 21896,
+   "input_tokens": 36107,
+   "output_tokens": 435,
+   "reasoning_output_tokens": 0,
+   "uncached_input_tokens": 14211
+  }
+ },
+ "usage_total": {
+  "all": {
+   "attempts": 4,
+   "succeeded": 4,
+   "seconds": 365,
+   "usage_unknown": 0,
+   "cache_write_input_tokens": 0,
+   "cached_input_tokens": 452867,
+   "input_tokens": 518845,
+   "output_tokens": 3445,
+   "reasoning_output_tokens": 94,
+   "uncached_input_tokens": 65978
+  }
+ }
+}

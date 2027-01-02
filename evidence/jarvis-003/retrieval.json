@@ -1,0 +1,126 @@
+{
+ "records": 59,
+ "tokens_if_all_loaded": 2846,
+ "dev": {
+  "questions": 60,
+  "methods": {
+   "newest 10 (before)": {
+    "question": {
+     "found": 0.167,
+     "first": 0.033,
+     "mean_reciprocal_rank": 0.06
+    },
+    "task": {
+     "found": 0.167,
+     "first": 0.033,
+     "mean_reciprocal_rank": 0.06
+    },
+    "tokens_loaded": 552,
+    "unrelated_left_empty": 0.0
+   },
+   "word overlap": {
+    "question": {
+     "found": 0.8,
+     "first": 0.167,
+     "mean_reciprocal_rank": 0.338
+    },
+    "task": {
+     "found": 0.833,
+     "first": 0.267,
+     "mean_reciprocal_rank": 0.428
+    },
+    "tokens_loaded": 485,
+    "unrelated_left_empty": 0.375
+   },
+   "memory": {
+    "question": {
+     "found": 0.867,
+     "first": 0.367,
+     "mean_reciprocal_rank": 0.512
+    },
+    "task": {
+     "found": 0.833,
+     "first": 0.533,
+     "mean_reciprocal_rank": 0.609
+    },
+    "tokens_loaded": 465,
+    "unrelated_left_empty": 0.375
+   },
+   "embeddings": {
+    "question": {
+     "found": 0.667,
+     "first": 0.267,
+     "mean_reciprocal_rank": 0.363
+    },
+    "task": {
+     "found": 0.733,
+     "first": 0.4,
+     "mean_reciprocal_rank": 0.486
+    },
+    "tokens_loaded": 581,
+    "unrelated_left_empty": 0.0
+   }
+  }
+ },
+ "test": {
+  "questions": 58,
+  "methods": {
+   "newest 10 (before)": {
+    "question": {
+     "found": 0.172,
+     "first": 0.0,
+     "mean_reciprocal_rank": 0.039
+    },
+    "task": {
+     "found": 0.172,
+     "first": 0.0,
+     "mean_reciprocal_rank": 0.039
+    },
+    "tokens_loaded": 552,
+    "unrelated_left_empty": 0.0
+   },
+   "word overlap": {
+    "question": {
+     "found": 0.69,
+     "first": 0.241,
+     "mean_reciprocal_rank": 0.378
+    },
+    "task": {
+     "found": 0.621,
+     "first": 0.31,
+     "mean_reciprocal_rank": 0.397
+    },
+    "tokens_loaded": 460,
+    "unrelated_left_empty": 0.875
+   },
+   "memory": {
+    "question": {
+     "found": 0.69,
+     "first": 0.31,
+     "mean_reciprocal_rank": 0.421
+    },
+    "task": {
+     "found": 0.621,
+     "first": 0.241,
+     "mean_reciprocal_rank": 0.357
+    },
+    "tokens_loaded": 463,
+    "unrelated_left_empty": 0.875
+   },
+   "embeddings": {
+    "question": {
+     "found": 0.759,
+     "first": 0.172,
+     "mean_reciprocal_rank": 0.319
+    },
+    "task": {
+     "found": 0.724,
+     "first": 0.172,
+     "mean_reciprocal_rank": 0.279
+    },
+    "tokens_loaded": 578,
+    "unrelated_left_empty": 0.0
+   }
+  }
+ }
+}
