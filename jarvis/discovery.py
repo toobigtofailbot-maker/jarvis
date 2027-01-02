@@ -9,7 +9,7 @@ python -m jarvis.discovery analyze [ID]              local speech, on-screen tex
 python -m jarvis.discovery assess ID FILE            record a researched decision
 python -m jarvis.discovery show [ID] | digest
 """
-import argparse, collections, csv, datetime, hashlib, io, itertools, json, os, pathlib, re, subprocess, sys, tempfile, urllib.parse, zipfile
+import argparse, collections, csv, datetime, hashlib, io, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, urllib.parse, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_FILE, MAX_EXPORT, MAX_ROWS, MAX_TEXT = 8 << 20, 64 << 20, 10000, 16000
@@ -377,6 +377,23 @@ def sync():
 
 # ---------- analysis and decisions ----------
 
+def run_tree(cmd, timeout, env):
+    """subprocess.run, but a timeout stops everything the command started: a model runner would live on otherwise."""
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         encoding="utf-8", errors="replace", env=env, start_new_session=os.name != "nt")
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except BaseException:
+        if os.name == "nt":
+            taskkill = pathlib.Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32/taskkill.exe"
+            subprocess.run([str(taskkill), "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def media_tool(path, out):
     """Decoding untrusted media happens in a separate process with its own pinned libraries and no downloads."""
     env = pathlib.Path(os.environ.get("JARVIS_DISCOVERY_ENV") or ROOT.parent / "discovery-env")
@@ -385,9 +402,9 @@ def media_tool(path, out):
         raise ValueError("the media tools are not installed: see tools/discovery/README.md")
     (out / "evidence.json").unlink(missing_ok=True)      # never read an earlier run's answer
     keep = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA") if k in os.environ}
-    r = subprocess.run([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / "models")],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2000,
-                       env={**keep, "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    # Longer than the extractor's own 1800 s limit, so this only fires when that one did not.
+    r = run_tree([str(python), "-I", str(ROOT / "tools/discovery/media.py"), str(path), str(out), str(env / "models")],
+                 2000, {**keep, "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
     written = out / "evidence.json"
     result = json.loads(written.read_text(encoding="utf-8")) if written.is_file() else {}
     if r.returncode:

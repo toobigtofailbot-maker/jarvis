@@ -1,5 +1,5 @@
 """Private discovery intake. Every link, collection and post here is invented."""
-import contextlib, io, json, os, pathlib, sys, tempfile, unittest, zipfile
+import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, time, unittest, zipfile
 from unittest import mock
 
 from jarvis import discovery
@@ -229,6 +229,19 @@ class Analyze(Store):
         discovery.add_media(self.file("media/other.mp4", b"\0\0\0\x18ftypisom"), "instagram:AbC_123-x")
         self.file("media/other.mp4", b"swapped")
         self.assertIn("changed", discovery.analyze(tool=lambda *a: {})["failed"]["instagram:AbC_123-x"])
+
+
+class Timeout(Store):
+    def test_a_timeout_also_stops_what_the_command_started(self):
+        beat = self.home / "beat"
+        child = f"import time\nwhile True:\n open({str(beat)!r}, 'a').write('.'); time.sleep(0.05)"
+        parent = f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(60)"
+        with self.assertRaises(subprocess.TimeoutExpired):
+            discovery.run_tree([sys.executable, "-c", parent], 3, dict(os.environ))
+        size = beat.stat().st_size
+        self.assertGreater(size, 0)
+        time.sleep(0.5)
+        self.assertEqual(beat.stat().st_size, size)
 
 
 class Decide(Store):

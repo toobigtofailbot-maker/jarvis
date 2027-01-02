@@ -28,7 +28,7 @@ python -m jarvis.discovery digest
 ```
 
 ## Install the media tools once
-`media.py` and `requirements.lock` arrive with the video-analysis pull request. Until then `analyze` reports a failure.
+`media.py` and `requirements.lock` arrive with the video-analysis pull request (pull request 20). Until then `analyze` reports a failure.\n\nThe visual description is optional and slow (6 to 8 minutes a clip in that pull request's measurements): without `vlm/` in the models folder it is skipped and reported as missing.
 
 A separate environment beside the checkout (`../discovery-env`, or `JARVIS_DISCOVERY_ENV`). The JARVIS runtime stays standard library only.
 ```
