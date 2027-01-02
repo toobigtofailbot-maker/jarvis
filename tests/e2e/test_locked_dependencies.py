@@ -139,6 +139,14 @@ class BadLocks(unittest.TestCase):
 
 
 class ConsoleScript(unittest.TestCase):
+    def test_a_probe_without_a_bin_folder_still_imports_from_the_project(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as src:
+            pathlib.Path(src, "project.py").write_text("print('project')\n")
+            for x in (d, src):
+                pathlib.Path(x).chmod(0o755)
+            r = cap.sandbox(["python", "-c", "import subprocess,sys;sys.exit(subprocess.call([sys.executable,'-m','project']))"], cap=d, src=src)
+        self.assertEqual((r.returncode, r.stdout), (0, "project\n"), r.stderr)
+
     def test_nothing_a_dependency_puts_in_bin_is_imported_instead_of_the_tool(self):
         entry = {"app-1.0.dist-info/entry_points.txt": "[console_scripts]\nrun = app:main\n"}
         for path in ("lib-1.0.data/scripts/app.py", "lib-1.0.data/data/bin/app.py", "bin/app.py", "bin/app/__init__.py"):

@@ -47,8 +47,11 @@ def sandbox(argv, *, cap=None, src=None, out=None, timeout=120):
         if host:
             cmd += ["-v", f"{pathlib.Path(host).resolve().as_posix()}:{inside}:{mode}"]
     if cap:
-        # Without SAFEPATH a console script puts /cap/bin, where any package may add files, ahead of /cap.
-        cmd += ["-e", "PYTHONPATH=/cap", "-e", "PYTHONSAFEPATH=1"]
+        cmd += ["-e", "PYTHONPATH=/cap"]
+        # Without SAFEPATH a console script puts /cap/bin, where any package may add files, ahead of /cap. Only an
+        # installed tool has that folder; the reviewer's probes, which run the project from its own folder, do not.
+        if (pathlib.Path(cap) / "bin").is_dir():
+            cmd += ["-e", "PYTHONSAFEPATH=1"]
     if src:
         cmd += ["-w", "/src"]
     # The inner limit still applies when the runner itself is killed.
