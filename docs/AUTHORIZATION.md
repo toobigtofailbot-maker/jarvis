@@ -27,6 +27,9 @@ Not allowed by this: buying a server (see [ROADMAP](ROADMAP.md) for when one is 
 | No paid use by workers | API-key logins refused, API keys removed from the environment, pause at 95% or when included use ends, job budget per objective | `test_flags_and_metered_login_refused`, `test_no_api_keys_reach_the_worker`, `test_a_job_starts_only_with_subscription_room_and_a_reservation` |
 | Tools are pinned, screened and can be withdrawn | Capability gateway | `tests/e2e/test_capability.py` |
 | Only registered, unchanged skills reach workers | Digest check before each job | `test_changed_content_is_refused`, `test_absent_revoked_and_foreign_skills_are_refused` |
+| A project's memory is invisible to every other project, and private records to workers | Gateway: scope from the credential, before any search | `Memory.test_projects_and_roles_are_kept_apart` |
+| Only the owner's credential reads personal records or releases records between projects. It can do nothing else | Gateway | the same test, `Memory.test_a_shared_copy_lives_as_long_as_its_source_says_the_same` |
+| A step loads only what its contract names | The runner, from the trusted checkout; no contract, no work | `test_3_what_one_run_learned_reaches_the_next_and_only_by_contract`, `test_3_no_contract_no_work` |
 | A maker cannot accept its own work | Separate credentials and exact-head check in the gateway | `test_objective_to_acceptance_with_repair`, `test_credentials_and_roles` |
 
 Not enforced by code, only by instruction and review: what a person's own Claude or Codex session installs, buys, merges or sends. GitHub's ruleset refuses direct pushes, force pushes and red checks on `main`, but it does not ask for an approval, so the independent review is a rule and not a lock. A job that starts just below the 95% limit can also pass it, so paid credits stay switched off in the provider's account.

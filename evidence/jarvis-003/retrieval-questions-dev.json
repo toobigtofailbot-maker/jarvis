@@ -1,0 +1,172 @@
+{
+ "provider": "codex-cli 0.180.0",
+ "usage": {
+  "input_tokens": 12075,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1744,
+  "reasoning_output_tokens": 0
+ },
+ "facts": [
+  {
+   "number": 0,
+   "question": "What happened when lots of requests hit Hermes at once, and how will we know when the problem goes away?",
+   "task": "Investigate whether simultaneous submissions can create extra tasks. Document the experimental results and how future upstream improvements will be detected."
+  },
+  {
+   "number": 2,
+   "question": "Why do we need another pair of eyes after fixing security issues?",
+   "task": "Prepare the review procedure for changes to permissions and worker separation. Use previous findings to determine when another inspection is necessary."
+  },
+  {
+   "number": 4,
+   "question": "Why did the first online build fail when everything worked on our machines?",
+   "task": "Investigate the initial differences between local and hosted verification. Identify changes to resource allocation and developer checks that would prevent a repeat."
+  },
+  {
+   "number": 6,
+   "question": "Did the first trial actually show whether the planner could break a big job into smaller pieces?",
+   "task": "Assess which planning abilities the pilot demonstrated. Define what the next trial needs to exercise the remaining abilities."
+  },
+  {
+   "number": 8,
+   "question": "Did repeated fixes eventually satisfy the reviewer, and how should we decide which edge cases matter?",
+   "task": "Analyze the outcomes of the four repair experiments and identify why progress stalled. Recommend a practical standard for mandatory corrections and distinguish proposed changes from measured behavior."
+  },
+  {
+   "number": 10,
+   "question": "Where do my changes go when I restart a stuck piece of work?",
+   "task": "Compare how interrupted steps and whole objectives recover their previous edits. Identify any lost work and propose a regression test for the intended recovery behavior."
+  },
+  {
+   "number": 12,
+   "question": "Can we call a submission good enough once it passes the private checks?",
+   "task": "Compare the lead's independent test results with reviewer decisions across all four trials. Examine the consequences of any disagreement and define how results should be reported."
+  },
+  {
+   "number": 14,
+   "question": "Why did the test suite sometimes fail on different operating systems, and how did we catch a weakened check?",
+   "task": "Investigate intermittent failures in worker shutdown and activity monitoring across platforms. Verify that proposed repairs preserve the original test requirements."
+  },
+  {
+   "number": 16,
+   "question": "How can the online credential check fail when my checkout looks clean?",
+   "task": "Reproduce the hosted scanner's coverage before submitting a change. Determine how test data elsewhere in the repository affects results and how exemptions should be maintained."
+  },
+  {
+   "number": 18,
+   "question": "Who owns the task queue, and why can't we let other components submit jobs directly?",
+   "task": "Document the authoritative task store and permitted write path. Review concurrent submission evidence and identify what upstream guarantee could justify revisiting the design."
+  },
+  {
+   "number": 20,
+   "question": "Why is the same AI service doing both the coding and the review, and when could we use another one?",
+   "task": "Assess which authenticated providers can safely fill the implementation and review roles on this machine. Document the separation requirements for introducing an alternative."
+  },
+  {
+   "number": 22,
+   "question": "How do we decide how much work a project gets and when to take a break?",
+   "task": "Explain how job allowances and subscription consumption interact. Review the previous scheduling approach and identify when the current approach would need reconsideration."
+  },
+  {
+   "number": 24,
+   "question": "Which Python checker performed better in our trials, and by how much?",
+   "task": "Prepare a tool selection note using the recorded Python lint benchmark. Compare detection accuracy, incorrect reports and processing time, and specify how a future replacement should qualify."
+  },
+  {
+   "number": 26,
+   "question": "Why was that one apparent credential leak allowed through, and how narrowly was it excluded?",
+   "task": "Audit the existing scanner exemption. Establish what triggered the match and confirm exactly which repository content the exemption covers."
+  },
+  {
+   "number": 28,
+   "question": "How do we keep a worker from picking up the owner's personal instructions automatically?",
+   "task": "Review how Codex discovers optional guidance and interprets references in job prompts. Document the safeguards needed to keep worker access within the approved catalog and when they could be simplified."
+  },
+  {
+   "number": 30,
+   "question": "If a reviewer wants to try a small experiment, who actually runs the code?",
+   "task": "Document the workflow for resolving a review concern through an executable example. Account for the review environment's capabilities and explain how the result should be obtained."
+  },
+  {
+   "number": 32,
+   "question": "Why did we put off using TokenEconomizer, and what would make it worth another look?",
+   "task": "Evaluate the recorded problems with the proposed context-saving tool. Define the release improvements and practical validation needed before reconsidering it."
+  },
+  {
+   "number": 34,
+   "question": "Why do branches that aren't being worked on need matching rules for ignored credential warnings?",
+   "task": "Investigate how repository-wide scanning affects independent development branches. Document the maintenance policy for approved exclusions and the condition that would allow it to change."
+  },
+  {
+   "number": 36,
+   "question": "How do I bring the service back after the machine goes down and see what's still unresolved?",
+   "task": "Write a recovery checklist for a gateway or host outage. Include the startup command, handling of uncertain operations and a way to check the remaining count."
+  },
+  {
+   "number": 38,
+   "question": "What should a sender do when the entry point returns a 503 and can't tell whether the request went through?",
+   "task": "Write client recovery guidance for an incoming event that receives an uncertain service-unavailable response. Specify what the sender should do with the original event."
+  },
+  {
+   "number": 40,
+   "question": "How do I find out why a task got stuck and get it moving again without losing track of its edits?",
+   "task": "Create an operator checklist for diagnosing and reopening blocked work. Cover the required authorization, renewed limits and differences in where each kind of work resumes."
+  },
+  {
+   "number": 42,
+   "question": "Why is my project still waiting for sorting, and where can I see what went wrong?",
+   "task": "Investigate an objective that remains in triage. Locate its diagnostic records and document how another planning attempt is triggered."
+  },
+  {
+   "number": 44,
+   "question": "What do I do if a worker's access secret leaks, and when will the old one stop working?",
+   "task": "Prepare an incident response procedure for compromised maker-a credentials. Include the replacement command and the point at which the previous credential becomes invalid."
+  },
+  {
+   "number": 46,
+   "question": "What can a developer do on their own when trying out a new dependency locally?",
+   "task": "Draft a checklist for evaluating a library inside a project's development environment. Cover permitted activities, isolation, supply-chain checks, network access and recovery requirements."
+  },
+  {
+   "number": 48,
+   "question": "When can the system make routine changes in production on its own, and what safeguards have to be ready?",
+   "task": "Assess whether a deployment workflow qualifies for unattended operation. Identify the required account boundaries, review arrangements, validation and recovery mechanisms."
+  },
+  {
+   "number": 50,
+   "question": "Can we add a free developer tool or extension ourselves, and what details do we need to keep about it?",
+   "task": "Prepare onboarding guidance for engineering utilities and worker extensions. Determine which registries, provenance records, cost restrictions and rollback arrangements apply."
+  },
+  {
+   "number": 52,
+   "question": "When should I keep working without checking in, and when do I need to ask the owner?",
+   "task": "Write decision guidance for a developer carrying an objective through completion. Distinguish routine work from situations that require escalation."
+  },
+  {
+   "number": 54,
+   "question": "How do we make sure a worker can't get at administrative secrets or alter the running system's records?",
+   "task": "Trace the startup safeguards that protect privileged credentials and operational data from workers. Identify how failed verification is handled and which test demonstrates the behavior."
+  },
+  {
+   "number": 56,
+   "question": "What keeps unapproved tool versions out, and how can we take a tool out of circulation?",
+   "task": "Audit the enforcement mechanism for engineering tool admission and withdrawal. Locate the end-to-end tests that demonstrate these controls."
+  },
+  {
+   "number": 58,
+   "question": "What stops the person or agent that wrote a change from signing off on it themselves?",
+   "task": "Trace the approval workflow from implementation through final acceptance. Identify how reviewer identity and the submitted revision are verified, along with the tests covering those guarantees."
+  }
+ ],
+ "unrelated": [
+  "How do I keep pancakes fluffy after they come off the griddle?",
+  "Which vegetables grow well on a shaded balcony?",
+  "What is the best way to pack a suitcase for a weeklong train trip?",
+  "How can I tell when homemade bread has finished rising?",
+  "When should I prune a lemon tree in a warm climate?",
+  "What are some quiet seaside towns to visit in Portugal?",
+  "How do I stop fresh basil from wilting in the refrigerator?",
+  "What should I bring on a day hike in rainy weather?"
+ ]
+}

@@ -4,7 +4,7 @@ Small tasks can go to a free model through [FreeLLMAPI](https://github.com/tashf
 ## What may be sent
 Public text, and JARVIS source code and technical project context (the owner's authorization of 2026-12-31). Assume a provider may keep it, read it and train on it.
 
-Never: credentials, tokens or keys; personal data; anything from another project, above all trading material; raw logs or transcripts. A screen refuses values held in this checkout's `.env` or in secret-named environment variables, common secret shapes, email addresses, home paths and a few trading words. It cannot tell whose a text is, does not detect other personal data and cannot find every secret, so the sender declares with `--shareable` and answers for it. The screen also refuses some harmless code, such as a line that assigns something named `token`; do that work natively and do not edit text to get it through.
+Never: credentials, tokens or keys; personal data; anything from another project, above all trading material; memory records; raw logs or transcripts. A screen refuses values held in this checkout's `.env` or in secret-named environment variables, common secret shapes, email addresses, home paths and a few trading words. It cannot tell whose a text is, does not detect other personal data and cannot find every secret, so the sender declares with `--shareable` and answers for it. The screen also refuses some harmless code, such as a line that assigns something named `token`; do that work natively and do not edit text to get it through.
 
 An answer is untrusted text. It is not evidence, a review verdict or a test result, and it grants nothing. Hermes workers have no network and do not use this; controlled benchmark runs never do.
 

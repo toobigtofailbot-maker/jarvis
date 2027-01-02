@@ -1,0 +1,11 @@
+{
+ "runtime": "Claude, as a fresh agent inside the lead's session",
+ "date": "2027-01-01",
+ "sides": {"before": "7447c63c06932ed3ea5e23a5a97b2b29c23e6bf9", "after": "3e755dd"},
+ "questions": "the six of experiments/walk.py",
+ "runs": [
+  {"side": "before", "right": 6, "tool_calls": 2, "total_tokens": 78167, "seconds": 16},
+  {"side": "after", "right": 6, "tool_calls": 4, "total_tokens": 77220, "seconds": 16}
+ ],
+ "limits": "One run per side, judged by reading. The host also loaded the AGENTS.md of the enclosing new checkout on both sides, so the old side was not blind to the new structure. Most of the tokens are the host's own fixed part. This shows that the structure can be walked by Claude, not that it saves anything there."
+}

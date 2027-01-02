@@ -7,3 +7,6 @@ d504cadb5fb34b2fc703ede1ed7dd9853cf7b916:tests/test_delegate.py:generic-api-key:
 6d69f4a19a6ddee6113474825e1ea8219becc992:tests/test_delegate.py:generic-api-key:123
 # Reviewed false positive: the public commit id of microsoft/TokenEconomizer that was tried (git ids are not keys).
 fd17f4f637fdb83f688b891c6d2ffcb13032531f:evidence/jarvis-003/optimisers.json:generic-api-key:4
+# Reviewed false positives: invented values the memory screen must refuse (tests/test_memory.py). Since split in the file.
+59ab3ec8d38e448b0090c3fda26a9ccc25718cef:tests/test_memory.py:generic-api-key:409
+59ab3ec8d38e448b0090c3fda26a9ccc25718cef:tests/test_memory.py:stripe-access-token:410

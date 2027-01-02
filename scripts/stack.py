@@ -2,8 +2,11 @@
 import argparse, hashlib, json, os, pathlib, secrets, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PRINCIPALS = [(f"{role}-{p}", project, role) for p, project in (("a", "jarvis"), ("b", "sandbox"))
-              for role in ("ingress", "maker", "checker", "operator")]
+TAG = os.environ.get("JARVIS_TAG", "dev")       # another tag lets a branch be built and tested beside the live runtime
+PROJECTS = json.loads((ROOT / "config/projects.json").read_text(encoding="utf-8"))
+# One identity per role and project, and one for the owner, who alone reads personal memory and releases records between projects.
+PRINCIPALS = [(f"{role}-{p['key']}", name, role) for name, p in PROJECTS.items() for role in ("ingress", "maker", "checker", "operator")] + [
+    ("owner", "owner", "owner")]
 
 
 def keys(state, rotate=()):
@@ -29,11 +32,13 @@ def compose(state, *args, stack="jarvis", port=8787, **kw):
 BACKUP = """
 import io, pathlib, sqlite3, sys, tarfile, tempfile
 state = pathlib.Path('/state')
-files = [state / 'control.sqlite', *sorted((state / 'hermes').rglob('*.db')), *sorted((state / 'hermes').rglob('board.json'))]
+files = [state / 'control.sqlite', *sorted((state / 'hermes').rglob('*.db')), *sorted((state / 'hermes').rglob('board.json')), 
+         # Everything memory holds, the markers of deleted words and a half-done erasure too, but no half-written file.
+         *sorted(f for f in (state / 'memory').rglob('*') if f.is_file() and f.suffix != '.tmp')]
 with tarfile.open(fileobj=sys.stdout.buffer, mode='w|gz') as tar, tempfile.TemporaryDirectory() as tmp:
     for f in files:
         copy = f
-        if f.suffix != '.json':
+        if f.suffix in ('.sqlite', '.db'):
             copy = pathlib.Path(tmp) / 'copy'
             copy.unlink(missing_ok=True)
             src, dst = sqlite3.connect(f), sqlite3.connect(copy)
@@ -66,7 +71,7 @@ def restore(state, path, **opts):
 
 
 def build():
-    jobs = [subprocess.Popen(["docker", "build", "-q", "-f", str(ROOT / f"infra/{d}/Dockerfile"), "-t", f"jarvis-{t}:dev", str(ROOT)])
+    jobs = [subprocess.Popen(["docker", "build", "-q", "-f", str(ROOT / f"infra/{d}/Dockerfile"), "-t", f"jarvis-{t}:{TAG}", str(ROOT)])
             for d, t in (("hermes", "hermes"), ("verifier", "sandbox"))]
     if any([j.wait() for j in jobs]):
         sys.exit("image build failed")
