@@ -513,6 +513,13 @@ class Addresses(Store):
         d = discovery.capture({"text": "see https://maps.example.com/@51.5,-0.9,15z"})[0]
         self.assertEqual(len({a, b, c, d}), 4)
 
+    def test_a_link_inside_the_note_belongs_to_the_reel_on_the_first_line(self):
+        self.file("inbox/a.txt", REEL + "?x=1\nCompare with https://github.com/a/b\nand say which is better")
+        self.assertEqual(discovery.sync()["errors"], [])
+        [item] = discovery.items()
+        self.assertEqual(item["id"], "instagram:AbC_123-x")
+        self.assertEqual(item["seen"][0]["note"], "Compare with https://github.com/a/b\nand say which is better")
+
     def test_pages_told_apart_after_the_hash_are_not_merged(self):
         with self.assertRaises(ValueError):
             discovery.capture({"url": "https://example.org/#/item/one"})

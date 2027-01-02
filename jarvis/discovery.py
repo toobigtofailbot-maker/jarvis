@@ -202,6 +202,9 @@ def rows(path):
         data = json.loads(body)
         data = data.get("items", data) if isinstance(data, dict) else data
         return data if isinstance(data, list) else [data]
+    first, _, rest = body.strip().partition("\n")
+    if LINK.fullmatch(first.strip()) and rest.strip():      # the shortcut: one link, then the owner's note about it
+        return [{"url": first.strip(), "note": rest.strip()}]
     links = LINK.findall(body)
     words = LINK.sub("", body).strip(" ,\n")      # one post's record does not carry another's address
     return [{"url": link, "note": words} for link in links] if len(links) > 1 else [{"text": body}]
