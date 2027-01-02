@@ -12,7 +12,7 @@
 | One reviewed exception in the secret scan | The match was a public commit id; the exception names one line of one commit | |
 | Workers are offered at most three skills by name and open them themselves | Loading everything costs context on every job, and only a printed file proves use | Skills are shown to help more when pasted in |
 | Codex's own skill listing is off and `$name` mentions are broken up in prompts | Codex offers and pastes in every personal skill of the owner, past the registry | Codex gets a per-run allowlist |
-| A skill receipt grants nothing | Reading advice is not evidence that work is right; gates look at the commit | Never |
+| A skill receipt grants nothing; a missing one holds the result | Reading advice is not evidence that work is right, so acceptance still looks at the commit. The owner asked for routing to be required, so a worker that did not load its offered skills is asked once more and then fails | The extra job costs more than the skills help, on real jobs |
 | Checkers ask for probes, the runner runs them | A checker has no Python of its own, and a doubt settled by running code beats one settled by reading | |
 | The WP skills run as labelled equivalents | The originals are wrappers around scripts in the trading repositories, which stay isolated | Never |
 | TokenEconomizer deferred | False alarms when failures differ only in numbers, and it would hide skills that sessions had not opened. On 102 real jobs its loop guard was silent, rightly, so it would have saved nothing | Real jobs that loop |
