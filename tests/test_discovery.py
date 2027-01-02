@@ -291,7 +291,7 @@ class Fourth(Store):
             discovery.sync()
 
     def test_an_interrupted_merge_is_finished_by_the_next_sync(self):
-        clip = self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
+        self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
         discovery.sync()
         discovery.capture({"url": "https://www.instagram.com/p/ABC/"})
         with mock.patch.object(pathlib.Path, "unlink", side_effect=PermissionError):
@@ -464,7 +464,7 @@ class LinkFirst(Store):
         with self.assertRaises(ValueError):
             discovery.analyze(visual=True)
         for nothing in ({"failures": {"visual": "timeout"}}, {"visual": [None]}, {"visual": {"description": " "}}, {"failures": None}):
-            empty = lambda path, out, models: nothing
+            empty = lambda path, out, models, nothing=nothing: nothing
             self.assertIn(item["id"], discovery.analyze(item["id"], tool=empty, visual=True)["failed"])
         self.assertEqual(discovery.load(item["id"])["evidence"]["visual"], "a terminal")
 

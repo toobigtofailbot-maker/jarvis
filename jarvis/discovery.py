@@ -277,11 +277,11 @@ def export_files(path, stats):
         with zipfile.ZipFile(path) as z:
             for info in z.infolist():
                 if (name := info.filename.rsplit("/", 1)[-1]) in wanted:
-                    take(name, info.file_size, lambda: z.read(info))
+                    take(name, info.file_size, lambda info=info: z.read(info))
     else:
         for f in (path.rglob("*.json") if path.is_dir() else [path]):
             if f.name in wanted and inside(f):
-                take(f.name, f.stat().st_size, lambda: read(f, MAX_EXPORT))
+                take(f.name, f.stat().st_size, lambda f=f: read(f, MAX_EXPORT))
     return found
 
 
