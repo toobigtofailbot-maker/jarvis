@@ -86,12 +86,12 @@ Admission would refuse it: it has dependencies, and one of them (`odfpy`) ships 
 |---|---|---|
 | 1. Find: `capability hub <words>` | yes | nothing |
 | 2. Write the need: licences, grants, cases, candidates | drafts it; the cases are the acceptance | a person or an independent checker must agree the cases before they count. Hub hits are not fed in automatically |
-| 3. Screen licence, age, size, digest, grants | yes, deterministic | only a PyPI wheel with no dependencies. No npm, no pinned git, no `oci` or `mcpb` |
+| 3. Screen licence, age, size, digest, grants | yes, deterministic | PyPI wheels only; dependencies only as a locked, screened set (added after this assessment). No npm, no pinned git, no `oci` or `mcpb` |
 | 4. Install in the sandbox | yes | same limit; no desktop applications in the image |
 | 5. Test against a baseline | yes. **Added here:** `cases`, including files the tool writes, read in a second container; one missed refusal rejects | was linter-only before. No multi-step or MCP cases |
 | 6. Activate, lock, revoke | yes (`adopt`) | `config/capabilities.lock.json` is a reviewed file, so the change still goes through a pull request |
 
-The next missing check is a dependency set locked by digest and screened package by package. It widens what may run, so it is its own reviewed change, not part of this one.
+The dependency check named here as missing was added in a follow-up change: see [ADOPT LOOP](../../docs/ADOPT_LOOP_2_1_R.md).
 
 ## Not done
 - Nothing was activated and no harness path for git or desktop applications was built.

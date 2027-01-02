@@ -42,6 +42,13 @@ class Hub(unittest.TestCase):
         run.assert_not_called()
         popen.assert_not_called()
 
+    def test_a_flood_of_listings_is_cut_and_counted(self):
+        flood = [{"name": f"sheet{i}", "description": "spreadsheet"} for i in range(40_000)]
+        pages = [json.dumps({"clis": flood}).encode(), b'{"clis": []}', b'{"servers": []}']
+        with mock.patch.object(capability, "fetch", side_effect=pages):
+            got = capability.hub(["spreadsheet"])
+        self.assertEqual((len(got["matches"]), got["omitted"]), (capability.MAX_MATCHES, 40_000 - capability.MAX_MATCHES))
+
     def test_a_broken_catalogue_does_not_stop_adoption(self):
         with mock.patch.object(capability, "fetch", return_value=b"[]"):
             self.assertIn("unavailable", capability.Capabilities.hub(None, {"hub": ["x"]}))

@@ -29,6 +29,7 @@ def suites(chosen):
             yield f"e2e:scripted-worker {shard}", [py, "tests/e2e/test_objective.py", *(f"-ktest_{n}_" for n in shard)]
     if "capability" in chosen:
         yield "capability", [py, "tests/e2e/test_capability.py"]
+        yield "capability:locked", [py, "tests/e2e/test_locked_dependencies.py"]
 
 
 def execute(item):
