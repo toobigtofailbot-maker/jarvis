@@ -27,6 +27,9 @@ python -m jarvis.discovery digest
  "claims": [{"claim": "...", "status": "verified", "source": "https://..."}], "next_action": "...", "tested": "..."}
 ```
 
+## A link without its video
+Nothing downloads from Instagram. Meta's [oEmbed](https://developers.facebook.com/docs/instagram-platform/oembed/) returns only embed code and allows no other use of it; [Business Discovery](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/business-discovery/) lists a professional account's media by username and cannot look up a post by its address (checked 2027-01-01). So a link is researched from its note or its export caption, with public searches that never quote them, and the digest says the content was not seen.
+
 ## Install the media tools once
 `media.py` and `requirements.lock` arrive with the video-analysis pull request (pull request 20). Until then `analyze` reports a failure.\n\nThe visual description is optional and slow (6 to 8 minutes a clip in that pull request's measurements): without `vlm/` in the models folder it is skipped and reported as missing.
 

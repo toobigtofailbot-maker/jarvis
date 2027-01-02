@@ -315,6 +315,17 @@ class Fourth(Store):
             self.assertEqual(discovery.main(["sync"]), 0)
 
 
+class LinkOnly(Store):
+    def test_the_digest_says_what_a_link_decision_rests_on(self):
+        noted, _ = discovery.capture({"text": "a tool for subtitles " + REEL})
+        discovery.capture({"url": "https://www.instagram.com/reel/bare111/"})
+        discovery.assess(noted, {"project": "jarvis", "candidate": "a/b", "disposition": "REFERENCE", "reason": "r"})
+        text = discovery.report()
+        self.assertIn("based on: a note; the content itself was not seen", text)
+        self.assertIn("- https://www.instagram.com/reel/bare111/", text)
+        self.assertNotIn("- https://www.instagram.com/reel/AbC_123-x/", text)
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})

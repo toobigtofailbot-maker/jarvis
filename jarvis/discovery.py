@@ -578,6 +578,18 @@ def summary():
             "waiting_for_decision": [i["id"] for i in all_items if not i["assessments"]]}
 
 
+def basis(item):
+    """What a decision could actually rest on, so a bare link is never read as a watched video."""
+    evidence = item.get("evidence") or {}
+    noted = {s["source"] == "instagram-export" for s in item["seen"] if s["note"] and s["source"] != "media-folder"}
+    have = [text for there, text in (
+        (False in noted, "a note"), (True in noted, "the caption in the export"),
+        (item["kind"] == "idea", "the idea itself"), ((evidence.get("speech") or {}).get("segments"), "speech"),
+        (evidence.get("screen_text"), "on-screen text"), (evidence.get("visual"), "a description of the picture")) if there]
+    unseen = item["kind"] != "idea" and not evidence
+    return (", ".join(have) or "the address only") + ("; the content itself was not seen" if unseen else "")
+
+
 def report():
     """A readable digest in the private folder, so it can be opened on the phone."""
     s, line = summary(), lambda t: " ".join(t.split())[:300]
@@ -585,10 +597,16 @@ def report():
            f"Decisions: {s['decisions']}", "",
            f"Waiting for media: {len(s['waiting_for_media'])}. Waiting for analysis: {len(s['waiting_for_analysis'])}. "
            f"Waiting for a decision: {len(s['waiting_for_decision'])}.", ""]
+    everything = {i["id"]: i for i in items()}
+    bare = [i for i in everything.values() if not i["assessments"] and basis(i).startswith("the address only")]
+    if bare:
+        out += ["## Nothing to go on yet: share these again with a line about them"]
+        out += [f"- {line(i['payload'].get('url') or i['id'])}" for i in bare] + [""]
     for name, found in sorted(s["candidates"].items()):
         out.append(f"## {line(name)}")
         for item_id, a in found:
             out.append(f"- {a['disposition']} for {a['project']} (from {item_id}): {line(a['reason'])}")
+            out.append(f"  - based on: {basis(everything[item_id])}")
             out += [f"  - next: {line(a['next_action'])}"] if a["next_action"] else []
     text = "\n".join(out) + "\n"
     write(home() / "DIGEST.md", text)
