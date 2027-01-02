@@ -342,10 +342,10 @@ def add_media(path, item_id=None, linked=None):
         raise ValueError("not a supported media file")
     sha = file_sha(path)
     existing = items()
-    # The whole post code, and the longest one that fits: ABC is not a match for ABC123.mp4.
+    # The whole post code: ABC is not a match for ABC123.mp4. A name with two codes settles nothing.
     named = [i for i in existing if i["id"].startswith("instagram:")
              and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_-])", path.stem)]
-    post = max(named, key=lambda i: len(i["id"]), default=None) if linked is None else load(linked) if linked else None
+    post = (named[0] if len(named) == 1 else None) if linked is None else load(linked) if linked else None
     here = {"path": str(path.resolve()), "sha256": sha}
 
     def arrived(target):        # every file name the material came in under stays on record
@@ -391,13 +391,13 @@ def add_clip(path, words, errors):
 
     `words` is None when the text beside it could not be read."""
     where = f"{path.parent.name}/{path.name}"
-    linked, found = None, re.findall(r"https://\S+", words or "")
+    linked, found = None, re.findall(r"(?i)https://\S+", words or "")
     if words is None:
         linked = ""
         errors.append(f"{where}: the text beside it could not be read, so it was not joined")
     elif len(found) == 1:
         try:
-            linked = capture({"text": words}, "iphone")[0]
+            linked = capture({"url": found[0], "note": words.replace(found[0], "").strip()}, "iphone")[0]
         except ValueError:
             linked = ""
             errors.append(f"{where}: the link beside it was refused")
@@ -405,8 +405,8 @@ def add_clip(path, words, errors):
         linked = ""      # the file name must not decide what the owner's links left open
         errors.append(f"{where}: several links beside it, so it was not joined")
     item_id, new = add_media(path, linked=linked)
-    # Words that named several posts are about none of them in particular; they stay in their file.
-    if (words or "").strip() and not linked and (linked is None or item_id.startswith("media:")):
+    # Words whose links were not followed stay in their file only: a record could later carry them to the wrong post.
+    if (words or "").strip() and linked is None:
         put(item_id, "media", {}, {"source": "iphone", "collection": None, "collection_id": None,
                                   "note": unshare(clean(words)), "topic": None, "saved_at": None, "event_id": None})
     return new

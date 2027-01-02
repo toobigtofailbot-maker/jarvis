@@ -410,6 +410,14 @@ class FromThePhone(Store):
         self.assertEqual(len(discovery.sync()["errors"]), 1)
         self.assertNotIn("SECONDTEXT", json.dumps(discovery.items()))
 
+    def test_mixed_case_links_and_a_name_with_two_codes_join_nothing(self):
+        for code in ("AAA", "BBB"):
+            discovery.capture({"url": f"https://www.instagram.com/reel/{code}/"})
+        self.clip("AAA BBB")
+        self.clip("c", "https://www.instagram.com/reel/AAA/ HTTPS://www.instagram.com/reel/BBB/")
+        discovery.sync()
+        self.assertFalse(any(i.get("media") for i in discovery.items() if i["id"].startswith("instagram:")))
+
     def test_sharing_the_video_again_with_the_link_joins_it(self):
         self.clip("a")
         discovery.sync()
