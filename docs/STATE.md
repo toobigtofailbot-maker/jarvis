@@ -3,7 +3,10 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 
 ## Now
 - JARVIS-001 is merged. JARVIS-002 is merged (pull request 2, `7447c63`, the same tree as the reviewed head `1f29a32`).
-- Three objectives ran with real workers at the reviewed harness `f09c222`, the first part of one at `491ce1a`. Two are accepted and their code is in `main`. One is not. Results, limits and open points: [report](../evidence/jarvis-002/REPORT.md).
+- JARVIS-003 is built and waits for the authorised reviewer in pull request 8: private memory, ICM context, a steadier harness, and improvements that JARVIS gives itself. Results, limits and open points: [report](../evidence/jarvis-003/REPORT.md).
+- Small tasks can go to free models (`903465b`): [FREE_MODELS](FREE_MODELS.md). JARVIS-003 did not use them.
+- JARVIS-003 ran on a separate runtime. The workstation's own runtime still uses the version of JARVIS-002 and has no memory store yet.
+- Objectives of JARVIS-002 ([report](../evidence/jarvis-002/REPORT.md)):
 
 | Objective | Task | Result |
 |---|---|---|
@@ -17,7 +20,10 @@ Updated 2027-01-01. Git and Hermes win over this file when they disagree.
 - Nothing is deployed. No server was bought.
 
 ## Next
-1. JARVIS-003 XL, authorised by the owner on 2027-01-01 and including the proposals at the end of [MIRROR](MIRROR.md), is pull request 8. It is not merged and keeps its own records.
+1. Independent reviewer: assess and squash merge the pull request of JARVIS-003.
+2. Then rebuild the workstation's runtime from `main`: back up, `stack.py build`, `stack.py up`. Old lessons move into memory by themselves, and `.state/tokens/owner` appears.
+3. Run `python -m jarvis.improve --rounds N` on confirmed improvements. Two in a row without repairing the harness is the first condition for a server ([ROADMAP](ROADMAP.md)).
+4. Connect a first real second project, after the owner has named it ([OPERATIONS](OPERATIONS.md)).
 
 ## To continue on the workstation
 1. After a computer restart: `docker start jarvis-gateway-1 jarvis-worker-a-1 jarvis-worker-b-1 jarvis-verifier-a-1`.

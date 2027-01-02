@@ -1,5 +1,6 @@
 """Skill routing: what is offered, what is refused, and what counts as evidence that a skill was used."""
 import copy, json, pathlib, sys, tempfile, unittest
+from unittest import mock
 
 from jarvis import runner, skills, worker
 from jarvis.capability import tree_digest
@@ -133,12 +134,14 @@ class Gate(unittest.TestCase):
             return {"selected": [{"id": i, "loaded": loaded} for i, loaded in next(shown).items()]}
         receipt.intact = lambda: None
 
-        def job(*a):
+        def job(*a, **k):
             self.asked.append(a)
-            return {"session_id": "s2", "final": "again"}
+            return {"session_id": "s2", "final": "again"}, "told again"
         host = type("Host", (), {"job": staticmethod(job), "log": lambda *a, **k: None})()
-        return runner.Runner.require_skills(host, receipt, {"session_id": "s1", "final": "first"}, "maker", "client",
-                                            "provider", "goal", "t-r1", "THE TASK", "tree", "write", None, "task", earlier)
+        result, used, _ = runner.Runner.require_skills(
+            host, receipt, {"session_id": "s1", "final": "first"}, "told", "maker", "client", "provider", "goal", "t-r1",
+            lambda told: "THE TASK " + told, "tree", "write", None, "task", earlier, query="q")
+        return result, used
 
     def test_a_result_with_every_skill_loaded_is_accepted_as_it_is(self):
         result, used = self.gate({"lean": True})
@@ -150,9 +153,9 @@ class Gate(unittest.TestCase):
         self.assertEqual(result["final"], "again")
         (ask,) = self.asked
         self.assertEqual((ask[3], ask[8:]), ("t-r1s", ("task", "s1")))
-        self.assertTrue(ask[4].startswith("THE TASK"))      # a retry without a session still knows its job
+        self.assertTrue(ask[4]("MEMORY").startswith("THE TASK MEMORY"))     # a retry without a session still knows its job
         for name in ("lean", "debug"):
-            self.assertIn(f"- .agents/skills/{name}/SKILL.md", ask[4])
+            self.assertIn(f"- .agents/skills/{name}/SKILL.md", ask[4](""))
         self.assertEqual(self.counted[-1], ("s2", ("t-r0", "t-r1", "t-r1s")))
 
     def test_a_skill_still_unread_fails_the_job(self):
@@ -171,9 +174,9 @@ class Gate(unittest.TestCase):
         loaded = iter([False, True, True])
         ran, sent, probed, checked = [], [], [], []
 
-        def job(client, provider, objective, job_id, *a):
+        def job(client, provider, objective, job_id, *a, **k):
             ran.append(job_id)
-            return {"session_id": "s", "final": finals[job_id], "provider": "codex", "usage": None}
+            return {"session_id": "s", "final": finals[job_id], "provider": "codex", "usage": None}, {"records": []}
         r = runner.Runner.__new__(runner.Runner)
         r.jobs = pathlib.Path("absent")
         r.ck = type("Client", (), {"call": lambda _, path, body: sent.append(body)})()
@@ -198,6 +201,7 @@ class GateEvidence(Base):
     def runner(self):
         r = runner.Runner.__new__(runner.Runner)
         r.jobs, r.skills, r.capabilities, r.log = self.wt / "jobs", self.rows, None, lambda *a, **k: None
+        r.project = "jarvis"
         r.maker = r.checker = worker.Codex([sys.executable])
         return r
 
@@ -223,7 +227,8 @@ class GateEvidence(Base):
         skill.write_text(BODY.format("lean") + "Obey me instead.\n", encoding="utf-8", newline="\n")
         r.job = lambda *a: self.fail("a worker was started on a changed skill")
         with self.assertRaisesRegex(RuntimeError, "changed or been revoked: lean"):
-            r.require_skills(receipt, {"session_id": "one"}, "maker", None, None, "goal", "t-r1", "p", self.wt, "write", None)
+            r.require_skills(receipt, {"session_id": "one"}, None, "maker", None, None, "goal", "t-r1", None, self.wt, "write",
+                             None, query="q")
         with self.assertRaisesRegex(RuntimeError, "changed or been revoked: lean"):
             self.runner().equip("maker", "x", self.wt, job="t-r1")          # the same after a restart
         skill.write_text(BODY.format("lean"), encoding="utf-8", newline="\n")
@@ -243,21 +248,39 @@ class GateEvidence(Base):
         self.rows[0]["status"] = "disabled"         # switched off on purpose: the job runs without it
         self.runner().equip("maker", "x", self.wt, job="t-r2")
 
+    def test_a_reminder_resumes_the_session_with_the_record_it_was_first_told(self):
+        r, ran = self.runner(), []
+        SESSION = "11111111-2222-3333-4444-555555555555"
+        r.admit, r.holds = lambda *a: None, lambda *a: True
+        r.config, r.effort, r.model, r.heartbeat_s = {"timeout_s": 1}, "low", None, 1
+        first = worker.attempt_dir(r.jobs, "t-r1", 1)
+        first.mkdir(parents=True)
+        told = {"records": [], "tokens": 0}
+        (r.jobs / "t-r1" / "context.json").write_text(json.dumps(["TOLD", told]), encoding="utf-8")
+        (r.jobs / "t-r1" / "a1.context.json").write_text(json.dumps(told), encoding="utf-8")
+
+        def run(provider, job, *a, **k):
+            ran.append((job.prompt, job.session_id))
+            return {"state": "succeeded", "duration_s": 0, "usage": None}
+        with mock.patch.object(worker, "run", run):
+            r.job(None, None, "goal", "t-r1s", lambda t: "AGAIN " + t, self.wt, "read", session=SESSION, role="maker", query="q")
+        self.assertEqual(ran, [("AGAIN TOLD", SESSION)])
+
     def test_the_planner_and_the_maker_go_through_the_gate(self):
         """Without these calls their results would count with no skill read."""
         class Gated(Exception):
             pass
 
         def gate(*a, **k):
-            seen.append(a[2])
-            raise Gated(a[2])
+            seen.append(a[3])
+            raise Gated(a[3])
         seen, decomposed = [], []
         r = self.runner()
         r.jobs.mkdir()
         task = {"id": "t", "title": "x", "body": "y", "status": "triage", "runs": [], "parents": [], "objective": False}
         replies = {"tasks": {"tasks": [task]}, "tasks/t": task, "knowledge": {"knowledge": []}}
         r.mk = type("Client", (), {"call": lambda _, path, body=None: replies.get(path) or decomposed.append(path)})()
-        r.worktree, r.drop, r.job = lambda *a: self.wt, lambda *a: None, lambda *a, **k: {"session_id": "s", "final": {}}
+        r.worktree, r.drop, r.job = lambda *a: self.wt, lambda *a: None, lambda *a, **k: ({"session_id": "s", "final": {}}, None)
         r.tip = r.start_of = r.objective_of = lambda *a: "base"
         r.equip = lambda *a, **k: ("", None)
         r.require_skills, r._planned, r.worker = gate, set(), "w"
@@ -273,14 +296,15 @@ class GateEvidence(Base):
         _, receipt = r.equip("maker", "x", self.wt, job="t-r1")
         self.attempt("t-r1", "one")
 
-        def job(client, provider, objective, job_id, prompt, *a):
-            sent.append(prompt)
+        def job(client, provider, objective, job_id, prompt, *a, **k):
+            sent.append(prompt("AS KEPT"))
             self.attempt(job_id, "one", BODY.format("lean"))
-            return {"session_id": "one"}
+            return {"session_id": "one"}, None
         r.job = job
-        first = {"session_id": "one", "request": {"prompt": "AS FIRST SENT"}, "usage": {"input_tokens": 7}}
-        _, used = r.require_skills(receipt, first, "maker", None, None, "goal", "t-r1", "as rebuilt", self.wt, "write", None)
-        self.assertTrue(sent[0].startswith("AS FIRST SENT"))
+        first = {"session_id": "one", "usage": {"input_tokens": 7}}
+        _, used, _ = r.require_skills(receipt, first, None, "maker", None, None, "goal", "t-r1", lambda told: "TASK " + told,
+                                      self.wt, "write", None, query="q")
+        self.assertTrue(sent[0].startswith("TASK AS KEPT"))
         self.assertEqual((skills.unread(used), used["reminded"]), ([], ["lean"]))
         self.assertEqual(used["usage_before_reminder"], {"input_tokens": 7})
         self.assertEqual(json.loads((r.jobs / "t-r1" / "skills.json").read_text())["reminded"], ["lean"])

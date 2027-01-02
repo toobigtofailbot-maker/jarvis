@@ -6,7 +6,7 @@ import concurrent.futures as cf, datetime, json, os, pathlib, platform, re, subp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 E2E = ("137", "2456", "089")        # three networks each; a default Docker host has about 30 in all
-NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle")
+NATIVE = ("DefectReproduction", "Ingress", "Crash", "Authority", "Lifecycle", "Memory")
 
 
 def suites(chosen):
@@ -19,7 +19,7 @@ def suites(chosen):
             yield f"native:{c}", [
                 "docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--tmpfs", "/tmp:mode=1777", "-v", f"{ROOT.as_posix()}/jarvis:/opt/jarvis/jarvis:ro",
-                "-v", f"{ROOT.as_posix()}/tests:/opt/jarvis/tests:ro", "jarvis-hermes:dev",
+                "-v", f"{ROOT.as_posix()}/tests:/opt/jarvis/tests:ro", f"jarvis-hermes:{os.environ.get('JARVIS_TAG', 'dev')}",
                 "python", "-W", "ignore", "tests/native/test_native.py", c]
     if "isolation" in chosen:
         yield "isolation", [py, "tests/isolation/test_isolation.py"]
@@ -29,6 +29,15 @@ def suites(chosen):
             yield f"e2e:scripted-worker {shard}", [py, "tests/e2e/test_objective.py", *(f"-ktest_{n}_" for n in shard)]
     if "capability" in chosen:
         yield "capability", [py, "tests/e2e/test_capability.py"]
+
+
+def prepare(chosen):
+    """The stacks run the code baked into their images, so build them from this checkout first. Under its own tag, which
+    leaves the images of a running runtime alone."""
+    if {"native", "isolation", "e2e"} & set(chosen):
+        os.environ.setdefault("JARVIS_TAG", "verify")
+        if subprocess.run([sys.executable, str(ROOT / "scripts/stack.py"), "build"]).returncode:
+            sys.exit("the images could not be built from this checkout, so nothing was verified")
 
 
 def execute(item):
@@ -50,7 +59,9 @@ def git(*a):
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")       # a failure log may hold what this console cannot show
     chosen = sys.argv[1:] or ["unit", "native", "isolation", "e2e", "capability"]
+    prepare(chosen)
     with cf.ThreadPoolExecutor(12) as p:
         done = list(p.map(execute, suites(chosen)))
     report = {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),

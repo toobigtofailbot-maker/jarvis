@@ -33,6 +33,8 @@ class Control:
                 receipt TEXT, checker TEXT, at REAL, PRIMARY KEY(project,task,run));
             CREATE TABLE IF NOT EXISTS knowledge(seq INTEGER PRIMARY KEY, project TEXT, task TEXT, head TEXT,
                 lesson TEXT, at REAL, UNIQUE(project,task,head));
+            CREATE TABLE IF NOT EXISTS unlearned(project TEXT, task TEXT, run INTEGER, head TEXT, checker TEXT, body TEXT,
+                PRIMARY KEY(project,task,run));
             CREATE TABLE IF NOT EXISTS manifests(project TEXT, id TEXT, revision TEXT, body TEXT,
                 PRIMARY KEY(project,id,revision));
             CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY, project TEXT, actor TEXT, action TEXT,
@@ -44,6 +46,7 @@ class Control:
     def tx(self):
         c=sqlite3.connect(self.db,timeout=20,isolation_level=None)
         try:
+            c.execute("PRAGMA secure_delete=ON")       # SQLite otherwise leaves deleted text in the file
             c.execute("BEGIN IMMEDIATE")
             yield c
             c.commit()
@@ -52,7 +55,7 @@ class Control:
             raise
         finally:
             c.close()
-    def ingress(self,scope,source,event,payload):
+    def ingress(self,scope,source,event,payload,*,create=True):
         if not all(isinstance(x,str) and x.strip() for x in (scope.project,scope.actor,source,event)):
             raise ValueError("missing scoped identity")
         h=digest(payload)
@@ -61,6 +64,7 @@ class Control:
             if row:
                 if row[0]!=h: raise ValueError("event key collision")
                 return {"created":False,"state":row[1],"receipt":row[2]}
+            if not create: return None
             c.execute("INSERT INTO inbox(project,source,event,hash,payload) VALUES(?,?,?,?,?)",
                 (scope.project,source,event,h,json.dumps(payload,sort_keys=True)))
             return {"created":True,"state":"pending","receipt":None}
@@ -150,10 +154,19 @@ class Control:
         with self.tx() as c:
             r=c.execute("SELECT run,head,evidence,maker FROM handoffs WHERE project=? AND task=? ORDER BY run DESC LIMIT 1",(scope.project,task)).fetchone()
             return r and {"run":r[0],"head":r[1],"evidence":json.loads(r[2]),"maker":r[3]}
-    def verdict(self,scope,task,run,head,verdict,receipt):
+    def verdict(self,scope,task,run,head,verdict,receipt,learned=None):
+        """`learned` is kept until memory has it, so that a crash in between loses nothing."""
         with self.tx() as c:
+            if learned:
+                c.execute("INSERT OR REPLACE INTO unlearned VALUES(?,?,?,?,?,?)",(scope.project,task,run,head,scope.actor,json.dumps(learned)))
             c.execute("INSERT OR IGNORE INTO verdicts VALUES(?,?,?,?,?,?,?,?)",
                       (scope.project,task,run,head,verdict,json.dumps(receipt,sort_keys=True),scope.actor,time.time()))
+    def unlearned(self):
+        with self.tx() as c:
+            return [(*r[:5],json.loads(r[5])) for r in c.execute("SELECT project,task,run,head,checker,body FROM unlearned ORDER BY rowid").fetchall()]
+    def learned(self,project,task,run):
+        with self.tx() as c:
+            c.execute("DELETE FROM unlearned WHERE project=? AND task=? AND run=?",(project,task,run))
     def verdict_for(self,scope,task,run):
         with self.tx() as c:
             r=c.execute("SELECT head,verdict,checker FROM verdicts WHERE project=? AND task=? AND run=?",(scope.project,task,run)).fetchone()
@@ -173,10 +186,10 @@ class Control:
     def holds(self,scope,period,job,units):
         with self.tx() as c:
             return c.execute("SELECT 1 FROM reservations WHERE project=? AND period=? AND job=? AND units=?",(scope.project,period,job,units)).fetchone() is not None
-    def learn(self,scope,task,head,lesson):
+    def old_lessons(self):
+        """Lessons from before jarvis/memory.py held them. Nothing writes this table any more."""
         with self.tx() as c:
-            c.execute("INSERT OR IGNORE INTO knowledge(project,task,head,lesson,at) VALUES(?,?,?,?,?)",(scope.project,task,head,lesson,time.time()))
-    def recall(self,scope,limit=10):
+            return c.execute("SELECT project,task,head,lesson FROM knowledge ORDER BY seq").fetchall()
+    def drop_old_lesson(self,project,task,head):
         with self.tx() as c:
-            return [dict(zip(("task","head","lesson"),r,strict=True)) for r in c.execute(
-                "SELECT task,head,lesson FROM knowledge WHERE project=? ORDER BY seq DESC LIMIT ?",(scope.project,limit))]
+            c.execute("DELETE FROM knowledge WHERE project=? AND task=? AND head=?",(project,task,head))
