@@ -12,7 +12,7 @@ Some skill files in this repository are copies of other people's work. Each stay
 | code-simplifier, prompt-optimizer | 2025 Functional Software, Inc. dba Sentry | [Apache-2.0](licenses/sentry-skills-Apache-2.0.txt) | [getsentry/skills](https://github.com/getsentry/skills) `d18b7aa8ba878354e5c348310230e652f7690f9c` | both hosts |
 | post-patch-validation, by Scott Arciszewski | Trail of Bits | [CC BY-SA 4.0](licenses/trailofbits-skills-CC-BY-SA-4.0.txt) | [trailofbits/skills](https://github.com/trailofbits/skills) `442fc9d6c89b1e937e6f7a477e7071ea75fcbea4` | both hosts |
 | speckit-specify, speckit-plan, speckit-tasks | GitHub, Inc. | MIT, `LICENSE` in each folder | [github/spec-kit](https://github.com/github/spec-kit) `902ee5facce8791560e8e5a5eafbe9dee37cd2ea` | both hosts |
-| icm-architect | 2026 Jake Van Clief | MIT, `LICENSE` in each folder | [RinDig/icm-architect](https://github.com/RinDig/icm-architect) `8bc2f5610d3843b3ffa31a142effe6b6337fef3c` | both hosts |
+| icm-architect | 2026 Jake Van Clief | MIT, `LICENSE` in each folder | [RinDig/icm-architect](https://github.com/RinDig/icm-architect) `8bc2f5610d3843b3ffa31a142effe6b6337fef3c` | both hosts; `scripts/links.py` also as `_tools/links.py`, unchanged, license in `skills/originals/claude-code/icm-architect/LICENSE`. The `CONTEXT.md` files and templates under `context/` follow its method |
 
 ## Changes made to the copies
 - `codex/` copies of code-simplifier, prompt-optimizer, post-patch-validation, systematic-debugging and verification-before-completion: `SKILL.md` was modified by adding a "Codex installation compatibility boundary" section. The modified post-patch-validation is an adaptation and is itself offered under CC BY-SA 4.0.

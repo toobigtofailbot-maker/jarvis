@@ -10,11 +10,12 @@ x-locked: &locked
   pids_limit: 256
   mem_limit: 1g
   init: true
+  restart: unless-stopped      # comes back with Docker after a computer restart
 
 services:
   gateway:
     <<: *locked
-    image: jarvis-hermes:dev
+    image: jarvis-hermes:${JARVIS_TAG:-dev}
     user: "10001:10001"
     pids_limit: 400
     volumes: ["control:/state"]
@@ -29,7 +30,7 @@ services:
 
   worker-a:
     <<: *locked
-    image: jarvis-sandbox:dev
+    image: jarvis-sandbox:${JARVIS_TAG:-dev}
     user: "11001:11001"
     working_dir: /work/a
     volumes: ["work-a:/work/a"]
@@ -38,7 +39,7 @@ services:
 
   worker-b:
     <<: *locked
-    image: jarvis-sandbox:dev
+    image: jarvis-sandbox:${JARVIS_TAG:-dev}
     user: "11002:11002"
     working_dir: /work/b
     volumes: ["work-b:/work/b"]
@@ -47,7 +48,7 @@ services:
 
   verifier-a:
     <<: *locked
-    image: jarvis-sandbox:dev
+    image: jarvis-sandbox:${JARVIS_TAG:-dev}
     user: "12001:12001"
     network_mode: none
 

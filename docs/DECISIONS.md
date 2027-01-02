@@ -15,7 +15,11 @@
 | A skill receipt grants nothing | Reading advice is not evidence that work is right; gates look at the commit | Never |
 | Checkers ask for probes, the runner runs them | A checker has no Python of its own, and a doubt settled by running code beats one settled by reading | |
 | The WP skills run as labelled equivalents | The originals are wrappers around scripts in the trading repositories, which stay isolated | Never |
-| TokenEconomizer deferred | False alarms when failures differ only in numbers, and it would hide skills that sessions had not opened | A release that fixes both, measured on real jobs |
-| SkillOpt may only propose edits | Its gate accepted an edit that widened authority | Its gate checks authority as well |
+| TokenEconomizer deferred | False alarms when failures differ only in numbers, and it would hide skills that sessions had not opened. On 102 real jobs its loop guard was silent, rightly, so it would have saved nothing | Real jobs that loop |
+| SkillOpt may only propose edits | Its gate accepted an edit that widened authority. Given the scores of our review trial it agreed with the choice made by hand | Its gate checks authority as well |
+| Memory is our own small store, not Hermes' | Hermes' built-in memory has no provenance, project scope or search, and loads everything into every session | Hermes offers scoped records with evidence |
+| Records are found with SQLite's BM25, ten at most | On 58 fresh questions it found the right record in 66% of cases; the ten newest 17%, plain word overlap 66%, model2vec embeddings 74% with a quarter more text and a new dependency. The last three do not differ reliably at this size | A few hundred real records show a gap |
+| Nothing merges by itself | Shared words cannot tell a contradiction from a repetition | A checker is measured to tell them apart |
+| The review rule stays close to the old wording, with a `blocking` mark | A stricter definition of "must fix" was meant to calm reviews and did the opposite. In eight reviews of two commits with only rare faults, it blocked all eight, the old wording none, this one 1. Real faults rejected: 8, 6 and 8 of 8 | Another wording wins the same trial |
 | Reviewed exceptions in the secret scan are the same on every open branch | The hosted scan reads all branches, so invented test values on one branch fail the check of another | The scan reads only the branch under test |
 | CodeQL's one syntax warning stays | `tests/fixtures/lint/defects/syntax_error.py` is our own two-line negative example for the linter comparison (`config/needs/python-lint.json`, added in `c2489b0`). CodeQL had no open finding on `main` on 2026-12-31 | The linter comparison no longer needs it |

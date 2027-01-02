@@ -196,6 +196,89 @@ class CodexTest(Shared, unittest.TestCase):
 
 
 class Affordable(unittest.TestCase):
+    def test_a_fresh_retry_reads_memory_again_but_a_resumed_session_keeps_its_prompt(self):
+        for state, expected in (("failed", "new"), ("unknown", "old")):
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+            r.project, r.log, r.admit = "jarvis", mock.Mock(), mock.Mock()
+            r.config, r.heartbeat_s, r.effort, r.model = {"timeout_s": 5}, 1, "low", None
+            prompts = []
+
+            def run(provider, job, root, state=state, prompts=prompts, **kw):
+                prompts.append(job.prompt)
+                w.attempt_dir(root, job.job_id, job.attempt).mkdir()
+                return {"state": state if job.attempt == 1 else "succeeded", "session_id": "session-1", "duration_s": 1, "usage": {}}
+            snapshots = [(word, {"tokens": 1, "records": [], "contract": word}) for word in ("old", "new")]
+            with mock.patch.object(runner.context, "load", side_effect=snapshots), mock.patch.object(w, "run", side_effect=run):
+                _, used = r.job(mock.Mock(), mock.Mock(), "t", "plan", str, r.jobs, "read", role="planner", query="q")
+            self.assertEqual((prompts, used["contract"]), (["old", expected], expected))
+
+    def test_a_record_deleted_or_changed_since_is_never_sent_again(self):
+        told = {"id": "p-1", "revision": 1, "status": "verified"}
+        cases = {"unchanged": (dict(told), "old", "session-1"),
+                 "deleted": (runner.GatewayError(404, "not_found", "gone"), "new", None),
+                 "corrected": ({**told, "revision": 2}, "new", None),
+                 "retired": ({**told, "status": "merged"}, "new", None)}
+        for name, (now, prompt, session) in cases.items():
+            for case in ("retry", "follow-up"):
+                with self.subTest(name=name, case=case):
+                    r = runner.Runner.__new__(runner.Runner)
+                    r.jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+                    r.project, r.log, r.admit = "jarvis", mock.Mock(), mock.Mock()
+                    r.config, r.heartbeat_s, r.effort, r.model = {"timeout_s": 5}, 1, "low", None
+                    client, sent = mock.Mock(), []
+                    client.call.side_effect = [now] if isinstance(now, Exception) else None
+                    client.call.return_value = now
+
+                    def run(provider, job, root, sent=sent, case=case, **kw):
+                        sent.append((job.prompt, job.session_id))
+                        w.attempt_dir(root, job.job_id, job.attempt).mkdir(parents=True)
+                        state = "unknown" if case == "retry" and len(sent) == 1 else "succeeded"
+                        return {"state": state, "session_id": "session-1", "duration_s": 1, "usage": {}}
+                    snapshots = [(word, {"tokens": 1, "records": [told]}) for word in ("old", "new")]
+                    with mock.patch.object(runner.context, "load", side_effect=snapshots), mock.patch.object(w, "run", side_effect=run):
+                        r.job(client, mock.Mock(), "t", "check", str, r.jobs, "read", role="checker", query="q")
+                        if case == "follow-up":
+                            r.job(client, mock.Mock(), "t", "checkp", str, r.jobs, "read", None, None, "session-1",
+                                  role="checker", query="q")
+                    self.assertEqual(sent[-1], (prompt, session))
+
+    def test_a_paused_plan_reloads_context_but_an_existing_attempt_keeps_it(self):
+        jobs = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        client = mock.Mock()
+        client.call.return_value = {"reserved": True}
+        provider = mock.Mock(**{"quota.return_value": {"included": True, "percent": 95, "resets_at": None}})
+
+        def plan():
+            r = runner.Runner.__new__(runner.Runner)
+            r.jobs, r.project, r.log = jobs, "jarvis", mock.Mock()
+            r.config, r._admitted = {"pause_at_percent": 95, "timeout_s": 5}, set()
+            r.heartbeat_s, r.effort, r.model = 1, "low", None
+            return r.job(client, provider, "t", "plan", str, jobs, "read", role="planner", query="query")
+
+        (jobs / "plan").mkdir()
+        w._write_atomic(jobs / "plan/context.json", ("old", {"tokens": 1, "records": []}))
+        with mock.patch.object(runner.context, "load", return_value=("old", {"tokens": 1, "records": []})) as load, \
+                mock.patch.object(w, "run") as run:
+            with self.assertRaises(runner.Paused):
+                plan()
+            load.assert_not_called()
+            self.assertFalse(w.attempt_dir(jobs, "plan", 1).exists())
+            provider.quota.return_value = None
+            load.side_effect = runner.context.NoContract("missing")
+            with self.assertRaisesRegex(runner.context.NoContract, "missing"):
+                plan()
+            run.assert_not_called()
+            load.side_effect = None
+            load.return_value = ("new", {"tokens": 1, "records": []})
+            run.return_value = {"state": "succeeded", "duration_s": 1, "usage": {}}
+            plan()
+            self.assertEqual(run.call_args.args[1].prompt, "new")
+            w.attempt_dir(jobs, "plan", 1).mkdir()
+            with mock.patch.object(w, "recover", return_value=run.return_value):
+                plan()
+            self.assertEqual(load.call_count, 2)
+
     def test_a_job_starts_only_with_subscription_room_and_a_reservation(self):
         r = runner.Runner.__new__(runner.Runner)
         r.config, r.log = {"pause_at_percent": 95}, lambda *a, **k: None
@@ -283,7 +366,7 @@ class ReceiptsNeverDecide(unittest.TestCase):
     def test_a_failing_receipt_is_recorded_and_the_work_goes_on(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = runner.Runner.__new__(runner.Runner)
-            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.jobs, r.skills, r.project, r.log = pathlib.Path(tmp), [], "jarvis", lambda *a, **k: None
             r.maker = r.checker = w.Codex(["codex"])
             (r.jobs / "j").mkdir()
             with mock.patch.object(runner.skills, "receipt", side_effect=AttributeError("odd output")):
@@ -293,7 +376,7 @@ class ReceiptsNeverDecide(unittest.TestCase):
     def test_only_the_session_that_succeeded_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = runner.Runner.__new__(runner.Runner)
-            r.jobs, r.skills, r.capabilities, r.log = pathlib.Path(tmp), [], None, lambda *a, **k: None
+            r.jobs, r.skills, r.project, r.log = pathlib.Path(tmp), [], "jarvis", lambda *a, **k: None
             r.maker = r.checker = w.Codex(["codex"])
             for job, attempt, session in (("j", "a1", "dead"), ("j", "a2", "live"), ("jp", "a1", "live")):
                 (r.jobs / job / attempt).mkdir(parents=True)
