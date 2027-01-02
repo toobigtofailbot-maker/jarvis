@@ -10,4 +10,6 @@ Three actions, no server, no account, no password. Not yet tested on a phone. An
 
 To send a Reel: in Instagram tap **Share**, then **Share to…**, then **Send to JARVIS**. To send an idea: run the shortcut from the Home Screen and type or dictate.
 
+If Instagram hands over a `/share/` link instead of the post's own address, it is kept as a separate item and is not matched to the same post in the export.
+
 "Saved" means the file is in the folder. It is read at the next `sync` on the computer.

@@ -9,13 +9,13 @@ python -m jarvis.discovery analyze [ID]              local speech, on-screen tex
 python -m jarvis.discovery assess ID FILE            record a researched decision
 python -m jarvis.discovery show [ID] | digest
 """
-import argparse, collections, csv, datetime, hashlib, io, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, urllib.parse, zipfile
+import argparse, collections, contextlib, csv, datetime, hashlib, io, itertools, json, os, pathlib, re, signal, subprocess, sys, tempfile, urllib.parse, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_FILE, MAX_EXPORT, MAX_ROWS, MAX_TEXT = 8 << 20, 64 << 20, 10000, 16000
 MEDIA = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".mp3", ".wav", ".jpg", ".jpeg", ".png"}
 INSTAGRAM = {"instagram.com", "www.instagram.com", "m.instagram.com"}
-POST = re.compile(r"/(?:[A-Za-z0-9_.]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{3,80})/?")
+POST = re.compile(r"/(?:(?!share/)[A-Za-z0-9_.]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{3,80})/?")
 DISPOSITIONS = ("KEEP", "ADAPT", "ADOPT", "REPLACE", "BENCHMARK", "REFERENCE", "REJECT", "DEFER")
 CLAIMS = ("verified", "unverified", "contradicted")
 PROJECT = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
@@ -61,13 +61,14 @@ def canonical_url(raw):
     if any(c.isspace() for c in raw) or p.scheme != "https" or not p.hostname or "@" in p.netloc or p.port not in (None, 443):
         raise ValueError("expected a plain HTTPS address without credentials")
     name = p.hostname.rstrip(".")
-    if name in INSTAGRAM:
+    # A share link names a token, not the post, so it is kept as an ordinary address without its parameters.
+    if name in INSTAGRAM and not p.path.startswith("/share/"):
         m = POST.fullmatch(p.path)
         if not m:
             raise ValueError("expected a direct Instagram post or reel address")
         kind, code = ("p" if m[1] == "p" else "reel"), m[2]
         return f"instagram:{code}", f"https://www.instagram.com/{kind}/{code}/"
-    query = urllib.parse.parse_qsl(p.query, keep_blank_values=True)
+    query = [] if name in INSTAGRAM else urllib.parse.parse_qsl(p.query, keep_blank_values=True)
     # Only parameters that name the thing are kept. Anything else may carry a token.
     keep = [(k, v) for k, v in query if name in ("youtube.com", "www.youtube.com") and k == "v"]
     if name not in ("youtube.com", "www.youtube.com") and any(not k.startswith("utm_") for k, _ in query):
@@ -122,6 +123,8 @@ def capture(row, source="manual"):
     if not url and (found := re.search(r"https://\S+", text)):      # a share sheet sends "caption https://..."
         url, text = found[0], (text[:found.start()] + text[found.end():]).strip()
     note = clean(row.get("note"))
+    # Sharing parameters identify the sharer. They do not belong in notes or ideas either.
+    note, text = (re.sub(r"(https://(?:www\.|m\.)?instagram\.com[^\s?#]*)[?#]\S*", r"\1", t) for t in (note, text))
     if url:
         item_id, value = canonical_url(url)
         kind, payload, note = "url", {"url": value}, "\n".join(filter(None, (note, text)))
@@ -247,14 +250,21 @@ def import_export(path):
     found = export_files(path, stats)
     if not found:
         raise ValueError("no readable saved_posts.json or saved_collections.json in this export")
-    for row in (row for data in found.get("saved_posts.json", []) for row in export_posts(data)):
+    def readable(name, parse):
+        for data in found.get(name, []):
+            try:
+                yield from list(parse(data))
+            except (ValueError, TypeError, KeyError, AttributeError):
+                stats["unreadable_files"] += 1
+
+    for row in readable("saved_posts.json", export_posts):
         stats["saved_posts"] += 1
         try:
             url, stamp, caption = row
             posts.setdefault(canonical_url(url or "")[0], {})[(url, stamp, caption)] = None
         except (ValueError, TypeError):
             stats["unreadable"] += 1
-    for shelf in (shelf for data in found.get("saved_collections.json", []) for shelf in export_collections(data)):
+    for shelf in readable("saved_collections.json", export_collections):
         if shelf is None:
             stats["unreadable"] += 1
             continue
@@ -301,6 +311,11 @@ def add_media(path, item_id=None):
              and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(i['id'][10:])}(?![A-Za-z0-9_-])", path.stem)]
     post = max(named, key=lambda i: len(i["id"]), default=None)
     here = {"path": str(path.resolve()), "sha256": sha}
+
+    def arrived(target):        # every file name the material came in under stays on record
+        put(target, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None,
+                                  "note": f"file: {path.name}", "topic": None, "saved_at": None, "event_id": sha[:24]})
+
     if held := next((i for i in existing if (i.get("media") or {}).get("sha256") == sha), None):
         if post and not post.get("media"):      # the post arrived after the file, or two posts share one file
             post.update(media=here, evidence=held["evidence"])
@@ -311,21 +326,21 @@ def add_media(path, item_id=None):
             save(post)
             if held["id"].startswith("media:"):
                 record_path(held["id"]).unlink()
+            arrived(post["id"])
             return post["id"], True
         old = pathlib.Path(held["media"]["path"])
         if str(old) != here["path"] and (not old.is_file() or file_sha(old) != sha):      # renamed or moved
             held["media"] = here
             save(held)
+        arrived(held["id"])
         return None, False
     if not item_id and post:
         # A second file for the same post is kept on its own, never swapped in over an analysed one.
-        busy = post.get("media") and (post["evidence"] or (post["media"]["path"] != here["path"]
+        busy = post.get("media") and (post["evidence"] or post["assessments"] or (post["media"]["path"] != here["path"]
                                                           and pathlib.Path(post["media"]["path"]).is_file()))
         item_id = None if busy else post["id"]
     item_id = item_id or f"media:{sha[:24]}"
-    if not record_path(item_id).is_file():
-        put(item_id, "media", {}, {"source": "media-folder", "collection": None, "collection_id": None, "note": None,
-                                   "topic": None, "saved_at": None, "event_id": sha[:24]})
+    arrived(item_id)
     item = load(item_id)
     item["media"], item["evidence"] = here, None
     save(item)
@@ -377,20 +392,42 @@ def sync():
 
 # ---------- analysis and decisions ----------
 
+def tree_of(p):
+    """-> a function that stops p and all it started, also after p itself has gone."""
+    if os.name != "nt":
+        def stop():
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGKILL)
+        return stop
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    k.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    k.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    k.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    job = k.CreateJobObjectW(None, None)
+    if not job or not k.AssignProcessToJobObject(job, int(p._handle)) and p.poll() is None:
+        p.kill()
+        raise OSError("the extractor could not be put under control")
+
+    def stop():
+        k.TerminateJobObject(job, 1)
+        k.CloseHandle(job)
+    return stop
+
+
 def run_tree(cmd, timeout, env):
-    """subprocess.run, but a timeout stops everything the command started: a model runner would live on otherwise."""
+    """subprocess.run, but nothing the command started outlives it: a model runner would live on otherwise."""
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          encoding="utf-8", errors="replace", env=env, start_new_session=os.name != "nt")
+    stop = tree_of(p)
     try:
         out, err = p.communicate(timeout=timeout)
-    except BaseException:
-        if os.name == "nt":
-            taskkill = pathlib.Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32/taskkill.exe"
-            subprocess.run([str(taskkill), "/T", "/F", "/PID", str(p.pid)], capture_output=True)
-        else:
-            os.killpg(p.pid, signal.SIGKILL)
-        p.communicate()
-        raise
+    finally:
+        stop()
+        p.wait()
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
@@ -468,6 +505,9 @@ def assess(item_id, body):
              "reason": clean(body["reason"]), "claims": [{k: clean(c.get(k)) for k in ("claim", "status", "source")} for c in claims],
              "revisit": clean(body.get("revisit")) or None, "next_action": clean(body.get("next_action")) or None,
              "tested": clean(body.get("tested")) or None, "at": now()}
+    for current in item["assessments"]:
+        if {**current, "at": None} == {**entry, "at": None}:      # the same decision again is not history
+            return current
     decide(item, entry)
     save(item)
     return entry
@@ -483,7 +523,7 @@ def summary():
     all_items, table = items(), routes()
     suggested, candidates, decisions = collections.Counter(), collections.defaultdict(list), collections.Counter()
     for item in all_items:
-        projects = {table.get(s["collection"], "unmapped") for s in item["seen"]}
+        projects = {table.get(s["collection"], "unmapped") for s in item["seen"] if s["source"] != "media-folder"} or {"unmapped"}
         suggested.update(projects)
         for a in item["assessments"]:
             candidates[a["candidate"]].append((item["id"], a))
@@ -535,6 +575,8 @@ def main(argv=None):
                                     "topic": args.topic, "note": args.note})
             out = {"id": item_id, "new": new}
         elif args.cmd == "assess":
+            if any((d / ".git").exists() for d in args.file.resolve().parents):
+                raise ValueError("keep decision files in the private folder, not in a Git checkout")
             out = assess(args.id, json.loads(read(args.file)))
         elif args.cmd == "show":
             out = load(args.id) if args.id else {k: v for k, v in summary().items() if k != "candidates"}

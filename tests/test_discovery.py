@@ -244,6 +244,42 @@ class Timeout(Store):
         self.assertEqual(beat.stat().st_size, size)
 
 
+class Orphan(Store):
+    def test_a_child_left_holding_the_output_is_stopped_too(self):
+        beat = self.home / "beat"
+        child = f"import time\nwhile True:\n open({str(beat)!r}, 'a').write('.'); time.sleep(0.05)"
+        parent = f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(1)"
+        with self.assertRaises(subprocess.TimeoutExpired):
+            discovery.run_tree([sys.executable, "-c", parent], 4, dict(os.environ))
+        size = beat.stat().st_size
+        time.sleep(0.5)
+        self.assertEqual(beat.stat().st_size, size)
+
+
+class Third(Store):
+    def test_share_links_tokens_repeats_and_replaced_decided_media(self):
+        share, _ = discovery.capture({"url": "https://www.instagram.com/share/reel/TOKEN123/?igsh=secret"})
+        self.assertTrue(share.startswith("url:"))
+        self.file("inbox/a.txt", "https://instagram.com/p/ABC/?igsh=secret https://instagram.com/p/DEF/?igsh=secret")
+        clip = self.file("media/ABC.mp4", b"\0\0\0\x18ftypone")
+        discovery.sync()
+        self.assertNotIn("secret", json.dumps(discovery.items()))
+        decision = {"project": "jarvis", "candidate": "x/y", "disposition": "KEEP", "reason": "r"}
+        discovery.assess("instagram:ABC", decision)
+        discovery.assess("instagram:ABC", decision)
+        self.assertFalse(discovery.load("instagram:ABC").get("history"))
+        before = discovery.load("instagram:ABC")["media"]["sha256"]
+        clip.write_bytes(b"\0\0\0\x18ftyptwo")
+        discovery.sync()
+        self.assertEqual(discovery.load("instagram:ABC")["media"]["sha256"], before)
+
+    def test_an_unfamiliar_export_file_does_not_cost_the_others(self):
+        self.file("exports/e/saved_posts.json", json.dumps([{"label_values": [{"label": "URL", "href": REEL}]}]))
+        self.file("exports/e/saved_collections.json", json.dumps({"new": "layout"}))
+        result = discovery.sync()
+        self.assertEqual((result["from_exports"], len(result["errors"])), (1, 1))
+
+
 class Decide(Store):
     def test_decisions_need_evidence_and_the_digest_groups_one_candidate(self):
         a, _ = discovery.capture({"url": REEL, "collection": "Alpha"})
